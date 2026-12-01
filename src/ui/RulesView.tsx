@@ -5,7 +5,7 @@ import { ACTIVITY_ICONS } from '../core/library';
 import { isValidTime } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { remove, upsert } from '../store';
-import { Avatar, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle } from './controls';
+import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle } from './controls';
 import { useMembers, useUi } from './ctx';
 
 type Tab = 'routine' | 'commitment' | 'task' | 'library';
@@ -130,7 +130,7 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
       </Field>
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {template && <button className="btn btn-danger" onClick={() => { if (confirm('¿Borrar de la biblioteca?')) { remove('templates', t.id); onClose(); } }}>🗑️</button>}
+        {template && <ConfirmButton onConfirm={() => { remove('templates', t.id); onClose(); }} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

@@ -18,7 +18,8 @@
   --warn-bg: #fffbeb;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #121118;
     --card: #1c1a24;
     --ink: #f1eff7;
@@ -30,6 +31,20 @@
     --warn-bg: #33270f;
   }
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+    --bg: #121118;
+    --card: #1c1a24;
+    --ink: #f1eff7;
+    --muted: #a19db0;
+    --line: #2f2c3a;
+    --conflict: #f87171;
+    --conflict-bg: #3a1618;
+    --warn: #fbbf24;
+    --warn-bg: #33270f;
+}
+:root[data-theme='light'] { color-scheme: light; }
 
 html, body { background: var(--bg); color: var(--ink); }
 body {

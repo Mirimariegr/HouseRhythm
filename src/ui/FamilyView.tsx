@@ -3,7 +3,7 @@ import type { HouseData, Member } from '../core/model';
 import { uid } from '../core/ids';
 import { MEMBER_COLORS, PERSON_EMOJIS, PET_EMOJIS } from '../core/library';
 import { getState, remove, setMe, upsert } from '../store';
-import { Avatar, Field, Segmented, Sheet, Toggle } from './controls';
+import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './controls';
 import { useMembers, useUi } from './ctx';
 
 export function FamilyView({ data, meId }: { data: HouseData; meId: string | null }) {
@@ -76,6 +76,7 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
   const set = (p: Partial<Member>) => setM((x) => ({ ...x, ...p }));
   const emojis = m.kind === 'pet' ? PET_EMOJIS : PERSON_EMOJIS;
   const isMe = getState().meId === m.id;
+  const linked = data.routines.filter((r) => r.memberId === m.id).length + data.commitments.filter((c) => c.memberId === m.id).length;
 
   const save = () => {
     if (!m.name.trim()) return setError('Ponle un nombre.');
@@ -84,8 +85,6 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
   };
   const del = () => {
     if (!member) return;
-    const n = data.routines.filter((r) => r.memberId === m.id).length + data.commitments.filter((c) => c.memberId === m.id).length;
-    if (!confirm(`¿Borrar a ${m.name}?${n ? ` También se borrarán sus ${n} rutinas y compromisos.` : ''}`)) return;
     data.routines.filter((r) => r.memberId === m.id).forEach((r) => remove('routines', r.id));
     data.commitments.filter((c) => c.memberId === m.id).forEach((c) => remove('commitments', c.id));
     remove('members', m.id);
@@ -130,7 +129,7 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
       )}
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {member && <button className="btn btn-danger" onClick={del}>🗑️</button>}
+        {member && <ConfirmButton onConfirm={del} confirmLabel={`¿Borrar a ${m.name}${linked ? ` y sus ${linked} rutinas y fijos` : ''}?`}>🗑️</ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Member } from '../core/model';
 import { S } from '../i18n';
 
@@ -139,5 +139,26 @@ export function IconPicker({ value, options, onChange }: { value?: string; optio
         </button>
       ))}
     </div>
+  );
+}
+
+/** Botón que pide un segundo toque para confirmar (sin diálogos del navegador). */
+export function ConfirmButton({ onConfirm, children, confirmLabel = '¿Seguro? Toca otra vez', className = 'btn btn-danger' }: {
+  onConfirm: () => void;
+  children: ReactNode;
+  confirmLabel?: string;
+  className?: string;
+}) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button type="button" className={className} style={armed ? { background: 'var(--conflict)', color: 'white', borderColor: 'var(--conflict)' } : undefined}
+      onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>
+      {armed ? confirmLabel : children}
+    </button>
   );
 }

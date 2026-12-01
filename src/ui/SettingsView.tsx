@@ -4,7 +4,7 @@ import { builtinTemplates } from '../core/library';
 import { supabase } from '../data/supabaseClient';
 import { createInvite } from '../data/supabaseRepo';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
-import { Field, MemberPicker } from './controls';
+import { ConfirmButton, Field, MemberPicker } from './controls';
 import { useMembers } from './ctx';
 
 export async function loadExample() {
@@ -37,7 +37,7 @@ export function SettingsView({ data }: { data: HouseData }) {
     try {
       const parsed = JSON.parse(await f.text()) as HouseData;
       if (!parsed.household || !Array.isArray(parsed.members)) throw new Error('El archivo no parece de HouseRhythm');
-      if (confirm('Esto sustituye todos los datos de la casa. ¿Seguir?')) await replaceAll(parsed);
+      await replaceAll(parsed);
     } catch (e) {
       alert((e as Error).message);
     }
@@ -112,12 +112,12 @@ export function SettingsView({ data }: { data: HouseData }) {
         <h2 className="font-bold mb-1">🗂️ Datos</h2>
         <button className="btn btn-ghost" onClick={exportJson}>Descargar copia (JSON)</button>
         <label className="btn btn-ghost text-center cursor-pointer">
-          Importar copia
+          Importar copia (sustituye los datos)
           <input type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
         </label>
-        <button className="btn btn-ghost" onClick={() => confirm('Se sustituyen los datos por el escenario de ejemplo. ¿Seguir?') && loadExample().catch((e) => alert(e.message))}>Cargar escenario de ejemplo</button>
+        <ConfirmButton className="btn btn-ghost" confirmLabel="Sustituye tus datos. ¿Seguro?" onConfirm={() => void loadExample().catch((e) => alert(e.message))}>Cargar escenario de ejemplo</ConfirmButton>
         {getState().mode === 'local' && (
-          <button className="btn btn-danger" onClick={() => confirm('¿Borrar todos los datos de este navegador?') && resetLocal()}>Empezar de cero</button>
+          <ConfirmButton confirmLabel="Se borra todo. ¿Seguro?" onConfirm={() => void resetLocal()}>Empezar de cero</ConfirmButton>
         )}
       </section>
     </div>

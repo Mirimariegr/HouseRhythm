@@ -5,7 +5,7 @@ import { ACTIVITY_ICONS } from '../core/library';
 import { fmt, isValidTime, startOfWeek, toMin } from '../core/time';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
-import { Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
+import { ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { useMembers, type EntryKind, type EntryRequest } from './ctx';
 
 interface Draft {
@@ -180,7 +180,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
   };
 
   const del = () => {
-    if (!req.editId || !confirm('¿Borrar?')) return;
+    if (!req.editId) return;
     const coll = d.kind === 'commitment' ? 'commitments' : d.kind === 'routine' ? 'routines' : 'tasks';
     remove(coll, req.editId);
     onDone();
@@ -276,7 +276,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {req.editId && <button className="btn btn-danger" onClick={del}>🗑️</button>}
+        {req.editId && <ConfirmButton onConfirm={del} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>{S.save}</button>
       </div>
     </div>
