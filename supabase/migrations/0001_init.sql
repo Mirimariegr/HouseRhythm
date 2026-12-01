@@ -2,8 +2,6 @@
 -- Cada casa (household) tiene usuarios (household_users). Todos los de la casa ven y editan todo.
 -- Las colecciones guardan cada elemento como jsonb (mismo formato que src/core/model.ts).
 
-create extension if not exists pgcrypto;
-
 create table public.households (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -23,7 +21,7 @@ create table public.household_users (
 );
 
 create table public.invites (
-  token text primary key default encode(gen_random_bytes(16), 'hex'),
+  token text primary key default replace(gen_random_uuid()::text, '-', ''),
   household_id uuid not null references public.households(id) on delete cascade,
   created_by uuid references auth.users(id) default auth.uid(),
   expires_at timestamptz not null default now() + interval '14 days'

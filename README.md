@@ -53,7 +53,7 @@ Cada casa solo ve sus datos (row level security). Los cambios de uno llegan solo
 
 ## Publicar en GitHub Pages
 
-El workflow `.github/workflows/deploy.yml` publica al hacer push a `main` (o a mano desde *Actions*). En *Settings → Pages* elige *Source: GitHub Actions*. Para usar Supabase en la versión publicada, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en *Settings → Secrets and variables → Actions → Variables* (la clave *anon* es pública por diseño; la seguridad la pone RLS).
+El workflow `.github/workflows/deploy.yml` publica al hacer push a `main` (o a mano desde *Actions*). En *Settings → Pages* elige *Source: GitHub Actions*. La versión publicada lee la conexión a Supabase de `.env.production` (la clave *anon/publishable* es pública por diseño; la seguridad la pone RLS). Nunca pongas ahí la clave *service_role* ni la *secret*.
 
 ## Reglas del planificador
 
