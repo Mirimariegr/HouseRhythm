@@ -1,0 +1,364 @@
+{
+ "household": {
+  "id": "h-ejemplo",
+  "name": "Casa de ejemplo",
+  "timezone": "Europe/Oslo",
+  "weekStartsOn": 1,
+  "bufferMin": 0
+ },
+ "members": [
+  {
+   "id": "m-miranda",
+   "householdId": "h-ejemplo",
+   "name": "Miranda",
+   "kind": "person",
+   "color": "#7c3aed",
+   "avatar": "👩",
+   "isPriority": false,
+   "canCare": true,
+   "order": 0
+  },
+  {
+   "id": "m-cristian",
+   "householdId": "h-ejemplo",
+   "name": "Cristian",
+   "kind": "person",
+   "color": "#0284c7",
+   "avatar": "👨",
+   "isPriority": false,
+   "canCare": true,
+   "order": 1
+  },
+  {
+   "id": "m-sansa",
+   "householdId": "h-ejemplo",
+   "name": "Sansa",
+   "kind": "pet",
+   "color": "#d97706",
+   "avatar": "🐶",
+   "isPriority": true,
+   "canCare": false,
+   "order": 2
+  },
+  {
+   "id": "m-arya",
+   "householdId": "h-ejemplo",
+   "name": "Arya",
+   "kind": "pet",
+   "color": "#64748b",
+   "avatar": "🐱",
+   "isPriority": false,
+   "canCare": false,
+   "order": 3
+  }
+ ],
+ "templates": [
+  {
+   "id": "t-manana",
+   "householdId": "h-ejemplo",
+   "kind": "commitment",
+   "name": "Turno de mañana",
+   "displayTitle": "Trabajo",
+   "icon": "💼",
+   "start": "06:00",
+   "end": "16:00",
+   "memberId": "m-cristian",
+   "aliases": [
+    "de mañana",
+    "mañana",
+    "turno mañana",
+    "morning shift",
+    "morning"
+   ],
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "needsCare": false
+  },
+  {
+   "id": "t-tarde",
+   "householdId": "h-ejemplo",
+   "kind": "commitment",
+   "name": "Turno de tarde",
+   "displayTitle": "Trabajo",
+   "icon": "💼",
+   "start": "13:00",
+   "end": "23:00",
+   "memberId": "m-cristian",
+   "aliases": [
+    "de tarde",
+    "tarde",
+    "turno tarde",
+    "afternoon shift",
+    "afternoon"
+   ],
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "needsCare": false
+  }
+ ],
+ "routines": [
+  {
+   "id": "r-sansa-01",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Pipí",
+   "icon": "🌿",
+   "start": "06:00",
+   "end": "06:10",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-02",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Desayuno",
+   "icon": "🥣",
+   "start": "06:10",
+   "end": "06:30",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-03",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Entreno y juegos",
+   "icon": "🎾",
+   "start": "06:30",
+   "end": "07:00",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-04",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Adaptación con Arya",
+   "icon": "🐱",
+   "start": "07:00",
+   "end": "07:10",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-05",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Pipí y rato juntos",
+   "icon": "🌿",
+   "start": "08:10",
+   "end": "08:30",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-06",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Rato juntos",
+   "icon": "🤍",
+   "start": "10:30",
+   "end": "10:45",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-07",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Comida y paseo",
+   "icon": "🦮",
+   "start": "12:00",
+   "end": "12:30",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-08",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Rato con Arya",
+   "icon": "🐱",
+   "start": "12:30",
+   "end": "12:40",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-09",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Paseo largo y rato juntos",
+   "icon": "🦮",
+   "start": "15:45",
+   "end": "16:45",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-10",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Rato con Arya",
+   "icon": "🐱",
+   "start": "16:45",
+   "end": "17:00",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-11",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Rato juntos",
+   "icon": "🤍",
+   "start": "18:00",
+   "end": "18:15",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-12",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Paseo",
+   "icon": "🦮",
+   "start": "19:15",
+   "end": "19:30",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-13",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Tiempo en familia",
+   "icon": "🏡",
+   "start": "19:30",
+   "end": "20:30",
+   "weekdays": [],
+   "needsCare": true
+  },
+  {
+   "id": "r-sansa-14",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Rato juntos y último pipí",
+   "icon": "🌙",
+   "start": "21:30",
+   "end": "22:00",
+   "weekdays": [],
+   "needsCare": true
+  }
+ ],
+ "exceptions": [],
+ "commitments": [
+  {
+   "id": "c-ingles-lun",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Inglés online",
+   "date": "2026-11-30",
+   "start": "10:30",
+   "end": "11:30",
+   "repeatWeekly": true,
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "icon": "🇬🇧"
+  },
+  {
+   "id": "c-ingles-vie",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Inglés online",
+   "date": "2026-12-04",
+   "start": "10:30",
+   "end": "11:30",
+   "repeatWeekly": true,
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "icon": "🇬🇧"
+  },
+  {
+   "id": "c-toast",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Toastmasters",
+   "date": "2026-12-01",
+   "start": "17:45",
+   "end": "20:30",
+   "repeatWeekly": true,
+   "travelBefore": 15,
+   "travelAfter": 15,
+   "icon": "🎤"
+  },
+  {
+   "id": "c-cris-mar",
+   "householdId": "h-ejemplo",
+   "memberId": "m-cristian",
+   "title": "Trabajo",
+   "date": "2026-12-01",
+   "start": "06:00",
+   "end": "16:00",
+   "repeatWeekly": false,
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "templateId": "t-manana",
+   "icon": "💼"
+  },
+  {
+   "id": "c-cris-mie",
+   "householdId": "h-ejemplo",
+   "memberId": "m-cristian",
+   "title": "Trabajo",
+   "date": "2026-12-02",
+   "start": "13:00",
+   "end": "23:00",
+   "repeatWeekly": false,
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "templateId": "t-tarde",
+   "icon": "💼"
+  },
+  {
+   "id": "c-cris-jue",
+   "householdId": "h-ejemplo",
+   "memberId": "m-cristian",
+   "title": "Trabajo",
+   "date": "2026-12-03",
+   "start": "13:00",
+   "end": "23:00",
+   "repeatWeekly": false,
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "templateId": "t-tarde",
+   "icon": "💼"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "k-trabajo-miranda",
+   "householdId": "h-ejemplo",
+   "title": "Trabajo flexible",
+   "icon": "💻",
+   "memberId": "m-miranda",
+   "durationMin": 360,
+   "repeatWeekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "windowStart": "08:00",
+   "windowEnd": "21:00",
+   "splittable": true,
+   "minChunkMin": 25,
+   "maxChunkMin": 90,
+   "firstStep": "Abrir el portátil y la lista de hoy",
+   "done": false,
+   "doneDates": []
+  }
+ ]
+}
