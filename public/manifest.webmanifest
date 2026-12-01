@@ -1,0 +1,12 @@
+{
+  "name": "HouseRhythm",
+  "short_name": "HouseRhythm",
+  "description": "La agenda de toda la casa",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#faf9fc",
+  "theme_color": "#7c3aed",
+  "lang": "es",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

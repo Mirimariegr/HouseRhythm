@@ -1,0 +1,48 @@
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import type { HouseData, Member, ScheduledBlock, Template } from '../core/model';
+import { buildWeek } from '../core/planner/buildWeek';
+import { nowIn } from '../core/time';
+
+export type EntryKind = 'commitment' | 'routine' | 'task';
+export interface EntryRequest {
+  kind?: EntryKind;
+  /** id del elemento a editar */
+  editId?: string;
+  template?: Template;
+  date?: string;
+  memberId?: string;
+}
+
+export interface Ui {
+  openEntry: (req: EntryRequest) => void;
+  openBlock: (b: ScheduledBlock) => void;
+  openMember: (m?: Member) => void;
+  openTemplate: (t?: Template) => void;
+  goto: (tab: Tab, date?: string) => void;
+}
+export type Tab = 'now' | 'agenda' | 'family' | 'rules' | 'settings';
+
+export const UiContext = createContext<Ui>(null as unknown as Ui);
+export const useUi = () => useContext(UiContext);
+
+/** Reloj de la casa (se actualiza cada 30 s). */
+export function useClock(timezone: string) {
+  const [now, setNow] = useState(() => nowIn(timezone));
+  useEffect(() => {
+    setNow(nowIn(timezone));
+    const t = setInterval(() => setNow(nowIn(timezone)), 30_000);
+    return () => clearInterval(t);
+  }, [timezone]);
+  return now;
+}
+
+export function useWeekPlan(data: HouseData, weekStart: string, today: string) {
+  return useMemo(() => buildWeek({ ...data, weekStart, today }), [data, weekStart, today]);
+}
+
+export function useMembers(data: HouseData) {
+  return useMemo(() => {
+    const sorted = [...data.members].sort((a, b) => (a.kind === b.kind ? a.order - b.order : a.kind === 'person' ? -1 : 1));
+    return { sorted, byId: new Map(data.members.map((m) => [m.id, m])), people: sorted.filter((m) => m.kind === 'person'), carers: sorted.filter((m) => m.kind === 'person' && m.canCare) };
+  }, [data.members]);
+}

@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: #7c3aed;
+  --color-brand-soft: #ede9fe;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #faf9fc;
+  --card: #ffffff;
+  --ink: #1c1a24;
+  --muted: #6b6879;
+  --line: #e7e4ee;
+  --conflict: #dc2626;
+  --conflict-bg: #fef2f2;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121118;
+    --card: #1c1a24;
+    --ink: #f1eff7;
+    --muted: #a19db0;
+    --line: #2f2c3a;
+    --conflict: #f87171;
+    --conflict-bg: #3a1618;
+    --warn: #fbbf24;
+    --warn-bg: #33270f;
+  }
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+button { cursor: pointer; }
+input, select, textarea { font: inherit; color: inherit; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; }
+.muted { color: var(--muted); }
+.line { border-color: var(--line); }
+.field {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 0.5rem 0.75rem;
+}
+.field:focus { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.btn {
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+}
+.btn-primary { background: var(--color-brand); color: white; }
+.btn-ghost { border: 1px solid var(--line); background: var(--card); }
+.btn-danger { color: var(--conflict); border: 1px solid var(--line); background: var(--card); }
+.chip {
+  min-height: 2.25rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.chip[aria-pressed='true'] { background: var(--color-brand); color: white; border-color: var(--color-brand); }
+.conflict { color: var(--conflict); }
+.conflict-bg { background: var(--conflict-bg); }
+.warn { color: var(--warn); }
+.warn-bg { background: var(--warn-bg); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.care-stripes {
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 3px, transparent 3px 7px);
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
