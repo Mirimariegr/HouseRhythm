@@ -24,6 +24,8 @@ export interface Ui {
   openTemplate: (t?: Template) => void;
   goto: (tab: Tab, date?: string) => void;
   openList: (listId: string) => void;
+  /** Abre la agenda filtrada por un miembro. */
+  showMember: (id: string) => void;
 }
 export type Tab = 'now' | 'agenda' | 'shop' | 'family' | 'more';
 

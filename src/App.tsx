@@ -68,6 +68,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setListId(id);
       setTab('shop');
     },
+    showMember: (id) => {
+      setMemberSheet({ open: false });
+      setFilter([id]);
+      setTab('agenda');
+    },
     goto: (t, d) => {
       setTab(t);
       if (d) {

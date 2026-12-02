@@ -187,6 +187,7 @@ export function MemberSheet({ member, open, data, onClose }: { member?: Member; 
 }
 
 function MemberForm({ member, data, onClose }: { member?: Member; data: HouseData; onClose: () => void }) {
+  const ui = useUi();
   const [m, setM] = useState<MemberDraft>(member ?? newMemberDraft('person', data.members.length));
   const [error, setError] = useState('');
   const set = (p: Partial<MemberDraft>) => setM((x) => ({ ...x, ...p }));
@@ -213,6 +214,9 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
       <MemberFields m={m} set={set} />
       {m.kind === 'person' && member && getState().mode === 'local' && (
         <button className="btn btn-ghost w-full mt-2" onClick={() => setMe(isMe ? null : m.id)}>{isMe ? 'No soy yo' : '📱 Soy yo (en este móvil)'}</button>
+      )}
+      {member && (
+        <button className="btn btn-ghost w-full mt-2" onClick={() => ui.showMember(member.id)}>📅 Ver su horario</button>
       )}
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">

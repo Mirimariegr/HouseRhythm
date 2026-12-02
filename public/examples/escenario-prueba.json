@@ -4,7 +4,7 @@
   "name": "Casa de ejemplo",
   "timezone": "Europe/Oslo",
   "weekStartsOn": 1,
-  "bufferMin": 0
+  "bufferMin": 10
  },
  "members": [
   {
@@ -267,6 +267,42 @@
    "end": "22:00",
    "weekdays": [],
    "needsCare": true
+  },
+  {
+   "id": "r-mir-desayuno",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Desayuno",
+   "icon": "☕",
+   "start": "07:15",
+   "end": "07:45",
+   "weekdays": [],
+   "needsCare": false,
+   "createdBy": "m-miranda"
+  },
+  {
+   "id": "r-mir-comida",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Comer",
+   "icon": "🍽️",
+   "start": "13:15",
+   "end": "14:00",
+   "weekdays": [],
+   "needsCare": false,
+   "createdBy": "m-miranda"
+  },
+  {
+   "id": "r-mir-cena",
+   "householdId": "h-ejemplo",
+   "memberId": "m-miranda",
+   "title": "Cenar",
+   "icon": "🍽️",
+   "start": "20:30",
+   "end": "21:15",
+   "weekdays": [],
+   "needsCare": false,
+   "createdBy": "m-miranda"
   }
  ],
  "exceptions": [],
