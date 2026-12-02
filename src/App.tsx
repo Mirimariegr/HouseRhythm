@@ -55,6 +55,12 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
+  const [chooser, setChooser] = useState(false);
+  const openManual = () => {
+    setChooser(false);
+    if (data.members.length === 0) return setMemberSheet({ open: true });
+    setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined });
+  };
   const mode = useApp().mode;
   const people = useMemo(() => data.members.filter((m) => m.kind === 'person').sort((a, b) => a.order - b.order), [data.members]);
 
@@ -72,6 +78,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setListId(id);
       setTab('shop');
     },
+    openOrganizer: () => setOrgOpen(true),
     showMember: (id) => {
       setMemberSheet({ open: false });
       setFilter([id]);
@@ -102,7 +109,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
               </button>
             )}
             <button data-tour="organizer" className="h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => setOrgOpen(true)}>
-              <Icon name="chat" size={18} /> <span className="hidden min-[400px]:inline">Organizar</span>
+              <Icon name="chat" size={18} /> <span className="hidden min-[360px]:inline">Organizar</span>
             </button>
             {meId && (
               <button data-tour="bell" className="relative w-10 h-10 rounded-full panel flex items-center justify-center" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
@@ -130,13 +137,13 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           )}
         </main>
 
-        {(tab === 'now' || tab === 'agenda') && data.members.length > 0 && (
+        {(tab === 'now' || tab === 'agenda' || tab === 'family') && (
           <button
             data-tour="fab"
             className="fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
             style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
-            onClick={() => setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined })}
+            onClick={() => setChooser(true)}
           >
             <Icon name="plus" size={28} strokeWidth={2.2} />
           </button>
@@ -166,6 +173,24 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
       {(meId || people.length === 0) && <Tour goto={setTab} />}
+      <Sheet open={chooser} onClose={() => setChooser(false)} title="Añadir a la agenda">
+        <div className="flex flex-col gap-3">
+          <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setChooser(false); setOrgOpen(true); }}>
+            <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name="chat" size={22} /></span>
+            <span className="min-w-0">
+              <span className="block font-bold text-[17px]">Pedírselo al organizador</span>
+              <span className="block text-sm muted mt-0.5">Escríbelo como lo dirías: «el jueves tengo médico a las 10 y va Cristian». Te propone bloques y tú eliges cuáles añadir.</span>
+            </span>
+          </button>
+          <button className="card p-4 text-left flex items-start gap-3" onClick={openManual}>
+            <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-deep)' }}><Icon name="edit" size={22} /></span>
+            <span className="min-w-0">
+              <span className="block font-bold text-[17px]">Añadirlo yo</span>
+              <span className="block text-sm muted mt-0.5">{data.members.length === 0 ? 'Primero añade a alguien de la familia.' : 'Elige de la biblioteca (trabajo, paseo, cocinar…) o rellénalo a mano.'}</span>
+            </span>
+          </button>
+        </div>
+      </Sheet>
       <OrganizerSheet open={orgOpen} onClose={() => setOrgOpen(false)} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>

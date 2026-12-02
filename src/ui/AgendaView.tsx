@@ -117,7 +117,10 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>
           <p className="muted text-sm mb-4">No hay nada apuntado{single ? ` para ${byId.get(single)?.name}` : ''}.</p>
-          <button className="btn btn-primary" onClick={() => ui.openEntry({ date: day.date, memberId: single })}><Icon name="plus" size={18} /> {S.add}</button>
+          <div className="flex flex-col gap-2 max-w-xs mx-auto">
+            <button className="btn btn-primary" onClick={ui.openOrganizer}><Icon name="chat" size={18} /> Pedírselo al organizador</button>
+            <button className="btn btn-ghost" onClick={() => ui.openEntry({ date: day.date, memberId: single })}><Icon name="edit" size={18} /> Añadirlo yo</button>
+          </div>
         </div>
       ) : (
         <ul className="flex flex-col">

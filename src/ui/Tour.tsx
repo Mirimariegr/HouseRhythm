@@ -35,7 +35,7 @@ const STEPS: Step[] = [
   { target: 'now', tab: 'now', title: 'Ahora', text: 'Lo que toca en este momento y cuánto queda. Debajo, solo lo siguiente. Lo demás puede esperar.' },
   { target: 'days', tab: 'agenda', title: 'Tu semana', text: 'Toca un día para verlo. El punto amarillo es hoy; si sale uno rojo, hay algo que resolver ese día.' },
   { target: 'filters', tab: 'agenda', title: 'Solo lo tuyo, o todo', text: 'Mira solo tu agenda o combina personas y mascotas: por ejemplo, tú y Sansa.' },
-  { target: 'fab', tab: 'agenda', title: 'Apuntar algo', text: 'Con este botón apuntas trabajo, reuniones, citas, rutinas o tareas. Puedes elegir con quién va cada cosa.' },
+  { target: 'fab', tab: 'agenda', title: 'Añadir algo', text: 'Con este botón añades lo que sea de dos formas: pidiéndoselo al organizador con tus palabras o rellenándolo tú. Puedes elegir con quién va cada cosa.' },
   { target: 'weektools', tab: 'agenda', title: 'Semanas que se parecen', text: 'Copia la semana anterior y cambia solo lo distinto, o marca el trabajo de cada día con un toque.' },
   { target: 'nav-shop', tab: 'agenda', title: 'La compra', text: 'Listas compartidas con vuestros productos de siempre. Se pueden unir a una tarea para tacharlas en el súper.' },
   { target: 'nav-family', tab: 'agenda', title: 'Tu familia', text: 'Añade a quien vive contigo e invita a los adultos para que usen la app desde su móvil.' },
