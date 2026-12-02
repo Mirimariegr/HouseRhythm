@@ -7,6 +7,7 @@ import { createInvite } from '../data/supabaseRepo';
 import { getState, remove, setMe, upsert, useApp } from '../store';
 import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './controls';
 import { useMembers, useUi } from './ctx';
+import { AccountTour } from './AccountTour';
 
 export type MemberDraft = Omit<Member, 'householdId' | 'order'> & { householdId?: string; order?: number };
 
@@ -58,6 +59,8 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
 
 function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase' }) {
   const [link, setLink] = useState('');
+  const [tour, setTour] = useState(false);
+  const invitee = data.members.find((m) => m.kind === 'person' && m.canCare && m.id !== getState().meId);
   const [msg, setMsg] = useState('');
   const make = async () => {
     try {
@@ -79,9 +82,13 @@ function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase
     <section className="card p-4" style={{ background: 'color-mix(in srgb, var(--color-brand) 8%, var(--card))' }}>
       <h2 className="font-bold">✉️ Invitar a tu familia</h2>
       {mode === 'local' ? (
-        <p className="text-sm muted mt-1">
-          En esta versión de prueba los datos viven solo en este móvil. Cuando conectemos las cuentas, aquí crearás un enlace para mandarlo por WhatsApp: quien lo abra se registra y elige «Soy Cristian».
-        </p>
+        <>
+          <p className="text-sm muted mt-1 mb-2">
+            Crearás un enlace para mandarlo por WhatsApp: quien lo abra se registra con su email y elige quién es. En esta versión de prueba puedes ver cómo será.
+          </p>
+          <button className="btn btn-primary w-full" onClick={() => setTour(true)}>👀 Ver cómo lo recibe {invitee?.name ?? 'la otra persona'}</button>
+          {tour && <AccountTour data={data} inviterId={getState().meId} onClose={() => setTour(false)} />}
+        </>
       ) : link ? (
         <>
           <p className="text-sm muted mt-1 mb-2">Mándalo por WhatsApp. Al abrirlo se registra y elige quién es. Caduca en 14 días.</p>

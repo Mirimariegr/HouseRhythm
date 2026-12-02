@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { lastSeen, markSeen, useApp } from './store';
+import { lastSeen, markSeen, setMe, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
-import { Segmented } from './ui/controls';
+import { Avatar, Segmented, Sheet } from './ui/controls';
 import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
@@ -50,6 +50,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [listId, setListId] = useState<string | null>(null);
   const [more, setMore] = useState<'plans' | 'settings'>('plans');
   const [newsOpen, setNewsOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const mode = useApp().mode;
+  const people = useMemo(() => data.members.filter((m) => m.kind === 'person').sort((a, b) => a.order - b.order), [data.members]);
 
   const plan = useWeekPlan(data, weekStart, clock.date);
   const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
@@ -84,6 +87,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <h1 className="font-bold truncate">{data.household.name}</h1>
           <span className="ml-auto flex items-center gap-2">
             {saving && <span className="text-xs muted">Guardando…</span>}
+            {mode === 'local' && people.length > 1 && (
+              <button className="btn btn-ghost !min-h-10 !px-2 flex items-center gap-1" aria-label="Ver la app como otra persona" onClick={() => setSwitchOpen(true)}>
+                <Avatar member={people.find((p) => p.id === meId)} size={26} /><span className="text-xs">▾</span>
+              </button>
+            )}
             {meId && (
               <button className="relative btn btn-ghost !min-h-10 !px-3" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
                 🔔
@@ -139,6 +147,17 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
+      <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
+        <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
+        <div className="flex flex-col gap-2">
+          {people.map((p) => (
+            <button key={p.id} className="btn btn-ghost flex items-center gap-3 !justify-start" aria-pressed={p.id === meId}
+              onClick={() => { setMe(p.id); setFilter([p.id]); setSwitchOpen(false); }}>
+              <Avatar member={p} size={34} /> {p.name} {p.id === meId && <span className="text-xs muted">(ahora)</span>}
+            </button>
+          ))}
+        </div>
+      </Sheet>
       <NewsSheet open={newsOpen} data={data} news={news} onClose={() => { if (meId) markSeen(meId); setNewsOpen(false); }} />
     </UiContext.Provider>
   );

@@ -5,8 +5,9 @@ import { claimMember, createHouse, useApp } from '../store';
 import { Avatar } from './controls';
 import { MemberFields, newMemberDraft, type MemberDraft } from './FamilyView';
 import { loadExample } from './SettingsView';
+import { SimLogin } from './AccountTour';
 
-type Step = 'welcome' | 'me' | 'house' | 'others';
+type Step = 'welcome' | 'email' | 'me' | 'house' | 'others';
 
 /** Alta de familia en 3 pasos: tú → la familia → a quién cuidas. */
 export function Onboarding() {
@@ -35,11 +36,20 @@ export function Onboarding() {
         <div className="text-5xl mb-4">🏡</div>
         <h1 className="text-2xl font-bold mb-1">HouseRhythm</h1>
         <p className="muted mb-6">La agenda de toda la familia: personas, mascotas y quién se encarga de qué.</p>
-        <button className="btn btn-primary w-full" onClick={() => setStep('me')}>Crear mi familia</button>
+        <button className="btn btn-primary w-full" onClick={() => setStep(supabase ? 'me' : 'email')}>Crear mi familia</button>
         <button className="btn btn-ghost w-full mt-3" disabled={busy} onClick={run(loadExample)}>Probar con un ejemplo</button>
         <p className="text-xs muted mt-2 text-center">Una familia con dos personas, una perra y una gata.</p>
         {supabase && <SignOutLink />}
         {err && <p className="conflict text-sm mt-3">{err}</p>}
+      </Shell>
+    );
+  }
+
+  if (step === 'email') {
+    return (
+      <Shell>
+        <SimLogin title="Crea tu cuenta" subtitle="Primero entras con tu email. Después creas tu perfil y tu familia." onDone={() => setStep('me')} />
+        <button className="btn btn-ghost w-full mt-4" onClick={() => setStep('welcome')}>Atrás</button>
       </Shell>
     );
   }
