@@ -44,7 +44,7 @@ tests/               tests del planificador (Vitest)
 ## Conectar Supabase (casa compartida entre móviles)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, pega y ejecuta `supabase/migrations/0001_init.sql`.
+2. En **SQL Editor**, pega y ejecuta `supabase/migrations/0001_init.sql` y después `supabase/migrations/0002_grants.sql`.
 3. En **Authentication → URL Configuration**, añade la URL de la app (por ejemplo `http://localhost:5173` y la de GitHub Pages) a las *Redirect URLs*.
 4. Copia `.env.example` a `.env.local` y rellena `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (en **Project Settings → API**).
 5. `npm run dev`. Ahora la app pide email (enlace mágico, sin contraseña), crea la casa en Supabase y desde **Ajustes → Crear enlace de invitación** puedes invitar al resto.
