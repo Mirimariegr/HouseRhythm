@@ -1,0 +1,117 @@
+// HouseRhythm · Organizador (Supabase Edge Function, Deno)
+//
+// Un experto en organizar agendas familiares que SOLO puede proponer bloques nuevos.
+// La respuesta está limitada por un esquema JSON: no existe forma de que borre o edite nada.
+// La app enseña las propuestas y la persona decide cuáles añadir.
+//
+// Secretos (Supabase → Edge Functions → Secrets):
+//   ANTHROPIC_API_KEY  (obligatorio)
+//   CLAUDE_MODEL       (opcional, por defecto claude-opus-5-5)
+import Anthropic from 'npm:@anthropic-ai/sdk@1.16.0';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const SYSTEM = `Eres el organizador de HouseRhythm: una persona experta en organizar la agenda de una familia (personas y mascotas), con mucha experiencia ayudando a personas con TDAH.
+
+Tu ÚNICA capacidad es PROPONER BLOQUES NUEVOS para la agenda. No puedes borrar, mover ni editar nada de lo que ya existe. Si te piden algo así, explica con amabilidad que eso se hace tocando el bloque en la agenda, y si tiene sentido propón un bloque nuevo que ayude.
+
+Tipos de bloque:
+- "commitment" (hora fija): algo con día y hora: trabajo, reunión, cita, clase. Puede repetirse cada semana (repeatWeekly).
+- "routine" (se repite): pasa a la misma hora ciertos días de la semana (weekdays: 0=domingo … 6=sábado; vacío = todos los días).
+- "task" (cuando haya hueco): tiene duración pero no hora; la app le busca hueco. Puede tener fecha o ser para "esta semana" (date null).
+
+Cómo trabajas:
+- Usa SOLO los ids de miembros que vienen en el contexto. Las mascotas y los peques no pueden quedarse con algo que necesita compañía sin un adulto: en esos casos rellena withId con la persona que va (o "auto" para que la app elija a quien esté libre).
+- Mira la agenda actual que recibes y evita solapes con lo fijo y con los acompañamientos. Si algo no cabe, dilo.
+- Pensando en el TDAH: bloques cortos y concretos (25–90 min), márgenes entre actividades, no llenar el día, un título claro con un verbo y un "primer paso" pequeño para las tareas.
+- Si falta un dato imprescindible (para quién, qué día…), no inventes: pregunta en "question" y no propongas ese bloque.
+- Fechas en formato YYYY-MM-DD y horas HH:MM (24 h), en la zona horaria de la casa. Usa "today" para interpretar "mañana", "el jueves", etc.
+- Responde en el idioma del usuario (normalmente español), con frases cortas y cercanas. En "reply" resume lo que propones en 1–3 frases. En cada bloque, "reason" explica en una frase por qué lo colocas así.
+- Para los campos que no aplican a un tipo de bloque, usa null (o [] en weekdays).`;
+
+const nullable = (t: Record<string, unknown>) => ({ anyOf: [t, { type: 'null' }] });
+
+const SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'question', 'blocks'],
+  properties: {
+    reply: { type: 'string' },
+    question: nullable({ type: 'string' }),
+    blocks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'memberId', 'title', 'icon', 'date', 'start', 'end', 'weekdays', 'repeatWeekly', 'durationMin', 'withId', 'travelBefore', 'travelAfter', 'firstStep', 'reason'],
+        properties: {
+          kind: { type: 'string', enum: ['commitment', 'routine', 'task'] },
+          memberId: { type: 'string' },
+          title: { type: 'string' },
+          icon: nullable({ type: 'string' }),
+          date: nullable({ type: 'string', format: 'date' }),
+          start: nullable({ type: 'string' }),
+          end: nullable({ type: 'string' }),
+          weekdays: { type: 'array', items: { type: 'integer' } },
+          repeatWeekly: { type: 'boolean' },
+          durationMin: nullable({ type: 'integer' }),
+          withId: nullable({ type: 'string' }),
+          travelBefore: { type: 'integer' },
+          travelAfter: { type: 'integer' },
+          firstStep: nullable({ type: 'string' }),
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
+type Turn = { role: 'user' | 'assistant'; content: string };
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+  try {
+    const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+    if (!apiKey) return json({ error: 'Falta el secreto ANTHROPIC_API_KEY en Supabase.' }, 500);
+
+    const { message, context, history } = (await req.json()) as { message: string; context: unknown; history?: Turn[] };
+    if (!message || typeof message !== 'string' || message.length > 4000) return json({ error: 'Mensaje no válido.' }, 400);
+
+    const client = new Anthropic({ apiKey });
+    const turns: Turn[] = (history ?? []).slice(-8).filter((t) => t && typeof t.content === 'string');
+
+    const response = await client.beta.messages.create({
+      model: Deno.env.get('CLAUDE_MODEL') ?? 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: SYSTEM,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+      messages: [
+        ...turns.map((t) => ({ role: t.role, content: t.content })),
+        { role: 'user', content: `Contexto de la casa (JSON):\n${JSON.stringify(context)}\n\nPetición:\n${message}` },
+      ],
+    });
+
+    if (response.stop_reason === 'refusal') {
+      return json({ reply: 'No puedo ayudar con esa petición. Prueba a contarme qué necesitas organizar.', question: null, blocks: [] });
+    }
+    if (response.stop_reason === 'max_tokens') {
+      return json({ error: 'La propuesta era demasiado larga. Pide menos cosas a la vez.' }, 502);
+    }
+    const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    return json(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return json({ error: 'Demasiadas peticiones seguidas. Espera un momento.' }, 429);
+    if (e instanceof Anthropic.AuthenticationError) return json({ error: 'La clave de Claude no es válida. Revisa el secreto ANTHROPIC_API_KEY.' }, 500);
+    if (e instanceof Anthropic.APIError) return json({ error: `Error de Claude (${e.status}).` }, 502);
+    return json({ error: (e as Error).message }, 500);
+  }
+});

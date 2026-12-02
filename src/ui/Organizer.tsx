@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { HouseData, WeekPlan } from '../core/model';
+import { proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
+import { fmt } from '../core/time';
+import { S, shortDate } from '../i18n';
+import { supabase } from '../data/supabaseClient';
+import { upsert } from '../store';
+import { Avatar, Sheet } from './controls';
+import { useMembers } from './ctx';
+import { Icon } from './icons';
+
+type Msg = { role: 'user' | 'assistant'; text: string; reply?: OrganizerReply };
+
+const IDEAS = [
+  'Organízame mañana con huecos para descansar',
+  'Añade 6 horas de trabajo esta semana en bloques cortos',
+  'Sansa tiene veterinario el viernes a las 10, va Cristian',
+  'Cocinar dos veces esta semana, una hora cada vez',
+];
+
+/** Lo que el organizador necesita saber: miembros, biblioteca y la agenda de la semana (compacta). */
+function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: number, meId: string | null) {
+  const name = (id?: string) => data.members.find((m) => m.id === id)?.name;
+  return {
+    today,
+    now: fmt(nowMin),
+    weekday_today: S.weekdaysLong[new Date(`${today}T12:00:00Z`).getUTCDay()],
+    timezone: data.household.timezone,
+    me: meId ? { id: meId, name: name(meId) } : null,
+    members: data.members.map((m) => ({ id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority })),
+    library: data.templates.map((t) => ({ name: t.name, kind: t.kind, start: t.start, end: t.end, durationMin: t.durationMin, member: name(t.memberId) })),
+    week: plan.days.map((d) => ({
+      date: d.date,
+      blocks: d.blocks.map((b) => `${fmt(b.start)}-${fmt(b.end)} ${name(b.memberId)}: ${b.title}${b.caregiverId ? ` (con ${name(b.caregiverId)})` : ''}${b.severity === 'conflict' ? ' [CONFLICTO]' : ''}`),
+    })),
+    not_placed: plan.unplacedTasks.map((u) => `${u.task.title}: faltan ${u.remainingMin} min`),
+  };
+}
+
+function describe(p: ProposedBlock, name: (id?: string | null) => string | undefined): string {
+  const who = p.withId && p.withId !== 'auto' ? ` · con ${name(p.withId)}` : p.withId === 'auto' ? ' · con quien esté libre' : '';
+  if (p.kind === 'task') return `${p.durationMin ?? '?'} min · ${p.date ? shortDate(p.date) : 'esta semana'}${who}`;
+  if (p.kind === 'routine') {
+    const days = p.weekdays.length === 0 || p.weekdays.length === 7 ? 'todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => p.weekdays.includes(d)).map((d) => S.weekdaysShort[d]).join(' ');
+    return `${p.start}–${p.end} · ${days}${who}`;
+  }
+  return `${p.date ? shortDate(p.date) : '?'} · ${p.start}–${p.end}${p.repeatWeekly ? ' · cada semana' : ''}${who}`;
+}
+
+export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId }: {
+  open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Organizador">
+      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} />}
+    </Sheet>
+  );
+}
+
+function Organizer({ data, plan, today, nowMin, meId }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null }) {
+  const { byId } = useMembers(data);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const endRef = useRef<HTMLDivElement>(null);
+  const name = (id?: string | null) => (id ? byId.get(id)?.name : undefined);
+  const context = useMemo(() => buildContext(data, plan, today, nowMin, meId), [data, plan, today, nowMin, meId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [msgs, busy]);
+
+  if (!supabase) {
+    return (
+      <div className="panel p-4">
+        <p className="font-semibold mb-1">Disponible con cuentas</p>
+        <p className="text-sm muted">El organizador habla con Claude desde el servidor de la casa, así que funciona en la app conectada a Supabase, no en esta versión de prueba.</p>
+      </div>
+    );
+  }
+
+  const send = async (q: string) => {
+    const message = q.trim();
+    if (!message || busy) return;
+    setErr('');
+    setText('');
+    const history = msgs.map((m) => ({ role: m.role, content: m.role === 'assistant' ? JSON.stringify(m.reply ?? { reply: m.text }) : m.text }));
+    setMsgs((x) => [...x, { role: 'user', text: message }]);
+    setBusy(true);
+    try {
+      const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message, context, history } });
+      if (error) {
+        let detail = error.message;
+        try {
+          const body = await (error as { context?: Response }).context?.json();
+          if (body?.error) detail = body.error;
+        } catch { /* sin detalle */ }
+        throw new Error(detail);
+      }
+      if (res?.error) throw new Error(res.error);
+      const reply = res as OrganizerReply;
+      setMsgs((x) => [...x, { role: 'assistant', text: reply.reply, reply }]);
+    } catch (e) {
+      setErr((e as Error).message || 'No he podido hablar con el organizador.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {msgs.length === 0 && (
+        <div>
+          <p className="muted mb-3">Cuéntame qué hay que organizar y te propongo bloques para la agenda. Tú eliges cuáles añadir: yo no puedo borrar ni cambiar nada.</p>
+          <div className="flex flex-col gap-2">
+            {IDEAS.map((i) => (
+              <button key={i} className="panel px-3 py-2.5 text-left text-sm" onClick={() => send(i)}>{i}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {msgs.map((m, k) =>
+        m.role === 'user' ? (
+          <div key={k} className="self-end max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-[15px]" style={{ background: 'var(--ink)', color: 'var(--bg)' }}>{m.text}</div>
+        ) : (
+          <Answer key={k} reply={m.reply!} data={data} today={today} meId={meId} name={name} byId={byId} />
+        ),
+      )}
+
+      {busy && (
+        <div className="self-start panel px-3.5 py-2.5 text-sm muted flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--brand)' }} /> Mirando vuestra semana…
+        </div>
+      )}
+      {err && <p className="conflict text-sm font-semibold">{err}</p>}
+      <div ref={endRef} />
+
+      <div className="sticky bottom-0 pt-2 flex gap-2" style={{ background: 'var(--bg)' }}>
+        <textarea id="organizer-input" className="field min-h-12 max-h-32" rows={1} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }}
+          placeholder="Ej.: el jueves tengo reunión de 10 a 11" />
+        <button className="btn btn-primary !px-3.5" disabled={busy || !text.trim()} onClick={() => send(text)} aria-label="Enviar"><Icon name="right" size={20} /></button>
+      </div>
+    </div>
+  );
+}
+
+function Answer({ reply, data, today, meId, name, byId }: {
+  reply: OrganizerReply; data: HouseData; today: string; meId: string | null;
+  name: (id?: string | null) => string | undefined; byId: Map<string, import('../core/model').Member>;
+}) {
+  const checks = useMemo(() => reply.blocks.map((b) => proposalToItem(b, data, today, meId ?? undefined)), [reply, data, today, meId]);
+  const [sel, setSel] = useState<Set<number>>(() => new Set(checks.flatMap((c, i) => (c.ok ? [i] : []))));
+  const [added, setAdded] = useState(false);
+
+  const add = () => {
+    checks.forEach((c, i) => {
+      if (c.ok && sel.has(i)) upsert(c.coll, c.item);
+    });
+    setAdded(true);
+  };
+
+  return (
+    <div className="self-start w-full flex flex-col gap-2">
+      <div className="panel px-3.5 py-3 text-[15px]">
+        {reply.reply}
+        {reply.question && <p className="mt-2 font-semibold">{reply.question}</p>}
+      </div>
+      {reply.blocks.length > 0 && (
+        <>
+          <ul className="flex flex-col gap-2">
+            {reply.blocks.map((b, i) => {
+              const c = checks[i];
+              const m = byId.get(b.memberId);
+              return (
+                <li key={i}>
+                  <label className="card p-3 flex gap-3 cursor-pointer" style={{ opacity: c.ok ? 1 : 0.55 }}>
+                    <input type="checkbox" className="w-5 h-5 mt-1 shrink-0" disabled={!c.ok || added} checked={sel.has(i)}
+                      onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                    {m && <Avatar member={m} size={30} />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{b.icon} {b.title}</span>
+                      <span className="block text-xs muted">{S.kinds[b.kind]} · {name(b.memberId)} · {describe(b, name)}</span>
+                      {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
+                      {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
+                      {!c.ok && <span className="block text-xs conflict font-semibold mt-1">No se puede añadir: {c.error}</span>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          {added ? (
+            <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>Añadido a la agenda. Puedes revisarlo o cambiarlo tocando cada bloque.</p>
+          ) : (
+            <button className="btn btn-primary" disabled={sel.size === 0} onClick={add}>
+              <Icon name="plus" size={18} /> Añadir {sel.size} {sel.size === 1 ? 'bloque' : 'bloques'} a la agenda
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

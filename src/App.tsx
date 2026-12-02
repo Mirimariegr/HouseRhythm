@@ -7,6 +7,7 @@ import { BlockSheet } from './ui/BlockSheet';
 import { Avatar, Segmented, Sheet } from './ui/controls';
 import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
+import { OrganizerSheet } from './ui/Organizer';
 import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
@@ -53,6 +54,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [more, setMore] = useState<'plans' | 'settings'>('plans');
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [orgOpen, setOrgOpen] = useState(false);
   const mode = useApp().mode;
   const people = useMemo(() => data.members.filter((m) => m.kind === 'person').sort((a, b) => a.order - b.order), [data.members]);
 
@@ -99,6 +101,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
                 <Avatar member={people.find((p) => p.id === meId)} size={30} /><Icon name="down" size={14} />
               </button>
             )}
+            <button data-tour="organizer" className="h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => setOrgOpen(true)}>
+              <Icon name="chat" size={18} /> <span className="hidden min-[400px]:inline">Organizar</span>
+            </button>
             {meId && (
               <button data-tour="bell" className="relative w-10 h-10 rounded-full panel flex items-center justify-center" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
                 <Icon name="bell" size={20} />
@@ -161,6 +166,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
       {(meId || people.length === 0) && <Tour goto={setTab} />}
+      <OrganizerSheet open={orgOpen} onClose={() => setOrgOpen(false)} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
         <div className="flex flex-col gap-2">

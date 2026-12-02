@@ -51,6 +51,17 @@ tests/               tests del planificador (Vitest)
 
 Cada casa solo ve sus datos (row level security). Los cambios de uno llegan solos al móvil del otro (Realtime).
 
+## Organizador (Claude)
+
+Un asistente experto en organizar agendas que **solo puede proponer bloques nuevos**: su respuesta está limitada por un esquema JSON (hora fija, se repite o cuando haya hueco), así que no puede borrar ni editar nada. La app enseña cada propuesta con su motivo y la persona elige cuáles añadir.
+
+- Código: `supabase/functions/organizer/index.ts` (Edge Function). La clave de Claude vive solo en Supabase.
+- Modelo: `claude-opus-5-5` por defecto, con reintento automático en otro modelo si el primero rechaza la petición (`fallbacks: "default"`). Se puede cambiar con el secreto `CLAUDE_MODEL`.
+- Puesta en marcha:
+  1. Crea una clave en console.anthropic.com → API Keys.
+  2. En Supabase → Edge Functions → Secrets, añade `ANTHROPIC_API_KEY` con esa clave.
+  3. En Supabase → Edge Functions → Deploy a new function → Via Editor, llámala `organizer`, pega el contenido de `index.ts` y despliega (deja activado «Verify JWT»).
+
 ## Publicar en GitHub Pages
 
 El workflow `.github/workflows/deploy.yml` publica al hacer push a `main` (o a mano desde *Actions*). En *Settings → Pages* elige *Source: GitHub Actions*. La versión publicada lee la conexión a Supabase de `.env.production` (la clave *anon/publishable* es pública por diseño; la seguridad la pone RLS). Nunca pongas ahí la clave *service_role* ni la *secret*.

@@ -39,6 +39,7 @@ const STEPS: Step[] = [
   { target: 'weektools', tab: 'agenda', title: 'Semanas que se parecen', text: 'Copia la semana anterior y cambia solo lo distinto, o marca el trabajo de cada día con un toque.' },
   { target: 'nav-shop', tab: 'agenda', title: 'La compra', text: 'Listas compartidas con vuestros productos de siempre. Se pueden unir a una tarea para tacharlas en el súper.' },
   { target: 'nav-family', tab: 'agenda', title: 'Tu familia', text: 'Añade a quien vive contigo e invita a los adultos para que usen la app desde su móvil.' },
+  { target: 'organizer', tab: 'agenda', title: 'El organizador', text: 'Cuéntale qué hay que organizar («mañana tengo médico a las 10, va Cristian») y te propone bloques. Tú eliges cuáles añadir; él no puede borrar ni cambiar nada.' },
   { target: 'bell', tab: 'agenda', title: 'Avisos', text: 'Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo.' },
   { title: '¡Lista!', text: 'Si quieres repetir este recorrido, está en Más → Ajustes.' },
 ];
