@@ -1,16 +1,16 @@
 /** Textos de la interfaz. Para traducir: crear en.ts con la misma forma. */
 export const es = {
   appName: 'HouseRhythm',
-  nav: { now: 'Ahora', agenda: 'Agenda', family: 'Familia', rules: 'Planes', settings: 'Ajustes' },
+  nav: { now: 'Ahora', agenda: 'Agenda', shop: 'Compra', family: 'Familia', more: 'Más' },
   weekdaysShort: ['D', 'L', 'M', 'X', 'J', 'V', 'S'],
   weekdaysLong: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   levels: { fixed: 'Fijo', priorityRoutine: 'Rutina', routine: 'Rutina', flexible: 'Flexible', travel: 'Trayecto' },
-  kinds: { commitment: 'Fijo', routine: 'Rutina', task: 'Tarea' },
+  kinds: { commitment: 'Hora fija', routine: 'Se repite', task: 'Cuando haya hueco' },
   kindHelp: {
-    commitment: 'Algo que no se mueve: trabajo, cita, clase.',
-    routine: 'Se repite a la misma hora: paseos, comidas…',
-    task: 'Hay que hacerlo, pero la hora la busca la app.',
+    commitment: 'Tiene día y hora: trabajo, reunión, cita, clase. Puede repetirse cada semana.',
+    routine: 'Pasa a la misma hora casi todos los días: paseos, comidas…',
+    task: 'Hay que hacerlo, pero no importa cuándo: la app le busca un hueco.',
   },
   thisWeek: 'Esta semana',
   all: 'Todos',

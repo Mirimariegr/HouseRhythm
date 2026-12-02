@@ -2,17 +2,36 @@ import { useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { uid } from '../core/ids';
 import { MEMBER_COLORS, PERSON_EMOJIS, PET_EMOJIS } from '../core/library';
-import { getState, remove, setMe, upsert } from '../store';
+import { supabase } from '../data/supabaseClient';
+import { createInvite } from '../data/supabaseRepo';
+import { getState, remove, setMe, upsert, useApp } from '../store';
 import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './controls';
 import { useMembers, useUi } from './ctx';
 
+export type MemberDraft = Omit<Member, 'householdId' | 'order'> & { householdId?: string; order?: number };
+
+export function newMemberDraft(kind: Member['kind'], index: number, extra: Partial<MemberDraft> = {}): MemberDraft {
+  return {
+    id: uid('m'), name: '', kind, color: MEMBER_COLORS[index % MEMBER_COLORS.length],
+    avatar: kind === 'pet' ? '🐶' : undefined, isPriority: kind === 'pet', canCare: kind === 'person', ...extra,
+  };
+}
+
+function roleLabel(m: Member | MemberDraft, accounts: boolean): string {
+  if (m.kind === 'pet') return 'Mascota';
+  if (!m.canCare) return 'Niño/a o persona a cargo';
+  if (!accounts) return 'Adulto';
+  return m.userId ? 'Adulto · con cuenta' : 'Adulto · sin cuenta';
+}
+
 export function FamilyView({ data, meId }: { data: HouseData; meId: string | null }) {
   const ui = useUi();
+  const app = useApp();
   const { sorted } = useMembers(data);
   const count = (id: string) => data.routines.filter((r) => r.memberId === id).length;
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm muted">Personas y mascotas de la casa. Toca para editar.</p>
+    <div className="flex flex-col gap-4">
+      <InviteCard data={data} mode={app.mode} />
       <ul className="flex flex-col gap-2">
         {sorted.map((m) => (
           <li key={m.id}>
@@ -21,7 +40,7 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
               <div className="min-w-0 flex-1">
                 <div className="font-bold text-lg leading-tight">{m.name} {m.id === meId && <span className="text-xs font-semibold muted">(tú)</span>}</div>
                 <div className="text-xs muted flex flex-wrap gap-x-2">
-                  <span>{m.kind === 'pet' ? 'Mascota' : 'Persona'}</span>
+                  <span>{roleLabel(m, app.mode === 'supabase')}</span>
                   {m.isPriority && <span>· ⭐ Prioritario</span>}
                   {m.kind === 'person' && m.canCare && <span>· 🤝 Puede acompañar</span>}
                   {count(m.id) > 0 && <span>· {count(m.id)} rutinas</span>}
@@ -32,8 +51,54 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
           </li>
         ))}
       </ul>
-      <button className="btn btn-primary" onClick={() => ui.openMember()}>+ Añadir miembro</button>
+      <button className="btn btn-primary" onClick={() => ui.openMember()}>+ Añadir a la familia</button>
     </div>
+  );
+}
+
+function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase' }) {
+  const [link, setLink] = useState('');
+  const [msg, setMsg] = useState('');
+  const make = async () => {
+    try {
+      const token = await createInvite(supabase!, data.household.id);
+      setLink(`${location.origin}${location.pathname}?invite=${token}`);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMsg('Enlace copiado');
+    } catch {
+      setMsg('Mantén pulsado el enlace para copiarlo');
+    }
+  };
+  return (
+    <section className="card p-4" style={{ background: 'color-mix(in srgb, var(--color-brand) 8%, var(--card))' }}>
+      <h2 className="font-bold">✉️ Invitar a tu familia</h2>
+      {mode === 'local' ? (
+        <p className="text-sm muted mt-1">
+          En esta versión de prueba los datos viven solo en este móvil. Cuando conectemos las cuentas, aquí crearás un enlace para mandarlo por WhatsApp: quien lo abra se registra y elige «Soy Cristian».
+        </p>
+      ) : link ? (
+        <>
+          <p className="text-sm muted mt-1 mb-2">Mándalo por WhatsApp. Al abrirlo se registra y elige quién es. Caduca en 14 días.</p>
+          <input id="invite-link" className="field text-xs" readOnly value={link} onFocus={(e) => e.target.select()} />
+          <div className="flex gap-2 mt-2">
+            <button className="btn btn-ghost flex-1" onClick={copy}>Copiar</button>
+            <a className="btn btn-ghost flex-1 text-center" href={`https://wa.me/?text=${encodeURIComponent(`Únete a ${data.household.name} en HouseRhythm: ${link}`)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm muted mt-1 mb-2">Crea un enlace para que otra persona adulta se una a {data.household.name} con su propia cuenta.</p>
+          <button className="btn btn-primary w-full" onClick={make}>Crear enlace de invitación</button>
+        </>
+      )}
+      {msg && <p className="text-xs mt-2">{msg}</p>}
+    </section>
   );
 }
 
@@ -56,47 +121,22 @@ async function resizeImage(file: File, size = 160): Promise<string> {
   }
 }
 
-export function MemberSheet({ member, open, data, onClose }: { member?: Member; open: boolean; data: HouseData; onClose: () => void }) {
-  return (
-    <Sheet open={open} onClose={onClose} title={member ? member.name : 'Nuevo miembro'}>
-      {open && <MemberForm key={member?.id ?? 'new'} member={member} data={data} onClose={onClose} />}
-    </Sheet>
-  );
-}
+type Role = 'adult' | 'child' | 'pet';
+const roleOf = (m: MemberDraft): Role => (m.kind === 'pet' ? 'pet' : m.canCare ? 'adult' : 'child');
 
-function MemberForm({ member, data, onClose }: { member?: Member; data: HouseData; onClose: () => void }) {
-  const [m, setM] = useState<Member>(
-    member ?? {
-      id: uid('m'), householdId: data.household.id, name: '', kind: 'person',
-      color: MEMBER_COLORS[data.members.length % MEMBER_COLORS.length], avatar: undefined,
-      isPriority: false, canCare: true, order: data.members.length,
-    },
-  );
-  const [error, setError] = useState('');
-  const set = (p: Partial<Member>) => setM((x) => ({ ...x, ...p }));
+/** Campos de un miembro: imagen, nombre, tipo, color y reglas. */
+export function MemberFields({ m, set, fixedRole }: { m: MemberDraft; set: (p: Partial<MemberDraft>) => void; fixedRole?: boolean }) {
   const emojis = m.kind === 'pet' ? PET_EMOJIS : PERSON_EMOJIS;
-  const isMe = getState().meId === m.id;
-  const linked = data.routines.filter((r) => r.memberId === m.id).length + data.commitments.filter((c) => c.memberId === m.id).length;
-
-  const save = () => {
-    if (!m.name.trim()) return setError('Ponle un nombre.');
-    upsert<Member>('members', { ...m, name: m.name.trim(), canCare: m.kind === 'person' && m.canCare });
-    onClose();
-  };
-  const del = () => {
-    if (!member) return;
-    data.routines.filter((r) => r.memberId === m.id).forEach((r) => remove('routines', r.id));
-    data.commitments.filter((c) => c.memberId === m.id).forEach((c) => remove('commitments', c.id));
-    remove('members', m.id);
-    onClose();
-  };
-
   return (
     <div>
-      <div className="flex justify-center mb-4"><Avatar member={{ ...m, name: m.name || '?' }} size={88} /></div>
-      <Segmented value={m.kind} onChange={(kind) => set({ kind, avatar: undefined, canCare: kind === 'person', isPriority: kind === 'pet' ? m.isPriority : m.isPriority })}
-        options={[{ value: 'person', label: '🧑 Persona' }, { value: 'pet', label: '🐾 Mascota' }]} />
-      <Field label="Nombre"><input className="field" value={m.name} onChange={(e) => set({ name: e.target.value })} autoFocus={!member} /></Field>
+      <div className="flex justify-center mb-4"><Avatar member={{ ...(m as Member), name: m.name || '?' }} size={88} /></div>
+      {!fixedRole && (
+        <Segmented value={roleOf(m)} onChange={(r) => set({
+          kind: r === 'pet' ? 'pet' : 'person', canCare: r === 'adult', isPriority: r === 'pet' ? true : m.isPriority,
+          avatar: r === 'pet' ? (m.kind === 'pet' ? m.avatar : '🐶') : m.kind === 'pet' ? undefined : m.avatar,
+        })} options={[{ value: 'adult', label: '🧑 Adulto' }, { value: 'child', label: '🧒 Niño/a' }, { value: 'pet', label: '🐾 Mascota' }]} />
+      )}
+      <Field label="Nombre"><input id="member-name" className="field" value={m.name} onChange={(e) => set({ name: e.target.value })} /></Field>
       <Field label="Imagen">
         <div className="flex flex-wrap gap-1.5 items-center">
           {emojis.map((e) => (
@@ -117,19 +157,59 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
             <button type="button" key={c} aria-label={c} aria-pressed={m.color === c} onClick={() => set({ color: c })}
               className="w-10 h-10 rounded-full" style={{ background: c, outline: m.color === c ? '3px solid var(--ink)' : 'none', outlineOffset: 2 }} />
           ))}
-          <input type="color" value={m.color} onChange={(e) => set({ color: e.target.value })} className="w-10 h-10 rounded-full" aria-label="Otro color" />
         </div>
       </Field>
-      <Toggle checked={m.isPriority} onChange={(isPriority) => set({ isPriority })} label="⭐ Prioritario" hint="Sus rutinas se colocan antes que las de los demás." />
-      {m.kind === 'person' && (
-        <Toggle checked={m.canCare} onChange={(canCare) => set({ canCare })} label="🤝 Puede acompañar" hint="La app puede asignarle paseos, cuidados…" />
+      {!fixedRole && (
+        <>
+          <Toggle checked={m.isPriority} onChange={(isPriority) => set({ isPriority })} label="⭐ Prioritario" hint="Sus rutinas se organizan antes que las de los demás." />
+          {m.kind === 'person' && (
+            <Toggle checked={m.canCare} onChange={(canCare) => set({ canCare })} label="🤝 Puede acompañar" hint="La app puede encargarle paseos, cuidados…" />
+          )}
+        </>
       )}
-      {m.kind === 'person' && member && (
+    </div>
+  );
+}
+
+export function MemberSheet({ member, open, data, onClose }: { member?: Member; open: boolean; data: HouseData; onClose: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title={member ? member.name : 'Añadir a la familia'}>
+      {open && <MemberForm key={member?.id ?? 'new'} member={member} data={data} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function MemberForm({ member, data, onClose }: { member?: Member; data: HouseData; onClose: () => void }) {
+  const [m, setM] = useState<MemberDraft>(member ?? newMemberDraft('person', data.members.length));
+  const [error, setError] = useState('');
+  const set = (p: Partial<MemberDraft>) => setM((x) => ({ ...x, ...p }));
+  const isMe = getState().meId === m.id;
+  const linked = data.routines.filter((r) => r.memberId === m.id).length + data.commitments.filter((c) => c.memberId === m.id).length;
+
+  const save = () => {
+    if (!m.name.trim()) return setError('Ponle un nombre.');
+    upsert<Member>('members', {
+      ...m, householdId: data.household.id, order: m.order ?? data.members.length,
+      name: m.name.trim(), canCare: m.kind === 'person' && m.canCare,
+    });
+    onClose();
+  };
+  const del = () => {
+    data.routines.filter((r) => r.memberId === m.id).forEach((r) => remove('routines', r.id));
+    data.commitments.filter((c) => c.memberId === m.id).forEach((c) => remove('commitments', c.id));
+    remove('members', m.id);
+    onClose();
+  };
+
+  return (
+    <div>
+      <MemberFields m={m} set={set} />
+      {m.kind === 'person' && member && getState().mode === 'local' && (
         <button className="btn btn-ghost w-full mt-2" onClick={() => setMe(isMe ? null : m.id)}>{isMe ? 'No soy yo' : '📱 Soy yo (en este móvil)'}</button>
       )}
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {member && <ConfirmButton onConfirm={del} confirmLabel={`¿Borrar a ${m.name}${linked ? ` y sus ${linked} rutinas y fijos` : ''}?`}>🗑️</ConfirmButton>}
+        {member && !isMe && <ConfirmButton onConfirm={del} confirmLabel={`¿Borrar a ${m.name}${linked ? ` y sus ${linked} cosas` : ''}?`}>🗑️</ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

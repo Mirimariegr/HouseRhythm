@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import type { CollectionName, HouseData, Household } from './core/model';
-import { builtinTemplates, newHousehold } from './core/library';
-import type { AnyItem, Repo } from './data/repo';
+import type { CollectionName, HouseData, Household, Member } from './core/model';
+import { builtinProducts, builtinTemplates, defaultLists, newHousehold } from './core/library';
+import { normalize, type AnyItem, type Repo } from './data/repo';
 import { clearLocal, localRepo } from './data/localRepo';
 import { hasSupabase, supabase } from './data/supabaseClient';
 import { createHousehold, findHousehold, supabaseRepo } from './data/supabaseRepo';
 
-export type Status = 'loading' | 'auth' | 'onboarding' | 'ready' | 'error';
+export type Status = 'loading' | 'auth' | 'onboarding' | 'claim' | 'ready' | 'error';
 
 export interface AppState {
   status: Status;
@@ -67,11 +67,22 @@ async function attach(r: Repo) {
     set({ status: 'onboarding', data: null });
     return;
   }
-  set({ status: 'ready', data, meId: resolveMe(data, state.meId) });
+  const meId = resolveMe(data, state.meId);
+  // Con cuentas: si aún no tienes perfil en esta familia, eliges quién eres.
+  const needsClaim = r.kind === 'supabase' && !data.members.some((m) => m.userId === state.userId);
+  set({ status: needsClaim ? 'claim' : 'ready', data, meId });
   unsubscribe = r.subscribe(async () => {
     const fresh = await r.load();
     if (fresh) set({ data: fresh });
   });
+}
+
+/** Al unirse por invitación: «Soy Cristian» (perfil ya creado) o un perfil nuevo. */
+export function claimMember(member: Member) {
+  const m = { ...member, userId: state.userId };
+  upsert<Member>('members', m);
+  setMe(m.id);
+  set({ status: 'ready' });
 }
 
 function resolveMe(data: HouseData, meId: string | null): string | null {
@@ -121,29 +132,49 @@ async function afterLogin(userId: string, email?: string) {
   }
 }
 
-/** Crea una casa vacía con la biblioteca de actividades predefinidas. */
-export async function createHouse(name: string) {
-  if (supabase) {
-    const hid = await createHousehold(supabase, name);
-    const r = supabaseRepo(supabase, hid);
-    const h: Household = { ...newHousehold(name), id: hid };
-    await r.replaceAll(emptyHouse(h));
-    await attach(r);
-  } else {
-    const r = localRepo();
-    await r.replaceAll(emptyHouse(newHousehold(name)));
-    await attach(r);
-  }
+export interface NewHouse {
+  name: string;
+  me: Omit<Member, 'householdId' | 'order'>;
+  others: Omit<Member, 'householdId' | 'order'>[];
 }
 
-function emptyHouse(h: Household): HouseData {
-  return { household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [] };
+/** Crea la familia: tu perfil, quienes dependen de ti y la biblioteca predefinida. */
+export async function createHouse(input: NewHouse) {
+  let r: Repo;
+  let h: Household;
+  if (supabase) {
+    const hid = await createHousehold(supabase, input.name);
+    r = supabaseRepo(supabase, hid);
+    h = { ...newHousehold(input.name), id: hid };
+  } else {
+    r = localRepo();
+    h = newHousehold(input.name);
+  }
+  const data = emptyHouse(h);
+  data.members = [input.me, ...input.others].map((m, i) => ({ ...m, householdId: h.id, order: i, userId: i === 0 ? state.userId : undefined }));
+  await r.replaceAll(data);
+  setMe(input.me.id);
+  await attach(r);
+}
+
+export function emptyHouse(h: Household): HouseData {
+  return {
+    household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [],
+    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id),
+  };
 }
 
 /** Sustituye todos los datos (importar o cargar ejemplo) conservando la casa actual. */
 export async function replaceAll(incoming: HouseData) {
+  incoming = normalize(incoming);
   if (!repo) {
-    await createHouse(incoming.household.name);
+    if (supabase) {
+      const hid = await createHousehold(supabase, incoming.household.name);
+      repo = supabaseRepo(supabase, hid);
+      incoming = { ...incoming, household: { ...incoming.household, id: hid } };
+    } else {
+      repo = localRepo();
+    }
   }
   const hid = state.data?.household.id ?? incoming.household.id;
   const fix = <T extends { householdId: string }>(list: T[]) => list.map((x) => ({ ...x, householdId: hid }));
@@ -155,9 +186,12 @@ export async function replaceAll(incoming: HouseData) {
     exceptions: fix(incoming.exceptions),
     commitments: fix(incoming.commitments),
     tasks: fix(incoming.tasks),
+    notes: fix(incoming.notes),
+    lists: fix(incoming.lists),
+    products: fix(incoming.products),
   };
   await track(repo!.replaceAll(data));
-  set({ data, status: 'ready', meId: resolveMe(data, state.meId) });
+  await attach(repo!);
 }
 
 async function track<T>(p: Promise<T>): Promise<T> {
@@ -176,8 +210,15 @@ async function track<T>(p: Promise<T>): Promise<T> {
   }
 }
 
-export function upsert<T extends { id: string }>(coll: CollectionName, item: T) {
+const AUTHORED: CollectionName[] = ['commitments', 'routines', 'tasks', 'lists'];
+
+export function upsert<T extends { id: string }>(coll: CollectionName, input: T) {
   if (!state.data) return;
+  let item = input;
+  if (AUTHORED.includes(coll) && state.meId) {
+    const rec = item as unknown as { createdBy?: string };
+    item = { ...item, createdBy: rec.createdBy ?? state.meId, updatedBy: state.meId, updatedAt: new Date().toISOString() };
+  }
   const list = state.data[coll] as unknown as T[];
   const i = list.findIndex((x) => x.id === item.id);
   const next = i >= 0 ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
@@ -212,4 +253,13 @@ export async function resetLocal() {
 
 export async function signOut() {
   await supabase?.auth.signOut();
+}
+
+/** Última vez que este miembro miró sus novedades (en este dispositivo). */
+export function lastSeen(meId: string): string {
+  return safeGet(`houserhythm:seen:${meId}`) ?? '1970-01-01T00:00:00.000Z';
+}
+export function markSeen(meId: string) {
+  safeSet(`houserhythm:seen:${meId}`, new Date().toISOString());
+  set({});
 }

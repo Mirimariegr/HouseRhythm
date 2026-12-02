@@ -11,6 +11,10 @@ export interface EntryRequest {
   template?: Template;
   date?: string;
   memberId?: string;
+  /** Para crear una tarea vinculada a una lista. */
+  listId?: string;
+  title?: string;
+  icon?: string;
 }
 
 export interface Ui {
@@ -19,8 +23,9 @@ export interface Ui {
   openMember: (m?: Member) => void;
   openTemplate: (t?: Template) => void;
   goto: (tab: Tab, date?: string) => void;
+  openList: (listId: string) => void;
 }
-export type Tab = 'now' | 'agenda' | 'family' | 'rules' | 'settings';
+export type Tab = 'now' | 'agenda' | 'shop' | 'family' | 'more';
 
 export const UiContext = createContext<Ui>(null as unknown as Ui);
 export const useUi = () => useContext(UiContext);

@@ -186,3 +186,18 @@ describe('buildWeek', () => {
     expect(block(plan, '2026-12-01', 'desayuno-ana').severity).toBe('warning');
   });
 });
+
+describe('rutina durante una cita de la mascota', () => {
+  it('la cubre quien la acompaña a la cita, sin conflicto', () => {
+    const plan = buildWeek(input({
+      members: [A, B, P],
+      routines: [routine('rato', 'perro', '10:30', '10:45')],
+      commitments: [commitment('vet', 'perro', '2026-12-03', '10:00', '10:45', { needsCare: true, caregiverId: 'beto', travelBefore: 15, travelAfter: 15 })],
+    }));
+    const b = block(plan, '2026-12-03', 'rato');
+    expect(b.caregiverId).toBe('beto');
+    expect(b.severity).toBe('warning');
+    expect(day(plan, '2026-12-03').hasConflict).toBe(false);
+    expect(block(plan, '2026-12-03', 'vet').caregiverId).toBe('beto');
+  });
+});

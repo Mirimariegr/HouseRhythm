@@ -1,22 +1,26 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { useApp } from './store';
+import { lastSeen, markSeen, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
+import { Segmented } from './ui/controls';
 import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
+import { NewsSheet, newsFor } from './ui/News';
 import { NowView } from './ui/NowView';
-import { AuthView, Onboarding } from './ui/Onboarding';
+import { AuthView, ClaimView, Onboarding } from './ui/Onboarding';
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
+import { ShopView } from './ui/ShopView';
 
 export function App() {
   const app = useApp();
   if (app.status === 'loading') return <Center>Cargando…</Center>;
   if (app.status === 'error') return <Center><p className="conflict font-semibold">{app.error}</p><button className="btn btn-ghost mt-4" onClick={() => location.reload()}>Reintentar</button></Center>;
   if (app.status === 'auth') return <AuthView />;
+  if (app.status === 'claim' && app.data) return <ClaimView data={app.data} />;
   if (app.status === 'onboarding' || !app.data) return <Onboarding />;
   return <Main data={app.data} meId={app.meId} saving={app.saving > 0} />;
 }
@@ -28,9 +32,9 @@ function Center({ children }: { children: React.ReactNode }) {
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'now', icon: '⏱️', label: S.nav.now },
   { id: 'agenda', icon: '📅', label: S.nav.agenda },
+  { id: 'shop', icon: '🛒', label: S.nav.shop },
   { id: 'family', icon: '👨‍👩‍👧', label: S.nav.family },
-  { id: 'rules', icon: '📋', label: S.nav.rules },
-  { id: 'settings', icon: '⚙️', label: S.nav.settings },
+  { id: 'more', icon: '☰', label: S.nav.more },
 ];
 
 function Main({ data, meId, saving }: { data: HouseData; meId: string | null; saving: boolean }) {
@@ -38,21 +42,29 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [tab, setTab] = useState<Tab>(() => (meId ? 'now' : 'agenda'));
   const [weekStart, setWeekStart] = useState(() => startOf(clock.date));
   const [date, setDate] = useState(clock.date);
-  const [filter, setFilter] = useState<string>('all');
+  const [filter, setFilter] = useState<string[]>(() => (meId ? [meId] : []));
   const [entry, setEntry] = useState<EntryRequest | null>(null);
   const [block, setBlock] = useState<ScheduledBlock | null>(null);
   const [memberSheet, setMemberSheet] = useState<{ open: boolean; member?: Member }>({ open: false });
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
+  const [listId, setListId] = useState<string | null>(null);
+  const [more, setMore] = useState<'plans' | 'settings'>('plans');
+  const [newsOpen, setNewsOpen] = useState(false);
 
   const plan = useWeekPlan(data, weekStart, clock.date);
-  const todayWeek = startOf(clock.date);
-  const todayPlan = useWeekPlan(data, todayWeek, clock.date);
+  const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
+  const news = useMemo(() => (meId ? newsFor(data, meId, lastSeen(meId)) : []), [data, meId, newsOpen]);
 
   const ui: Ui = useMemo(() => ({
     openEntry: (req) => setEntry(req),
     openBlock: (b) => setBlock(b),
     openMember: (m) => setMemberSheet({ open: true, member: m }),
     openTemplate: (t) => setTemplateSheet({ open: true, template: t }),
+    openList: (id) => {
+      setBlock(null);
+      setListId(id);
+      setTab('shop');
+    },
     goto: (t, d) => {
       setTab(t);
       if (d) {
@@ -62,7 +74,6 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
     },
   }), []);
 
-  // El bloque abierto se refresca con los datos nuevos (si sigue existiendo).
   const liveBlock = block && (plan.days.flatMap((d) => d.blocks).find((b) => b.id === block.id) ?? todayPlan.days.flatMap((d) => d.blocks).find((b) => b.id === block.id) ?? block);
 
   return (
@@ -71,25 +82,40 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         <header className="sticky top-0 z-20 px-4 pt-3 pb-2 flex items-center gap-2 backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}>
           <span className="text-xl">🏡</span>
           <h1 className="font-bold truncate">{data.household.name}</h1>
-          {saving && <span className="text-xs muted ml-auto">Guardando…</span>}
+          <span className="ml-auto flex items-center gap-2">
+            {saving && <span className="text-xs muted">Guardando…</span>}
+            {meId && (
+              <button className="relative btn btn-ghost !min-h-10 !px-3" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
+                🔔
+                {news.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold text-white flex items-center justify-center" style={{ background: 'var(--conflict)' }}>{news.length}</span>
+                )}
+              </button>
+            )}
+          </span>
         </header>
         <main className="px-4 pt-2">
           {tab === 'now' && <NowView data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />}
           {tab === 'agenda' && (
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
-              today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} />
+              today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
+          {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} />}
           {tab === 'family' && <FamilyView data={data} meId={meId} />}
-          {tab === 'rules' && <RulesView data={data} />}
-          {tab === 'settings' && <SettingsView data={data} />}
+          {tab === 'more' && (
+            <>
+              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: '📋 Biblioteca y planes' }, { value: 'settings', label: '⚙️ Ajustes' }]} />
+              {more === 'plans' ? <RulesView data={data} /> : <SettingsView data={data} />}
+            </>
+          )}
         </main>
 
         {(tab === 'now' || tab === 'agenda') && data.members.length > 0 && (
           <button
             className="fixed z-30 right-4 bottom-24 w-16 h-16 rounded-full btn-primary text-3xl shadow-lg"
-            style={{ boxShadow: '0 6px 20px rgba(124,58,237,.45)' }}
+            style={{ boxShadow: '0 6px 20px rgba(124,58,237,.45)', marginBottom: 'env(safe-area-inset-bottom)' }}
             aria-label={S.add}
-            onClick={() => setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter !== 'all' ? filter : undefined })}
+            onClick={() => setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined })}
           >
             +
           </button>
@@ -110,9 +136,10 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       </div>
 
       <EntrySheet req={entry} data={data} defaultDate={date} onClose={() => setEntry(null)} />
-      <BlockSheet block={liveBlock} data={data} onClose={() => setBlock(null)} />
+      <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
+      <NewsSheet open={newsOpen} data={data} news={news} onClose={() => { if (meId) markSeen(meId); setNewsOpen(false); }} />
     </UiContext.Provider>
   );
 }

@@ -1,32 +1,173 @@
 import { useState } from 'react';
+import type { HouseData, Member } from '../core/model';
 import { supabase } from '../data/supabaseClient';
-import { createHouse, useApp } from '../store';
+import { claimMember, createHouse, useApp } from '../store';
+import { Avatar } from './controls';
+import { MemberFields, newMemberDraft, type MemberDraft } from './FamilyView';
 import { loadExample } from './SettingsView';
 
+type Step = 'welcome' | 'me' | 'house' | 'others';
+
+/** Alta de familia en 3 pasos: tú → la familia → a quién cuidas. */
 export function Onboarding() {
-  const [name, setName] = useState('');
+  const [step, setStep] = useState<Step>('welcome');
+  const [me, setMeDraft] = useState<MemberDraft>(() => newMemberDraft('person', 0));
+  const [houseName, setHouseName] = useState('');
+  const [others, setOthers] = useState<MemberDraft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
   const run = (fn: () => Promise<void>) => async () => {
     setBusy(true);
+    setErr('');
     try {
       await fn();
     } catch (e) {
-      alert((e as Error).message);
+      setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+
+  if (step === 'welcome') {
+    return (
+      <Shell>
+        <div className="text-5xl mb-4">🏡</div>
+        <h1 className="text-2xl font-bold mb-1">HouseRhythm</h1>
+        <p className="muted mb-6">La agenda de toda la familia: personas, mascotas y quién se encarga de qué.</p>
+        <button className="btn btn-primary w-full" onClick={() => setStep('me')}>Crear mi familia</button>
+        <button className="btn btn-ghost w-full mt-3" disabled={busy} onClick={run(loadExample)}>Probar con un ejemplo</button>
+        <p className="text-xs muted mt-2 text-center">Una familia con dos personas, una perra y una gata.</p>
+        {supabase && <SignOutLink />}
+        {err && <p className="conflict text-sm mt-3">{err}</p>}
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
-      <h1 className="text-2xl font-bold mb-1">Bienvenida a HouseRhythm</h1>
-      <p className="muted mb-6">La agenda de toda la casa: personas, mascotas y quién acompaña a quién.</p>
-      <label className="block font-semibold mb-1" htmlFor="hn">¿Cómo se llama vuestra casa?</label>
-      <input id="hn" className="field mb-3" value={name} onChange={(e) => setName(e.target.value)} placeholder="Casa Pérez" />
-      <button className="btn btn-primary w-full" disabled={busy || !name.trim()} onClick={run(() => createHouse(name.trim()))}>Crear casa</button>
-      <div className="my-6 text-center text-sm muted">o</div>
-      <button className="btn btn-ghost w-full" disabled={busy} onClick={run(loadExample)}>Probar con un ejemplo</button>
-      <p className="text-xs muted mt-2 text-center">Una familia con dos personas, una perra y una gata.</p>
-      {supabase && <SignOutLink />}
+      <Steps step={step} />
+      {step === 'me' && (
+        <>
+          <h1 className="text-xl font-bold mb-1">Primero, tú</h1>
+          <p className="muted text-sm mb-4">Así te verá el resto de la familia.</p>
+          <MemberFields m={me} set={(p) => setMeDraft((x) => ({ ...x, ...p }))} fixedRole />
+          <button className="btn btn-primary w-full mt-2" disabled={!me.name.trim()} onClick={() => setStep('house')}>Seguir</button>
+        </>
+      )}
+      {step === 'house' && (
+        <>
+          <h1 className="text-xl font-bold mb-1">¿Cómo se llama tu familia?</h1>
+          <p className="muted text-sm mb-4">Es el nombre que verán las personas que invites.</p>
+          <input id="house-name" className="field mb-4" value={houseName} onChange={(e) => setHouseName(e.target.value)} placeholder={`Casa de ${me.name}`} />
+          <div className="flex gap-2">
+            <button className="btn btn-ghost" onClick={() => setStep('me')}>Atrás</button>
+            <button className="btn btn-primary flex-1" onClick={() => { if (!houseName.trim()) setHouseName(`Casa de ${me.name}`); setStep('others'); }}>Seguir</button>
+          </div>
+        </>
+      )}
+      {step === 'others' && (
+        <>
+          <h1 className="text-xl font-bold mb-1">¿Quién más vive contigo?</h1>
+          <p className="muted text-sm mb-4">Mascotas, peques o adultos. A los adultos podrás invitarles después para que usen la app con su cuenta.</p>
+          <QuickAdd onAdd={(m) => setOthers((o) => [...o, m])} index={others.length + 1} />
+          <ul className="flex flex-col gap-2 my-4">
+            {[me, ...others].map((m, i) => (
+              <li key={m.id} className="card p-2 flex items-center gap-3">
+                <Avatar member={m as Member} size={36} />
+                <span className="flex-1 font-semibold">{m.name}{i === 0 && <span className="muted text-xs"> (tú)</span>}</span>
+                <span className="text-xs muted">{m.kind === 'pet' ? 'Mascota' : m.canCare ? 'Adulto' : 'Niño/a'}</span>
+                {i > 0 && <button className="btn btn-ghost !min-h-8 !px-2" aria-label={`Quitar a ${m.name}`} onClick={() => setOthers((o) => o.filter((x) => x.id !== m.id))}>✕</button>}
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <button className="btn btn-ghost" onClick={() => setStep('house')}>Atrás</button>
+            <button className="btn btn-primary flex-1" disabled={busy} onClick={run(() => createHouse({ name: houseName.trim() || `Casa de ${me.name}`, me: { ...me, name: me.name.trim() }, others }))}>
+              {busy ? 'Creando…' : 'Crear familia'}
+            </button>
+          </div>
+          {err && <p className="conflict text-sm mt-3">{err}</p>}
+        </>
+      )}
+    </Shell>
+  );
+}
+
+function Steps({ step }: { step: Step }) {
+  const order: Step[] = ['me', 'house', 'others'];
+  const i = order.indexOf(step);
+  return (
+    <div className="flex gap-1.5 mb-5" aria-label={`Paso ${i + 1} de 3`}>
+      {order.map((s, k) => (
+        <span key={s} className="h-1.5 flex-1 rounded-full" style={{ background: k <= i ? 'var(--color-brand)' : 'var(--line)' }} />
+      ))}
+    </div>
+  );
+}
+
+const QUICK = [
+  { role: 'pet', label: '🐾 Mascota' },
+  { role: 'child', label: '🧒 Niño/a' },
+  { role: 'adult', label: '🧑 Adulto' },
+] as const;
+
+function QuickAdd({ onAdd, index }: { onAdd: (m: MemberDraft) => void; index: number }) {
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<'pet' | 'child' | 'adult'>('pet');
+  const add = () => {
+    if (!name.trim()) return;
+    const kind = role === 'pet' ? 'pet' : 'person';
+    onAdd(newMemberDraft(kind, index, {
+      name: name.trim(), canCare: role === 'adult', isPriority: role === 'pet',
+      avatar: role === 'pet' ? '🐶' : role === 'child' ? '🧒' : '🧑',
+    }));
+    setName('');
+  };
+  return (
+    <div className="card p-3">
+      <div className="flex gap-1.5 mb-2">
+        {QUICK.map((q) => (
+          <button key={q.role} type="button" className="chip flex-1 justify-center !px-1 text-sm" aria-pressed={role === q.role} onClick={() => setRole(q.role)}>{q.label}</button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input id="quick-name" className="field" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={role === 'pet' ? 'Sansa' : 'Nombre'} />
+        <button className="btn btn-primary" onClick={add} disabled={!name.trim()}>Añadir</button>
+      </div>
+      <p className="text-xs muted mt-2">Después podrás cambiar su foto, color y rutinas.</p>
+    </div>
+  );
+}
+
+/** Al entrar por invitación: elegir tu perfil ya creado o crear uno nuevo. */
+export function ClaimView({ data }: { data: HouseData }) {
+  const free = data.members.filter((m) => m.kind === 'person' && !m.userId);
+  const [creating, setCreating] = useState(free.length === 0);
+  const [me, setMeDraft] = useState<MemberDraft>(() => newMemberDraft('person', data.members.length));
+  return (
+    <Shell>
+      <div className="text-5xl mb-3">👋</div>
+      <h1 className="text-xl font-bold mb-1">Te has unido a {data.household.name}</h1>
+      {!creating ? (
+        <>
+          <p className="muted text-sm mb-4">¿Quién eres?</p>
+          <div className="flex flex-col gap-2">
+            {free.map((m) => (
+              <button key={m.id} className="btn btn-ghost flex items-center gap-3 !justify-start" onClick={() => claimMember(m)}>
+                <Avatar member={m} size={36} /> Soy {m.name}
+              </button>
+            ))}
+            <button className="btn btn-ghost" onClick={() => setCreating(true)}>No estoy en la lista</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted text-sm mb-4">Crea tu perfil para la familia.</p>
+          <MemberFields m={me} set={(p) => setMeDraft((x) => ({ ...x, ...p }))} fixedRole />
+          <button className="btn btn-primary w-full" disabled={!me.name.trim()} onClick={() => claimMember({ ...me, householdId: data.household.id, order: data.members.length, name: me.name.trim() } as Member)}>Entrar</button>
+        </>
+      )}
     </Shell>
   );
 }
@@ -45,6 +186,7 @@ export function AuthView() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState('');
+  const invited = new URLSearchParams(location.search).has('invite');
   const send = async () => {
     setErr('');
     const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
@@ -53,13 +195,14 @@ export function AuthView() {
   };
   return (
     <Shell>
-      <h1 className="text-2xl font-bold mb-1">HouseRhythm</h1>
-      <p className="muted mb-6">Entra con tu email. Te mandamos un enlace, sin contraseñas.</p>
+      <div className="text-5xl mb-4">🏡</div>
+      <h1 className="text-2xl font-bold mb-1">{invited ? 'Te han invitado a una familia' : 'HouseRhythm'}</h1>
+      <p className="muted mb-6">Entra con tu email. Te mandamos un enlace: lo pulsas y ya estás dentro, sin contraseñas.</p>
       {sent ? (
         <div className="card p-4">📬 Revisa tu correo y abre el enlace en este mismo móvil.</div>
       ) : (
         <>
-          <input type="email" className="field mb-3" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" autoComplete="email" />
+          <input id="email" type="email" className="field mb-3" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" autoComplete="email" />
           <button className="btn btn-primary w-full" disabled={!email.includes('@')} onClick={send}>Enviarme el enlace</button>
           {err && <p className="conflict text-sm mt-2">{err}</p>}
         </>
@@ -71,10 +214,7 @@ export function AuthView() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-dvh flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-5xl mb-4">🏡</div>
-        {children}
-      </div>
+      <div className="w-full max-w-sm">{children}</div>
     </main>
   );
 }

@@ -46,7 +46,7 @@ create policy "ver invitaciones de mi casa" on public.invites for select using (
 do $$
 declare t text;
 begin
-  foreach t in array array['members','templates','routines','exceptions','commitments','tasks'] loop
+  foreach t in array array['members','templates','routines','exceptions','commitments','tasks','notes','lists','products'] loop
     execute format($f$
       create table public.%1$I (
         household_id uuid not null references public.households(id) on delete cascade,

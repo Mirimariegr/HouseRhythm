@@ -57,7 +57,7 @@
    "id": "t-manana",
    "householdId": "h-ejemplo",
    "kind": "commitment",
-   "name": "Turno de mañana",
+   "name": "Hospital mañana",
    "displayTitle": "Trabajo",
    "icon": "💼",
    "start": "06:00",
@@ -66,19 +66,19 @@
    "aliases": [
     "de mañana",
     "mañana",
-    "turno mañana",
-    "morning shift",
-    "morning"
+    "turno de mañana",
+    "morning shift"
    ],
    "travelBefore": 0,
    "travelAfter": 0,
-   "needsCare": false
+   "needsCare": false,
+   "category": "trabajo"
   },
   {
    "id": "t-tarde",
    "householdId": "h-ejemplo",
    "kind": "commitment",
-   "name": "Turno de tarde",
+   "name": "Hospital tarde",
    "displayTitle": "Trabajo",
    "icon": "💼",
    "start": "13:00",
@@ -87,9 +87,26 @@
    "aliases": [
     "de tarde",
     "tarde",
-    "turno tarde",
-    "afternoon shift",
-    "afternoon"
+    "turno de tarde",
+    "afternoon shift"
+   ],
+   "travelBefore": 0,
+   "travelAfter": 0,
+   "needsCare": false,
+   "category": "trabajo"
+  },
+  {
+   "id": "t-reunion-miranda",
+   "householdId": "h-ejemplo",
+   "kind": "commitment",
+   "category": "trabajo",
+   "name": "Reunión de trabajo",
+   "displayTitle": "Reunión",
+   "icon": "👥",
+   "durationMin": 60,
+   "memberId": "m-miranda",
+   "aliases": [
+    "reunión"
    ],
    "travelBefore": 0,
    "travelAfter": 0,
@@ -265,7 +282,8 @@
    "repeatWeekly": true,
    "travelBefore": 0,
    "travelAfter": 0,
-   "icon": "🇬🇧"
+   "icon": "🇬🇧",
+   "createdBy": "m-miranda"
   },
   {
    "id": "c-ingles-vie",
@@ -278,7 +296,8 @@
    "repeatWeekly": true,
    "travelBefore": 0,
    "travelAfter": 0,
-   "icon": "🇬🇧"
+   "icon": "🇬🇧",
+   "createdBy": "m-miranda"
   },
   {
    "id": "c-toast",
@@ -291,7 +310,8 @@
    "repeatWeekly": true,
    "travelBefore": 15,
    "travelAfter": 15,
-   "icon": "🎤"
+   "icon": "🎤",
+   "createdBy": "m-miranda"
   },
   {
    "id": "c-cris-mar",
@@ -305,7 +325,8 @@
    "travelBefore": 0,
    "travelAfter": 0,
    "templateId": "t-manana",
-   "icon": "💼"
+   "icon": "💼",
+   "createdBy": "m-cristian"
   },
   {
    "id": "c-cris-mie",
@@ -319,7 +340,8 @@
    "travelBefore": 0,
    "travelAfter": 0,
    "templateId": "t-tarde",
-   "icon": "💼"
+   "icon": "💼",
+   "createdBy": "m-cristian"
   },
   {
    "id": "c-cris-jue",
@@ -333,7 +355,38 @@
    "travelBefore": 0,
    "travelAfter": 0,
    "templateId": "t-tarde",
-   "icon": "💼"
+   "icon": "💼",
+   "createdBy": "m-cristian"
+  },
+  {
+   "id": "c-vet-sansa",
+   "householdId": "h-ejemplo",
+   "memberId": "m-sansa",
+   "title": "Veterinario",
+   "icon": "🏥",
+   "date": "2026-12-03",
+   "start": "10:00",
+   "end": "10:45",
+   "repeatWeekly": false,
+   "travelBefore": 15,
+   "travelAfter": 15,
+   "needsCare": true,
+   "caregiverId": "m-cristian",
+   "createdBy": "m-miranda",
+   "updatedBy": "m-miranda",
+   "updatedAt": "2026-12-01T18:00:00.000Z",
+   "checklist": [
+    {
+     "id": "ck1",
+     "text": "Llevar la cartilla",
+     "done": false
+    },
+    {
+     "id": "ck2",
+     "text": "Llevar la muestra de heces",
+     "done": false
+    }
+   ]
   }
  ],
  "tasks": [
@@ -358,7 +411,99 @@
    "maxChunkMin": 90,
    "firstStep": "Abrir el portátil y la lista de hoy",
    "done": false,
-   "doneDates": []
+   "doneDates": [],
+   "createdBy": "m-miranda"
+  },
+  {
+   "id": "k-compra",
+   "householdId": "h-ejemplo",
+   "title": "Hacer la compra",
+   "icon": "🛒",
+   "assigneeId": "m-cristian",
+   "durationMin": 45,
+   "date": "2026-12-03",
+   "windowStart": "08:00",
+   "windowEnd": "12:30",
+   "done": false,
+   "listId": "l-super",
+   "createdBy": "m-miranda"
   }
- ]
+ ],
+ "notes": [
+  {
+   "id": "n-vet-1",
+   "householdId": "h-ejemplo",
+   "targetType": "commitment",
+   "targetId": "c-vet-sansa",
+   "authorId": "m-miranda",
+   "text": "Pregunta por la vacuna de la rabia y por qué se rasca tanto la oreja izquierda. Pide factura a mi nombre.",
+   "createdAt": "2026-12-01T18:05:00.000Z",
+   "resolved": false
+  }
+ ],
+ "lists": [
+  {
+   "id": "l-super",
+   "householdId": "h-ejemplo",
+   "name": "Supermercado",
+   "icon": "🛒",
+   "order": 0,
+   "items": [
+    {
+     "id": "i1",
+     "name": "Leche",
+     "category": "Lácteos y huevos",
+     "qty": "2",
+     "checked": false,
+     "addedBy": "m-miranda"
+    },
+    {
+     "id": "i2",
+     "name": "Plátanos",
+     "category": "Fruta y verdura",
+     "checked": false,
+     "addedBy": "m-miranda"
+    },
+    {
+     "id": "i3",
+     "name": "Pollo",
+     "category": "Carne y pescado",
+     "qty": "1 kg",
+     "checked": false,
+     "addedBy": "m-cristian"
+    },
+    {
+     "id": "i4",
+     "name": "Pienso perro",
+     "category": "Mascotas",
+     "checked": false,
+     "addedBy": "m-miranda"
+    },
+    {
+     "id": "i5",
+     "name": "Papel higiénico",
+     "category": "Limpieza",
+     "checked": false,
+     "addedBy": "m-cristian"
+    }
+   ]
+  },
+  {
+   "id": "l-farmacia",
+   "householdId": "h-ejemplo",
+   "name": "Farmacia",
+   "icon": "💊",
+   "order": 1,
+   "items": [
+    {
+     "id": "i6",
+     "name": "Ibuprofeno",
+     "category": "Farmacia",
+     "checked": false,
+     "addedBy": "m-miranda"
+    }
+   ]
+  }
+ ],
+ "products": []
 }

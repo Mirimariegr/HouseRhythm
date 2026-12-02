@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { badgesFor } from './blockInfo';
+import { CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
 import type { HouseData, WeekPlan } from '../core/model';
 import { S, dayLabel, shortDate } from '../i18n';
 import { addDays, weekday } from '../core/time';
@@ -17,17 +19,26 @@ interface Props {
   setDate: (d: string) => void;
   today: string;
   nowMin: number;
-  filter: string;
-  setFilter: (id: string) => void;
+  /** Miembros elegidos. Vacío = toda la familia. */
+  filter: string[];
+  setFilter: (ids: string[]) => void;
+  meId: string | null;
 }
 
-export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate, today, nowMin, filter, setFilter }: Props) {
+export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate, today, nowMin, filter, setFilter, meId }: Props) {
   const ui = useUi();
-  const { sorted, byId } = useMembers(data);
+  const { sorted, byId, people } = useMembers(data);
   const [mode, setMode] = useState<'list' | 'ribbon'>('list');
+  const [tool, setTool] = useState<'copy' | 'work' | null>(null);
   const day = plan.days.find((d) => d.date === date) ?? plan.days[0];
-  const visible = filter === 'all' ? day.blocks : day.blocks.filter((b) => b.memberId === filter || b.caregiverId === filter);
-  const ribbonMembers = filter === 'all' ? sorted : sorted.filter((m) => m.id === filter);
+  const all = filter.length === 0;
+  const sel = new Set(filter);
+  const visible = all ? day.blocks : day.blocks.filter((b) => sel.has(b.memberId) || (!!b.caregiverId && sel.has(b.caregiverId)));
+  const ribbonMembers = all ? sorted : sorted.filter((m) => sel.has(m.id));
+  const single = filter.length === 1 ? filter[0] : undefined;
+  const pets = sorted.filter((m) => m.kind === 'pet');
+  const same = (ids: string[]) => ids.length === filter.length && ids.every((i) => sel.has(i));
+  const toggle = (id: string) => setFilter(sel.has(id) ? filter.filter((x) => x !== id) : [...filter, id]);
 
   const moveWeek = (n: number) => {
     const ws = addDays(weekStart, 7 * n);
@@ -45,6 +56,13 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         </button>
         <button className="btn btn-ghost !px-3" onClick={() => moveWeek(1)} aria-label="Semana siguiente">›</button>
       </div>
+
+      <div className="flex gap-2 -mt-1">
+        <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => setTool('copy')}>📋 Copiar semana anterior</button>
+        <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => setTool('work')}>💼 Trabajo de la semana</button>
+      </div>
+      <CopyWeekSheet open={tool === 'copy'} onClose={() => setTool(null)} data={data} weekStart={weekStart} />
+      <WorkPlannerSheet open={tool === 'work'} onClose={() => setTool(null)} data={data} weekStart={weekStart} meId={meId} />
 
       <div className="grid grid-cols-7 gap-1" role="tablist">
         {plan.days.map((d) => {
@@ -68,9 +86,14 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       </div>
 
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
-        <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{S.all}</button>
+        {meId && <button className="chip font-semibold" aria-pressed={same([meId])} onClick={() => setFilter([meId])}>🙋 Yo</button>}
+        <button className="chip" aria-pressed={all} onClick={() => setFilter([])}>👨‍👩‍👧 {S.all}</button>
+        {people.length > 1 && <button className="chip" aria-pressed={!all && same(people.map((p) => p.id))} onClick={() => setFilter(people.map((p) => p.id))}>🧑 Personas</button>}
+        {pets.length > 0 && <button className="chip" aria-pressed={!all && same(pets.map((p) => p.id))} onClick={() => setFilter(pets.map((p) => p.id))}>🐾 Mascotas</button>}
+      </div>
+      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 -mt-1">
         {sorted.map((m) => (
-          <button key={m.id} className="chip !pl-1" aria-pressed={filter === m.id} onClick={() => setFilter(m.id)}>
+          <button key={m.id} className="chip !pl-1" aria-pressed={!all && sel.has(m.id)} onClick={() => toggle(m.id)} title="Toca varios para combinarlos">
             <Avatar member={m} size={26} /> {m.name}
           </button>
         ))}
@@ -86,7 +109,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       ) : visible.length === 0 ? (
         <div className="card p-6 text-center muted">
           Nada en la agenda este día.
-          <div className="mt-3"><button className="btn btn-primary" onClick={() => ui.openEntry({ date: day.date, memberId: filter === 'all' ? undefined : filter })}>+ {S.add}</button></div>
+          <div className="mt-3"><button className="btn btn-primary" onClick={() => ui.openEntry({ date: day.date, memberId: single })}>+ {S.add}</button></div>
         </div>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -95,7 +118,8 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               key={b.id}
               block={b}
               byId={byId}
-              viewerId={filter === 'all' ? undefined : filter}
+              viewerId={single ?? (filter.length === 0 ? undefined : meId ?? undefined)}
+              badges={badgesFor(data, b)}
               past={b.date < today || (b.date === today && b.end <= nowMin)}
               onOpen={() => ui.openBlock(b)}
               onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined}

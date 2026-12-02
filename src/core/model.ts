@@ -35,13 +35,29 @@ export interface Member {
 }
 
 export type TemplateKind = 'commitment' | 'routine' | 'task';
+export type Category = 'trabajo' | 'salud' | 'mascotas' | 'casa' | 'estudios' | 'ocio' | 'otros';
+
+/** Punto de una lista dentro de una actividad («llevar la cartilla»). */
+export interface CheckItem {
+  id: Id;
+  text: string;
+  done: boolean;
+}
+
+/** Quién creó y quién cambió por última vez (ids de miembro). */
+export interface Authored {
+  createdBy?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
 
 /** Biblioteca de actividades: predefinidas (builtin) y las que crea la familia. */
 export interface Template {
   id: Id;
   householdId: Id;
   kind: TemplateKind;
-  name: string; // «Turno de mañana»
+  category?: Category;
+  name: string; // «Trabajo mañana»
   displayTitle: string; // «Trabajo»
   icon?: string;
   start?: Time;
@@ -56,7 +72,7 @@ export interface Template {
   builtin?: boolean;
 }
 
-export interface Routine {
+export interface Routine extends Authored {
   id: Id;
   householdId: Id;
   memberId: Id;
@@ -70,6 +86,7 @@ export interface Routine {
   preferredCaregiverId?: Id;
   validFrom?: DateStr;
   validTo?: DateStr;
+  checklist?: CheckItem[];
 }
 
 export type ExceptionAction = 'skip' | 'move' | 'reassign';
@@ -85,7 +102,7 @@ export interface RoutineException {
   caregiverId?: Id;
 }
 
-export interface Commitment {
+export interface Commitment extends Authored {
   id: Id;
   householdId: Id;
   memberId: Id;
@@ -106,10 +123,10 @@ export interface Commitment {
   needsCare?: boolean;
   /** Responsable elegido (si está libre). */
   caregiverId?: Id;
-  createdBy?: string;
+  checklist?: CheckItem[];
 }
 
-export interface Task {
+export interface Task extends Authored {
   id: Id;
   householdId: Id;
   title: string;
@@ -134,7 +151,52 @@ export interface Task {
   firstStep?: string;
   done: boolean;
   doneDates?: DateStr[];
-  createdBy?: string;
+  checklist?: CheckItem[];
+  /** Lista de la compra (u otra) vinculada a la tarea. */
+  listId?: Id;
+}
+
+export type NoteTarget = 'commitment' | 'routine' | 'task';
+
+/** Nota sobre una actividad: «pregunta al veterinario por la vacuna». */
+export interface Note {
+  id: Id;
+  householdId: Id;
+  targetType: NoteTarget;
+  targetId: Id;
+  /** Día concreto (rutinas y repeticiones). Vacío = vale siempre. */
+  date?: DateStr;
+  authorId?: Id;
+  text: string;
+  createdAt: string;
+  resolved: boolean;
+}
+
+export interface ListItem {
+  id: Id;
+  name: string;
+  category: string;
+  qty?: string;
+  checked: boolean;
+  addedBy?: Id;
+}
+
+/** Lista compartida: la compra del súper, farmacia… */
+export interface ShoppingList {
+  id: Id;
+  householdId: Id;
+  name: string;
+  icon?: string;
+  items: ListItem[];
+  order: number;
+}
+
+/** Producto habitual del catálogo de la casa. */
+export interface Product {
+  id: Id;
+  householdId: Id;
+  name: string;
+  category: string;
 }
 
 export type Level = 'fixed' | 'priorityRoutine' | 'routine' | 'flexible' | 'travel';
@@ -187,6 +249,11 @@ export interface HouseData {
   exceptions: RoutineException[];
   commitments: Commitment[];
   tasks: Task[];
+  notes: Note[];
+  lists: ShoppingList[];
+  products: Product[];
 }
 
-export type CollectionName = 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks';
+export type CollectionName =
+  | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
+  | 'notes' | 'lists' | 'products';

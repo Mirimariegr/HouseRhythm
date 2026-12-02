@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import type { HouseData } from '../core/model';
-import { builtinTemplates } from '../core/library';
-import { supabase } from '../data/supabaseClient';
-import { createInvite } from '../data/supabaseRepo';
+import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
 import { ConfirmButton, Field, MemberPicker } from './controls';
 import { useMembers } from './ctx';
@@ -14,6 +12,7 @@ export async function loadExample() {
   // El ejemplo trae sus plantillas; se añade la biblioteca predefinida (sin repetir nombres).
   const names = new Set(data.templates.map((t) => t.name));
   data.templates = [...data.templates, ...builtinTemplates(data.household.id).filter((t) => !names.has(t.name))];
+  if (!data.products?.length) data.products = builtinProducts(data.household.id);
   await replaceAll(data);
 }
 
@@ -21,7 +20,6 @@ export function SettingsView({ data }: { data: HouseData }) {
   const app = useApp();
   const { people } = useMembers(data);
   const [name, setName] = useState(data.household.name);
-  const [invite, setInvite] = useState('');
   const h = data.household;
 
   const exportJson = () => {
@@ -38,15 +36,6 @@ export function SettingsView({ data }: { data: HouseData }) {
       const parsed = JSON.parse(await f.text()) as HouseData;
       if (!parsed.household || !Array.isArray(parsed.members)) throw new Error('El archivo no parece de HouseRhythm');
       await replaceAll(parsed);
-    } catch (e) {
-      alert((e as Error).message);
-    }
-  };
-
-  const makeInvite = async () => {
-    try {
-      const token = await createInvite(supabase!, h.id);
-      setInvite(`${location.origin}${location.pathname}?invite=${token}`);
     } catch (e) {
       alert((e as Error).message);
     }
@@ -88,17 +77,7 @@ export function SettingsView({ data }: { data: HouseData }) {
           {app.meId && !data.members.find((m) => m.id === app.meId)?.userId && (
             <button className="btn btn-ghost w-full mb-2" onClick={linkMe}>Vincular mi cuenta a mi miembro</button>
           )}
-          <button className="btn btn-primary w-full" onClick={makeInvite}>Crear enlace de invitación</button>
-          {invite && (
-            <div className="mt-3">
-              <input className="field text-xs" readOnly value={invite} onFocus={(e) => e.target.select()} />
-              <div className="flex gap-2 mt-2">
-                <button className="btn btn-ghost flex-1" onClick={() => navigator.clipboard?.writeText(invite)}>Copiar</button>
-                {'share' in navigator && <button className="btn btn-ghost flex-1" onClick={() => navigator.share({ title: 'HouseRhythm', text: `Únete a ${h.name}`, url: invite }).catch(() => {})}>Compartir</button>}
-              </div>
-              <p className="text-xs muted mt-1">Caduca en 14 días.</p>
-            </div>
-          )}
+          <p className="text-sm muted">Para invitar a alguien, ve a la pestaña Familia.</p>
           <button className="btn btn-ghost w-full mt-3" onClick={() => void signOut()}>Cerrar sesión</button>
         </section>
       ) : (

@@ -49,7 +49,16 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
     if (clash) markWarning(block, `Choca con «${clash.label ?? 'otra cosa'}»`);
     occupy(day, plan, r.memberId, start, end, r.title);
 
-    if (r.needsCare) {
+    // Si la rutina coincide con una cita de ese miembro que ya tiene acompañante
+    // (p. ej. el paseo durante el veterinario), lo cubre esa misma persona.
+    const during = r.needsCare
+      ? day.blocks.find((x) => x.memberId === r.memberId && x.sourceType === 'commitment' && x.caregiverId && x.start < end && start < x.end)
+      : undefined;
+    if (during) {
+      block.caregiverId = during.caregiverId;
+      block.severity = 'warning';
+      block.warning = `Coincide con «${during.title}»`;
+    } else if (r.needsCare) {
       const res = assignCaregiver(day, plan, {
         memberId: r.memberId,
         start,

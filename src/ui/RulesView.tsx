@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HouseData, Template } from '../core/model';
 import { uid } from '../core/ids';
-import { ACTIVITY_ICONS } from '../core/library';
+import { ACTIVITY_ICONS, CATEGORIES } from '../core/library';
 import { isValidTime } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { remove, upsert } from '../store';
@@ -13,14 +13,14 @@ type Tab = 'routine' | 'commitment' | 'task' | 'library';
 export function RulesView({ data }: { data: HouseData }) {
   const ui = useUi();
   const { sorted, byId } = useMembers(data);
-  const [tab, setTab] = useState<Tab>('routine');
+  const [tab, setTab] = useState<Tab>('library');
   const dayNames = (w: number[]) => (w.length === 0 || w.length === 7 ? 'Todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => w.includes(d)).map((d) => S.weekdaysShort[d]).join(' '));
 
   return (
     <div>
       <Segmented value={tab} onChange={setTab} options={[
-        { value: 'routine', label: 'Rutinas' }, { value: 'commitment', label: 'Fijos' },
-        { value: 'task', label: 'Tareas' }, { value: 'library', label: 'Biblioteca' },
+        { value: 'library', label: 'Biblioteca' }, { value: 'commitment', label: 'Hora fija' },
+        { value: 'routine', label: 'Rutinas' }, { value: 'task', label: 'Tareas' },
       ]} />
 
       {tab === 'library' ? (
@@ -103,7 +103,14 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
   return (
     <div>
       <Segmented value={t.kind} onChange={(kind) => set({ kind })} options={(['commitment', 'routine', 'task'] as const).map((k) => ({ value: k, label: S.kinds[k] }))} />
-      <Field label="Nombre en la biblioteca"><input className="field" value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Turno de mañana" /></Field>
+      <Field label="Categoría">
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORIES.map((c) => (
+            <button type="button" key={c.id} className="chip text-sm" aria-pressed={(t.category ?? 'otros') === c.id} onClick={() => set({ category: c.id })}>{c.icon} {c.label}</button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Nombre en la biblioteca"><input className="field" value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Hospital mañana" /></Field>
       <Field label="Cómo se ve en la agenda"><input className="field" value={t.displayTitle} onChange={(e) => set({ displayTitle: e.target.value })} placeholder="Trabajo" /></Field>
       <Field label="Icono"><IconPicker value={t.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></Field>
       <Toggle checked={fixedTime} onChange={setFixedTime} label="Tiene horario fijo" hint="Por ejemplo, un turno de 06:00 a 16:00." />

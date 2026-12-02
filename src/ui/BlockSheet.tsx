@@ -7,16 +7,27 @@ import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { ChecklistPanel, LinkedListPanel, NotesPanel } from './NotesPanel';
+import { sourceOf } from './blockInfo';
 
-export function BlockSheet({ block, data, onClose }: { block: ScheduledBlock | null; data: HouseData; onClose: () => void }) {
+function creatorLine(data: HouseData, b: ScheduledBlock) {
+  const src = sourceOf(data, b);
+  if (!src?.createdBy) return null;
+  const name = (id?: string) => data.members.find((m) => m.id === id)?.name;
+  const by = name(src.createdBy);
+  const upd = src.updatedBy && src.updatedBy !== src.createdBy ? name(src.updatedBy) : undefined;
+  return <p className="text-xs muted -mt-1">Creado por {by ?? 'alguien'}{upd ? ` · último cambio de ${upd}` : ''}</p>;
+}
+
+export function BlockSheet({ block, data, meId, onClose }: { block: ScheduledBlock | null; data: HouseData; meId: string | null; onClose: () => void }) {
   return (
     <Sheet open={!!block} onClose={onClose} title={block ? `${block.icon ?? ''} ${block.title}`.trim() : ''}>
-      {block && <Body b={block} data={data} onClose={onClose} />}
+      {block && <Body b={block} data={data} meId={meId} onClose={onClose} />}
     </Sheet>
   );
 }
 
-function Body({ b, data, onClose }: { b: ScheduledBlock; data: HouseData; onClose: () => void }) {
+function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; meId: string | null; onClose: () => void }) {
   const ui = useUi();
   const { byId, carers } = useMembers(data);
   const [mode, setMode] = useState<'none' | 'reassign' | 'move'>('none');
@@ -45,9 +56,14 @@ function Body({ b, data, onClose }: { b: ScheduledBlock; data: HouseData; onClos
           {carer && <div className="text-sm font-semibold mt-0.5">🤝 {S.withX(carer.name)}</div>}
         </div>
       </div>
+      {creatorLine(data, b)}
       {b.warning && (
         <div className={`card p-3 text-sm font-semibold ${b.severity === 'conflict' ? 'conflict conflict-bg' : 'warn warn-bg'}`}>⚠️ {b.warning}</div>
       )}
+
+      <LinkedListPanel data={data} block={b} />
+      <NotesPanel data={data} block={b} meId={meId} />
+      <ChecklistPanel data={data} block={b} />
 
       {routine && (
         <>

@@ -1,12 +1,12 @@
 import type { CollectionName, HouseData, Household } from '../core/model';
-import type { AnyItem, Repo } from './repo';
+import { normalize, type AnyItem, type Repo } from './repo';
 
 const KEY = 'houserhythm:data:v1';
 
 function read(): HouseData | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as HouseData) : null;
+    return raw ? normalize(JSON.parse(raw) as HouseData) : null;
   } catch {
     return null;
   }
@@ -36,7 +36,7 @@ export function localRepo(): Repo {
     async saveHousehold(h: Household) {
       const d = read();
       if (d) write({ ...d, household: h });
-      else write({ household: h, members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [] });
+      else write(normalize({ household: h } as HouseData));
     },
     async upsert(coll: CollectionName, item: AnyItem) {
       mutate((d) => {

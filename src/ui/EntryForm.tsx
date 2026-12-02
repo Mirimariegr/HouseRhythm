@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Commitment, HouseData, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
-import { ACTIVITY_ICONS } from '../core/library';
+import { ACTIVITY_ICONS, CATEGORIES } from '../core/library';
 import { fmt, isValidTime, startOfWeek, toMin } from '../core/time';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
@@ -31,6 +31,7 @@ interface Draft {
   firstStep: string;
   templateId?: string;
   saveAsTemplate: boolean;
+  listId?: string;
 }
 
 function addMin(t: string, m: number) {
@@ -39,7 +40,7 @@ function addMin(t: string, m: number) {
 
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
-    kind: req.kind ?? 'commitment', memberId: req.memberId, title: '', date: req.date ?? fallbackDate,
+    kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
     start: '09:00', end: '10:00', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
     weekdays: [], durationMin: 30, hasDate: false, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false,
@@ -51,7 +52,7 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
     const r = data.routines.find((x) => x.id === req.editId);
     if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId };
     const t = data.tasks.find((x) => x.id === req.editId);
-    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId };
+    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId };
   }
   if (req.template) {
     const tp = req.template;
@@ -70,7 +71,7 @@ export function EntrySheet({ req, data, onClose, defaultDate }: { req: EntryRequ
   const editing = !!req?.editId;
   const [picked, setPicked] = useState<EntryRequest | null>(null);
   const effective = picked ?? req;
-  const showLibrary = !!req && !editing && !req.template && !picked;
+  const showLibrary = !!req && !editing && !req.template && !req.listId && !picked;
   return (
     <Sheet open={!!req} onClose={() => { setPicked(null); onClose(); }} title={editing ? S.edit : showLibrary ? '¿Qué quieres apuntar?' : S.add}>
       {req && showLibrary && <Library data={data} onPick={(t) => setPicked({ ...req, template: t, kind: t?.kind ?? req.kind })} />}
@@ -82,21 +83,16 @@ export function EntrySheet({ req, data, onClose, defaultDate }: { req: EntryRequ
 }
 
 function Library({ data, onPick }: { data: HouseData; onPick: (t?: Template) => void }) {
-  const groups: { kind: EntryKind; label: string }[] = [
-    { kind: 'commitment', label: 'Fijos: trabajo, citas, clases' },
-    { kind: 'routine', label: 'Rutinas' },
-    { kind: 'task', label: 'Tareas flexibles' },
-  ];
   const memberName = (id?: string) => data.members.find((m) => m.id === id)?.name;
   return (
     <div className="flex flex-col gap-4">
       <button className="btn btn-primary" onClick={() => onPick(undefined)}>✏️ Algo nuevo, en blanco</button>
-      {groups.map((g) => {
-        const list = data.templates.filter((t) => t.kind === g.kind);
+      {CATEGORIES.map((c) => {
+        const list = data.templates.filter((t) => (t.category ?? 'otros') === c.id);
         if (!list.length) return null;
         return (
-          <section key={g.kind}>
-            <h3 className="text-sm font-bold muted mb-2">{g.label}</h3>
+          <section key={c.id}>
+            <h3 className="text-sm font-bold muted mb-2">{c.icon} {c.label}</h3>
             <div className="grid grid-cols-2 gap-2">
               {list.map((t) => (
                 <button key={t.id} className="card p-3 text-left flex items-center gap-2 min-h-14" onClick={() => onPick(t)}>
@@ -166,11 +162,12 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         weekOf: !recurring && !d.hasDate ? startOfWeek(d.date) : undefined,
         repeatWeekdays: recurring ? d.repeatWeekdays : undefined,
         windowStart: d.windowStart, windowEnd: d.windowEnd, splittable: d.splittable, firstStep: d.firstStep || undefined,
+        listId: d.listId,
       });
     }
     if (d.saveAsTemplate) {
       upsert<Template>('templates', {
-        id: uid('tpl'), householdId: hid, kind: d.kind, name: title, displayTitle: title, icon: d.icon,
+        id: uid('tpl'), householdId: hid, kind: d.kind, category: 'otros', name: title, displayTitle: title, icon: d.icon,
         start: d.kind === 'task' ? undefined : d.start, end: d.kind === 'task' ? undefined : d.end,
         durationMin: d.kind === 'task' ? d.durationMin : undefined, memberId: d.memberId, aliases: [],
         travelBefore: d.travelBefore, travelAfter: d.travelAfter, needsCare: d.needsCare,
@@ -252,6 +249,16 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : undefined}>
             <MemberPicker members={isPet || !d.memberId ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet || !d.memberId ? 'Quien esté libre' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
           </Field>
+          {data.lists.length > 0 && (
+            <Field label="Lista vinculada" hint="Quien haga la tarea verá la lista y podrá tacharla.">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="chip" aria-pressed={!d.listId} onClick={() => set({ listId: undefined })}>Ninguna</button>
+                {data.lists.map((l) => (
+                  <button type="button" key={l.id} className="chip" aria-pressed={d.listId === l.id} onClick={() => set({ listId: l.id })}>{l.icon} {l.name}</button>
+                ))}
+              </div>
+            </Field>
+          )}
           <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
           <Field label="Primer paso (opcional)" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">
             <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder="Sacar la tabla y el cuchillo" />

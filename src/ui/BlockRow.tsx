@@ -2,6 +2,7 @@ import type { Member, ScheduledBlock } from '../core/model';
 import { fmt } from '../core/time';
 import { S } from '../i18n';
 import { Avatar } from './controls';
+import type { Badges } from './blockInfo';
 
 interface Props {
   block: ScheduledBlock;
@@ -9,11 +10,12 @@ interface Props {
   /** Miembro desde cuyo punto de vista se mira (vista individual). */
   viewerId?: string;
   past?: boolean;
+  badges?: Badges;
   onOpen: () => void;
   onToggleDone?: () => void;
 }
 
-export function BlockRow({ block: b, byId, viewerId, past, onOpen, onToggleDone }: Props) {
+export function BlockRow({ block: b, byId, viewerId, past, badges, onOpen, onToggleDone }: Props) {
   const member = byId.get(b.memberId);
   const carer = b.caregiverId ? byId.get(b.caregiverId) : undefined;
   const iCare = viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
@@ -61,6 +63,17 @@ export function BlockRow({ block: b, byId, viewerId, past, onOpen, onToggleDone 
             {carer && !iCare && <span>· {S.withX(carer.name)}</span>}
             <span>· {S.levels[b.level]}</span>
           </div>
+          {badges && (badges.notes > 0 || badges.check || badges.list) && (
+            <div className="flex flex-wrap gap-1.5 mt-1 text-xs font-semibold">
+              {badges.notes > 0 && (
+                <span className="rounded-full px-2 py-0.5" style={{ background: badges.openNotes ? 'var(--warn-bg)' : 'var(--line)', color: badges.openNotes ? 'var(--warn)' : undefined }}>
+                  📝 {badges.notes}{badges.openNotes ? ' sin resolver' : ''}
+                </span>
+              )}
+              {badges.check && <span className="rounded-full px-2 py-0.5" style={{ background: 'var(--line)' }}>☑️ {badges.check[0]}/{badges.check[1]}</span>}
+              {badges.list && <span className="rounded-full px-2 py-0.5" style={{ background: 'var(--line)' }}>{badges.list.icon ?? '🛒'} {badges.list.pending} por comprar</span>}
+            </div>
+          )}
           {b.warning && (
             <div className={`text-xs font-semibold mt-1 ${conflict ? 'conflict' : warning ? 'warn' : ''}`}>⚠️ {b.warning}</div>
           )}
