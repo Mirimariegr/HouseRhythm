@@ -54,48 +54,6 @@
  ],
  "templates": [
   {
-   "id": "t-manana",
-   "householdId": "h-ejemplo",
-   "kind": "commitment",
-   "name": "Hospital mañana",
-   "displayTitle": "Trabajo",
-   "icon": "💼",
-   "start": "06:00",
-   "end": "16:00",
-   "memberId": "m-cristian",
-   "aliases": [
-    "de mañana",
-    "mañana",
-    "turno de mañana",
-    "morning shift"
-   ],
-   "travelBefore": 0,
-   "travelAfter": 0,
-   "needsCare": false,
-   "category": "trabajo"
-  },
-  {
-   "id": "t-tarde",
-   "householdId": "h-ejemplo",
-   "kind": "commitment",
-   "name": "Hospital tarde",
-   "displayTitle": "Trabajo",
-   "icon": "💼",
-   "start": "13:00",
-   "end": "23:00",
-   "memberId": "m-cristian",
-   "aliases": [
-    "de tarde",
-    "tarde",
-    "turno de tarde",
-    "afternoon shift"
-   ],
-   "travelBefore": 0,
-   "travelAfter": 0,
-   "needsCare": false,
-   "category": "trabajo"
-  },
-  {
    "id": "t-reunion-miranda",
    "householdId": "h-ejemplo",
    "kind": "commitment",
@@ -360,7 +318,6 @@
    "repeatWeekly": false,
    "travelBefore": 0,
    "travelAfter": 0,
-   "templateId": "t-manana",
    "icon": "💼",
    "createdBy": "m-cristian"
   },
@@ -375,7 +332,6 @@
    "repeatWeekly": false,
    "travelBefore": 0,
    "travelAfter": 0,
-   "templateId": "t-tarde",
    "icon": "💼",
    "createdBy": "m-cristian"
   },
@@ -390,7 +346,6 @@
    "repeatWeekly": false,
    "travelBefore": 0,
    "travelAfter": 0,
-   "templateId": "t-tarde",
    "icon": "💼",
    "createdBy": "m-cristian"
   },

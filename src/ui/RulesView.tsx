@@ -74,7 +74,7 @@ export function RulesView({ data }: { data: HouseData }) {
 
 export function TemplateSheet({ template, open, data, onClose }: { template?: Template; open: boolean; data: HouseData; onClose: () => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title={template ? template.name : 'Nueva actividad'}>
+    <Sheet open={open} onClose={onClose} title={template && data.templates.some((x) => x.id === template.id) ? template.name : 'Nueva actividad'}>
       {open && <TemplateForm key={template?.id ?? 'new'} template={template} data={data} onClose={onClose} />}
     </Sheet>
   );
@@ -137,7 +137,7 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
       </Field>
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {template && <ConfirmButton onConfirm={() => { remove('templates', t.id); onClose(); }} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
+        {template && data.templates.some((x) => x.id === template.id) && <ConfirmButton onConfirm={() => { remove('templates', t.id); onClose(); }} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

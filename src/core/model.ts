@@ -84,6 +84,8 @@ export interface Routine extends Authored {
   weekdays: number[];
   needsCare: boolean;
   preferredCaregiverId?: Id;
+  /** true = tiene que ser esa persona (si no puede, se avisa); false = si no puede, otra libre. */
+  caregiverFixed?: boolean;
   validFrom?: DateStr;
   validTo?: DateStr;
   checklist?: CheckItem[];
@@ -121,8 +123,10 @@ export interface Commitment extends Authored {
   travelAfter: number;
   /** El miembro necesita que alguien esté con él (p. ej. veterinario de la perra). */
   needsCare?: boolean;
-  /** Responsable elegido (si está libre). */
+  /** Con quién va / responsable elegido. */
   caregiverId?: Id;
+  /** true = tiene que ser esa persona (si no puede, se avisa); false = si no puede, otra libre. */
+  caregiverFixed?: boolean;
   checklist?: CheckItem[];
 }
 

@@ -38,7 +38,7 @@ export function segmentsOn(c: Commitment, date: DateStr): Segment[] {
 
 /** Paso 1: compromisos fijos con desplazamientos. Marca solapes y asigna acompañante si hace falta. */
 export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commitment[]) {
-  const careGroups: { blocks: ScheduledBlock[]; pref?: string }[] = [];
+  const careGroups: { blocks: ScheduledBlock[]; pref?: string; fixed?: boolean }[] = [];
   const fixed: ScheduledBlock[] = [];
 
   for (const c of commitments) {
@@ -66,7 +66,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
         fixed.push(b);
         occupy(day, plan, c.memberId, b.start, b.end, b.title);
       }
-      if (c.needsCare) careGroups.push({ blocks: group, pref: c.caregiverId });
+      if (c.needsCare) careGroups.push({ blocks: group, pref: c.caregiverId, fixed: c.caregiverFixed });
     }
   }
 
@@ -84,7 +84,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
 
   // Compromisos que necesitan a alguien (p. ej. veterinario): desplazamiento incluido.
   careGroups.sort((a, b) => a.blocks[0].start - b.blocks[0].start);
-  for (const { blocks: group, pref } of careGroups) {
+  for (const { blocks: group, pref, fixed: mustBe } of careGroups) {
     const start = Math.min(...group.map((b) => b.start));
     const end = Math.max(...group.map((b) => b.end));
     const main = group.find((b) => b.level === 'fixed') ?? group[0];
@@ -92,7 +92,8 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
       memberId: main.memberId,
       start,
       end,
-      preferredId: pref,
+      preferredId: mustBe ? undefined : pref,
+      forcedId: mustBe ? pref : undefined,
       label: `${memberName(plan, main.memberId)} · ${main.title}`,
     });
     for (const b of group) {

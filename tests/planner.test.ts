@@ -201,3 +201,30 @@ describe('rutina durante una cita de la mascota', () => {
     expect(block(plan, '2026-12-03', 'vet').caregiverId).toBe('beto');
   });
 });
+
+describe('ir con una persona concreta', () => {
+  it('si tiene que ser esa persona y está ocupada, sale conflicto aunque haya otra libre', () => {
+    const plan = buildWeek(input({
+      members: [A, B, P],
+      commitments: [
+        commitment('vet', 'perro', '2026-12-01', '10:00', '11:00', { needsCare: true, caregiverId: 'ana', caregiverFixed: true }),
+        commitment('turno', 'ana', '2026-12-01', '06:00', '14:00'),
+      ],
+    }));
+    const b = block(plan, '2026-12-01', 'vet');
+    expect(b.caregiverId).toBeUndefined();
+    expect(b.severity).toBe('conflict');
+    expect(b.warning).toBe('ana no está libre para estar con perro');
+  });
+
+  it('una persona puede ir con otra persona (cita médica acompañada)', () => {
+    const plan = buildWeek(input({
+      members: [A, B],
+      commitments: [commitment('medico', 'ana', '2026-12-02', '09:00', '10:00', { needsCare: true, caregiverId: 'beto', caregiverFixed: true })],
+      tasks: [task('recados', 60, { memberId: 'beto', date: '2026-12-02', windowStart: '09:00', windowEnd: '11:00' })],
+    }));
+    expect(block(plan, '2026-12-02', 'medico').caregiverId).toBe('beto');
+    const r = block(plan, '2026-12-02', 'recados');
+    expect(r.start).toBe(10 * 60);
+  });
+});

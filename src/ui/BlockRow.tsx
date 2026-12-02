@@ -55,7 +55,7 @@ export function BlockRow({ block: b, byId, viewerId, past, badges, onOpen, onTog
           <div className="text-xs muted flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
             {iCare ? (
               <span className="font-semibold" style={{ color }}>
-                {member?.avatar && !member.avatar.startsWith('data:') ? member.avatar : ''} {member?.name} · {S.youCare}
+                {member?.kind === 'pet' ? `${member.avatar && !member.avatar.startsWith('data:') ? member.avatar : ''} ${member.name} · ${S.youCare}` : `Vas con ${member?.name}`}
               </span>
             ) : (
               <span>{member?.name}</span>

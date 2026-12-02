@@ -6,7 +6,7 @@ import { addDays, weekDates, weekday } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, MemberPicker, Sheet } from './controls';
-import { useMembers } from './ctx';
+import { useMembers, useUi } from './ctx';
 
 /** Copiar a esta semana lo puntual de la semana anterior, con vista previa. */
 export function CopyWeekSheet({ open, onClose, data, weekStart }: { open: boolean; onClose: () => void; data: HouseData; weekStart: string }) {
@@ -76,6 +76,7 @@ export function WorkPlannerSheet({ open, onClose, data, weekStart, meId }: { ope
 }
 
 function WorkPlanner({ data, weekStart, meId, onClose }: { data: HouseData; weekStart: string; meId: string | null; onClose: () => void }) {
+  const ui = useUi();
   const { people } = useMembers(data);
   const [personId, setPersonId] = useState<string | undefined>(meId ?? people[0]?.id);
   const person = people.find((p) => p.id === personId);
@@ -99,7 +100,7 @@ function WorkPlanner({ data, weekStart, meId, onClose }: { data: HouseData; week
     <div>
       <MemberPicker members={people} value={personId} onChange={setPersonId} />
       {shifts.length === 0 ? (
-        <p className="text-sm muted mt-4">No hay trabajos con horario en la biblioteca para {person?.name}. Créalos en Más → Biblioteca (categoría Trabajo), por ejemplo «Hospital mañana 06:00–16:00».</p>
+        <p className="text-sm muted mt-4">{person?.name} aún no tiene horarios de trabajo. Créalos con el botón de abajo, por ejemplo «Hospital mañana» de 06:00 a 16:00. Luego aquí bastará un toque por día.</p>
       ) : person && (
         <ul className="flex flex-col gap-3 mt-4">
           {weekDates(weekStart).map((date) => {
@@ -120,7 +121,13 @@ function WorkPlanner({ data, weekStart, meId, onClose }: { data: HouseData; week
           })}
         </ul>
       )}
-      <button className="btn btn-primary w-full mt-5" onClick={onClose}>Listo</button>
+      {person && (
+        <button className="btn btn-ghost w-full mt-5" onClick={() => ui.openTemplate({
+          id: uid('tpl'), householdId: data.household.id, kind: 'commitment', category: 'trabajo', name: '', displayTitle: 'Trabajo',
+          icon: '💼', start: '08:00', end: '16:00', memberId: person.id, aliases: [], travelBefore: 0, travelAfter: 0, needsCare: false,
+        })}>+ Crear horario de trabajo para {person.name}</button>
+      )}
+      <button className="btn btn-primary w-full mt-2" onClick={onClose}>Listo</button>
       <p className="text-xs muted mt-2">Las reuniones sueltas se añaden con el botón +.</p>
     </div>
   );

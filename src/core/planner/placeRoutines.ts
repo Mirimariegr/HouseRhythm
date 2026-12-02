@@ -23,7 +23,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       const start = toMin(startT);
       let end = toMin(endT);
       if (end <= start) end = DAY_MIN;
-      return { r, start, end, forcedId: ex?.action === 'reassign' ? ex.caregiverId : undefined };
+      return { r, start, end, forcedId: ex?.action === 'reassign' ? ex.caregiverId : r.caregiverFixed ? r.preferredCaregiverId : undefined };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 

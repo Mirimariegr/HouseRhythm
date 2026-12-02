@@ -6,9 +6,6 @@ type Seed = Omit<Template, 'id' | 'householdId' | 'aliases' | 'travelBefore' | '
 
 /** Actividades predefinidas que recibe cada casa nueva. Se pueden editar o borrar. */
 const SEEDS: Seed[] = [
-  { kind: 'commitment', category: 'trabajo', name: 'Trabajo mañana', displayTitle: 'Trabajo', icon: '💼', start: '07:00', end: '15:00', aliases: ['de mañana', 'mañana', 'turno de mañana', 'morning shift'] },
-  { kind: 'commitment', category: 'trabajo', name: 'Trabajo tarde', displayTitle: 'Trabajo', icon: '💼', start: '15:00', end: '23:00', aliases: ['de tarde', 'tarde', 'turno de tarde', 'afternoon shift'] },
-  { kind: 'commitment', category: 'trabajo', name: 'Trabajo noche', displayTitle: 'Trabajo', icon: '🌙', start: '23:00', end: '07:00', aliases: ['de noche', 'noche', 'turno de noche', 'night shift'] },
   { kind: 'commitment', category: 'trabajo', name: 'Reunión de trabajo', displayTitle: 'Reunión', icon: '👥', durationMin: 60, aliases: ['reunión', 'meeting'] },
   { kind: 'commitment', category: 'salud', name: 'Cita médica', displayTitle: 'Médico', icon: '🩺', durationMin: 60, travelBefore: 15, travelAfter: 15 },
   { kind: 'commitment', category: 'mascotas', name: 'Veterinario', displayTitle: 'Veterinario', icon: '🏥', durationMin: 60, travelBefore: 15, travelAfter: 15, needsCare: true },

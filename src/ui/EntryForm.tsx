@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import type { Commitment, HouseData, Routine, Task, Template } from '../core/model';
+import type { Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
 import { ACTIVITY_ICONS, CATEGORIES } from '../core/library';
 import { fmt, isValidTime, startOfWeek, toMin } from '../core/time';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
-import { ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
+import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { useMembers, type EntryKind, type EntryRequest } from './ctx';
 
 interface Draft {
@@ -21,6 +21,10 @@ interface Draft {
   travelAfter: number;
   needsCare: boolean;
   caregiverId?: string;
+  /** Con quién va: undefined = solo/a, 'auto' = quien esté libre, o id de miembro. */
+  withId?: string;
+  /** Si la persona elegida no puede, buscar otra libre. */
+  fallback: boolean;
   weekdays: number[];
   durationMin: number;
   hasDate: boolean;
@@ -43,14 +47,14 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
     start: '09:00', end: '10:00', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
     weekdays: [], durationMin: 30, hasDate: false, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
-    splittable: false, firstStep: '', saveAsTemplate: false,
+    splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
   };
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, templateId: c.templateId };
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId };
     const r = data.routines.find((x) => x.id === req.editId);
-    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId };
+    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed };
     const t = data.tasks.find((x) => x.id === req.editId);
     if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId };
   }
@@ -61,10 +65,10 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
     return {
       ...base, kind: tp.kind, title: tp.displayTitle, icon: tp.icon, start, end,
       memberId: tp.memberId ?? req.memberId, travelBefore: tp.travelBefore, travelAfter: tp.travelAfter,
-      needsCare: tp.needsCare || pet(tp.memberId ?? req.memberId), durationMin: tp.durationMin ?? 30, templateId: tp.id,
+      needsCare: tp.needsCare || pet(tp.memberId ?? req.memberId), withId: tp.needsCare || pet(tp.memberId ?? req.memberId) ? 'auto' : undefined, fallback: tp.kind === 'routine', durationMin: tp.durationMin ?? 30, templateId: tp.id,
     };
   }
-  return { ...base, needsCare: pet(req.memberId) };
+  return { ...base, needsCare: pet(req.memberId), withId: pet(req.memberId) ? 'auto' : undefined };
 }
 
 export function EntrySheet({ req, data, onClose, defaultDate }: { req: EntryRequest | null; data: HouseData; onClose: () => void; defaultDate: string }) {
@@ -140,18 +144,28 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       const newColl = d.kind === 'commitment' ? 'commitments' : d.kind === 'routine' ? 'routines' : 'tasks';
       if (oldColl !== newColl) remove(oldColl, id);
     }
+    // «Ir con»: si una persona adulta va con una mascota o un peque, el bloque es de quien necesita compañía.
+    const owner = byId.get(d.memberId ?? '');
+    const companion = d.withId && d.withId !== 'auto' ? byId.get(d.withId) : undefined;
+    const swap = !!owner?.canCare && !!companion && !companion.canCare;
+    const care = {
+      memberId: swap ? companion!.id : d.memberId!,
+      needsCare: !!d.withId,
+      caregiverId: swap ? owner!.id : companion?.id,
+      caregiverFixed: swap || (!!companion && !d.fallback),
+    };
     if (d.kind === 'commitment') {
       const old = data.commitments.find((x) => x.id === id);
       upsert<Commitment>('commitments', {
-        ...old, id, householdId: hid, memberId: d.memberId!, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
+        ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
         repeatWeekly: d.repeatWeekly, travelBefore: d.travelBefore, travelAfter: d.travelAfter,
-        needsCare: d.needsCare, caregiverId: d.needsCare ? d.caregiverId : undefined, templateId: d.templateId,
+        needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId,
       });
     } else if (d.kind === 'routine') {
       const old = data.routines.find((x) => x.id === id);
       upsert<Routine>('routines', {
-        ...old, id, householdId: hid, memberId: d.memberId!, title, icon: d.icon, start: d.start, end: d.end,
-        weekdays: d.weekdays, needsCare: d.needsCare, preferredCaregiverId: d.needsCare ? d.caregiverId : undefined,
+        ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, start: d.start, end: d.end,
+        weekdays: d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed,
       });
     } else {
       const old = data.tasks.find((x) => x.id === id);
@@ -170,7 +184,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         id: uid('tpl'), householdId: hid, kind: d.kind, category: 'otros', name: title, displayTitle: title, icon: d.icon,
         start: d.kind === 'task' ? undefined : d.start, end: d.kind === 'task' ? undefined : d.end,
         durationMin: d.kind === 'task' ? d.durationMin : undefined, memberId: d.memberId, aliases: [],
-        travelBefore: d.travelBefore, travelAfter: d.travelAfter, needsCare: d.needsCare,
+        travelBefore: d.travelBefore, travelAfter: d.travelAfter, needsCare: !!d.withId,
       });
     }
     onDone();
@@ -190,7 +204,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
       <Field label={d.kind === 'task' ? 'De quién es (opcional)' : '¿Para quién?'}>
         <MemberPicker members={sorted} value={d.memberId} allowNone={d.kind === 'task'} noneLabel="De la casa"
-          onChange={(memberId) => set({ memberId, needsCare: byId.get(memberId ?? '')?.kind === 'pet' ? true : d.kind === 'task' ? false : d.needsCare })} />
+          onChange={(memberId) => set({ memberId, withId: byId.get(memberId ?? '')?.canCare ? undefined : 'auto', caregiverId: d.kind === 'task' ? d.caregiverId : undefined })} />
       </Field>
 
       <Field label="¿Qué es?">
@@ -268,12 +282,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
       {d.kind !== 'task' && (
         <>
-          <Toggle checked={d.needsCare} onChange={(needsCare) => set({ needsCare })} label="Necesita a alguien" hint={isPet ? 'Alguien tiene que estar con ' + member?.name : 'La app busca quién está libre.'} />
-          {d.needsCare && (
-            <Field label="Responsable preferido" hint="Si está ocupado, la app busca a otra persona libre y avisa si no hay nadie.">
-              <MemberPicker members={otherCarers} value={d.caregiverId} allowNone noneLabel="Quien esté libre" onChange={(caregiverId) => set({ caregiverId })} />
-            </Field>
-          )}
+          {member && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
         </>
       )}
 
@@ -287,5 +296,43 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         <button className="btn btn-primary flex-1" onClick={save}>{S.save}</button>
       </div>
     </div>
+  );
+}
+
+/** «¿Va con alguien?»: elegir persona o mascota que va con el miembro. */
+function WithPicker({ d, set, owner, sorted, carers }: {
+  d: Draft;
+  set: (p: Partial<Draft>) => void;
+  owner: Member;
+  sorted: Member[];
+  carers: Member[];
+}) {
+  const adult = owner.canCare;
+  const options = adult ? sorted.filter((m) => m.id !== owner.id) : carers;
+  const chosen = d.withId && d.withId !== 'auto' ? options.find((m) => m.id === d.withId) : undefined;
+  const showFallback = !!chosen && chosen.canCare;
+  return (
+    <Field
+      label={adult ? '¿Va con alguien?' : `¿Quién va con ${owner.name}?`}
+      hint={adult ? 'Puede ser una persona o una mascota. Aparecerá en la agenda de los dos.' : 'Si eliges a alguien, aparecerá en su agenda.'}
+    >
+      <div className="flex flex-wrap gap-2">
+        {adult ? (
+          <button type="button" className="chip" aria-pressed={!d.withId} onClick={() => set({ withId: undefined })}>Solo/a</button>
+        ) : (
+          <button type="button" className="chip" aria-pressed={d.withId === 'auto'} onClick={() => set({ withId: 'auto' })}>Quien esté libre</button>
+        )}
+        {options.map((m) => (
+          <button type="button" key={m.id} className="chip !pl-1" aria-pressed={d.withId === m.id} onClick={() => set({ withId: m.id })}>
+            <Avatar member={m} size={26} /> {m.name}
+          </button>
+        ))}
+      </div>
+      {showFallback && (
+        <div className="mt-2">
+          <Toggle checked={d.fallback} onChange={(fallback) => set({ fallback })} label={`Si ${chosen!.name} no puede, que vaya otra persona`} hint={d.fallback ? 'La app busca a otra persona libre.' : `Tiene que ser ${chosen!.name}: si está ocupado/a, saldrá un aviso en rojo.`} />
+        </div>
+      )}
+    </Field>
   );
 }

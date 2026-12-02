@@ -31,12 +31,13 @@ export function isFree(day: DayCtx, id: Id, start: number, end: number): boolean
 export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): CareResult {
   const { memberId, start, end } = req;
   const candidates = plan.carers.filter((p) => p.id !== memberId);
+  const verb = plan.members.get(memberId)?.kind === 'pet' ? 'estar con' : 'ir con';
   const free = (id: Id) => candidates.some((c) => c.id === id) && isFree(day, id, start, end);
 
   let chosen: Id | undefined;
   if (req.forcedId) {
     if (!free(req.forcedId)) {
-      return { conflict: `${memberName(plan, req.forcedId)} no está libre para estar con ${memberName(plan, memberId)}` };
+      return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
     }
     chosen = req.forcedId;
   }
@@ -50,7 +51,7 @@ export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): C
     freeOnes.sort((a, b) => (day.load.get(a.id) ?? 0) - (day.load.get(b.id) ?? 0) || a.order - b.order);
     chosen = freeOnes[0]?.id;
   }
-  if (!chosen) return { conflict: `Nadie está libre para estar con ${memberName(plan, memberId)}` };
+  if (!chosen) return { conflict: `Nadie está libre para ${verb} ${memberName(plan, memberId)}` };
 
   occupy(day, plan, chosen, start, end, req.label);
   return { caregiverId: chosen };
