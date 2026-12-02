@@ -1,11 +1,20 @@
 import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
 import { fmt } from '../core/time';
-import { S } from '../i18n';
+import { dayLabel, S } from '../i18n';
 import { setMe } from '../store';
 import { Avatar } from './controls';
 import { BlockRow } from './BlockRow';
+import { badgesFor } from './blockInfo';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { Icon } from './icons';
+
+function greeting(min: number) {
+  if (min < 6 * 60) return 'Buenas noches';
+  if (min < 13 * 60) return 'Buenos días';
+  if (min < 20 * 60) return 'Buenas tardes';
+  return 'Buenas noches';
+}
 
 /** Pantalla de inicio pensada para TDAH: qué toca ahora, qué viene después y nada más. */
 export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null }) {
@@ -16,9 +25,8 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
 
   if (people.length === 0) {
     return (
-      <div className="card p-6 text-center">
-        <div className="text-4xl mb-2">👋</div>
-        <p className="font-semibold mb-1">Empieza creando a tu familia</p>
+      <div className="panel p-6 text-center">
+        <p className="display text-xl font-bold mb-1">Empieza por tu familia</p>
         <p className="text-sm muted mb-4">Personas y mascotas, con su nombre, su foto y su color.</p>
         <button className="btn btn-primary" onClick={() => ui.goto('family')}>Ir a Familia</button>
       </div>
@@ -27,12 +35,12 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
 
   if (!me) {
     return (
-      <div className="card p-5">
-        <p className="font-bold mb-3">{S.whoAreYou}</p>
+      <div className="panel p-5">
+        <p className="display text-xl font-bold mb-3">{S.whoAreYou}</p>
         <div className="flex flex-col gap-2">
           {people.map((p) => (
-            <button key={p.id} className="btn btn-ghost flex items-center gap-3 !justify-start" onClick={() => setMe(p.id)}>
-              <Avatar member={p} size={36} /> {p.name}
+            <button key={p.id} className="btn btn-ghost !justify-start" onClick={() => setMe(p.id)}>
+              <Avatar member={p} size={34} /> {p.name}
             </button>
           ))}
         </div>
@@ -40,9 +48,7 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
     );
   }
 
-  if (!day) {
-    return <div className="card p-6 text-center muted">Hoy no está en la semana que estás viendo. <button className="underline" onClick={() => ui.goto('agenda', today)}>Ir a hoy</button></div>;
-  }
+  if (!day) return null;
 
   const mine = day.blocks.filter((b) => b.memberId === me.id || b.caregiverId === me.id);
   const rank = (b: ScheduledBlock) => (b.caregiverId === me.id ? 0 : b.level === 'fixed' ? 1 : b.level === 'travel' ? 2 : 3);
@@ -50,26 +56,37 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
   const upcoming = mine.filter((b) => b.start > nowMin && !b.done);
   const next = upcoming[0];
   const conflicts = day.blocks.filter((b) => b.severity === 'conflict' && b.end > nowMin);
+  const doneCount = mine.filter((b) => b.end <= nowMin || b.done).length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Avatar member={me} size={44} />
+    <div className="flex flex-col gap-5">
+      <header className="flex items-end justify-between gap-3 pt-1">
         <div className="min-w-0">
-          <div className="text-sm muted">Hola,</div>
-          <div className="text-xl font-bold leading-tight">{me.name}</div>
+          <div className="eyebrow first-letter:uppercase">{dayLabel(today)}</div>
+          <h2 className="text-[1.7rem] font-bold leading-tight">{greeting(nowMin)}, {me.name}</h2>
         </div>
-        <div className="ml-auto text-3xl font-bold tabular-nums">{fmt(nowMin)}</div>
-      </div>
+        <div className="mono text-3xl font-medium">{fmt(nowMin)}</div>
+      </header>
+
+      {mine.length > 0 && (
+        <div className="flex items-center gap-2" aria-label={`${doneCount} de ${mine.length} cosas de hoy hechas o pasadas`}>
+          <div className="flex-1 flex gap-1">
+            {mine.map((b) => (
+              <span key={b.id} className="h-1.5 flex-1 rounded-full" style={{ background: b.end <= nowMin || b.done ? 'var(--brand)' : b === current ? 'var(--sun)' : 'var(--line)' }} />
+            ))}
+          </div>
+          <span className="text-xs muted mono">{doneCount}/{mine.length}</span>
+        </div>
+      )}
 
       {conflicts.length > 0 && (
-        <section className="card conflict-bg p-4" style={{ borderColor: 'var(--conflict)' }}>
-          <h2 className="font-bold conflict mb-2">⚠️ {S.todayAlerts}</h2>
-          <ul className="flex flex-col gap-1 text-sm">
+        <section className="rounded-2xl p-4 conflict-bg" style={{ boxShadow: 'inset 0 0 0 1.5px var(--conflict)' }}>
+          <h3 className="flex items-center gap-2 font-bold conflict mb-2"><Icon name="alert" size={18} /> Hay que resolver</h3>
+          <ul className="flex flex-col gap-1.5 text-sm">
             {conflicts.map((b) => (
               <li key={b.id}>
-                <button className="text-left underline-offset-2 hover:underline" onClick={() => ui.openBlock(b)}>
-                  <b>{fmt(b.start)}</b> {byId.get(b.memberId)?.name} · {b.title}: {b.warning}
+                <button className="text-left" onClick={() => ui.openBlock(b)}>
+                  <span className="mono font-medium">{fmt(b.start)}</span> {byId.get(b.memberId)?.name} · {b.title}: <span className="underline">{b.warning}</span>
                 </button>
               </li>
             ))}
@@ -77,33 +94,41 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
         </section>
       )}
 
-      {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
-        <section className="card p-5 text-center">
-          <div className="text-3xl mb-1">🌤️</div>
-          <div className="font-bold text-lg">{next ? S.freeUntil(fmt(next.start)) : S.freeRestOfDay}</div>
-        </section>
-      )}
+      <div data-tour="now">
+        {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
+          <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand-soft)' }}>
+            <div className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora</div>
+            <div className="display text-2xl font-bold mt-1">{next ? `Libre hasta las ${fmt(next.start)}` : 'Libre el resto del día'}</div>
+            <p className="text-sm muted mt-1">{next ? 'Un buen momento para una tarea corta o para descansar.' : S.nothingToday}</p>
+          </section>
+        )}
+      </div>
 
       {next && (
         <section>
-          <h2 className="text-sm font-bold muted uppercase tracking-wide mb-2">{S.next} · {S.inMin(next.start - nowMin)}</h2>
+          <div className="flex items-baseline justify-between mb-2">
+            <h3 className="eyebrow">{S.next}</h3>
+            <span className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>{S.inMin(next.start - nowMin)}</span>
+          </div>
           <ul>
-            <BlockRow block={next} byId={byId} viewerId={me.id} onOpen={() => ui.openBlock(next)} onToggleDone={next.sourceType === 'task' ? () => toggleTaskDone(data, next) : undefined} />
+            <BlockRow plain block={next} byId={byId} viewerId={me.id} badges={badgesFor(data, next)} onOpen={() => ui.openBlock(next)} onToggleDone={next.sourceType === 'task' ? () => toggleTaskDone(data, next) : undefined} />
           </ul>
         </section>
       )}
 
       {upcoming.length > 1 && (
-        <details className="card p-3">
-          <summary className="font-semibold cursor-pointer">Más tarde hoy ({upcoming.length - 1})</summary>
-          <ul className="flex flex-col gap-2 mt-3">
+        <details className="group">
+          <summary className="flex items-center justify-between cursor-pointer list-none panel px-4 py-3">
+            <span className="font-semibold">Más tarde hoy</span>
+            <span className="flex items-center gap-1 muted text-sm">{upcoming.length - 1} <Icon name="down" size={16} className="transition-transform group-open:rotate-180" /></span>
+          </summary>
+          <ul className="flex flex-col gap-2 mt-2">
             {upcoming.slice(1).map((b) => (
-              <BlockRow key={b.id} block={b} byId={byId} viewerId={me.id} onOpen={() => ui.openBlock(b)} onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined} />
+              <BlockRow plain key={b.id} block={b} byId={byId} viewerId={me.id} badges={badgesFor(data, b)} onOpen={() => ui.openBlock(b)} onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined} />
             ))}
           </ul>
         </details>
       )}
-      {!next && !current && <p className="text-center muted">{S.nothingToday}</p>}
     </div>
   );
 }
@@ -115,34 +140,39 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
   const total = b.end - b.start;
   const left = b.end - nowMin;
   const task = b.sourceType === 'task' ? data.tasks.find((t) => t.id === b.sourceId) : undefined;
-  const color = member?.color ?? 'var(--color-brand)';
+  const pct = Math.max(0, Math.min(100, ((total - left) / total) * 100));
   return (
-    <section className="card p-5" style={{ borderColor: color, borderWidth: 2, background: `color-mix(in srgb, ${color} 10%, var(--card))` }}>
-      <div className="text-sm font-bold uppercase tracking-wide" style={{ color }}>Ahora</div>
-      <div className="flex items-center gap-3 mt-2">
-        <span className="text-4xl">{b.icon ?? '•'}</span>
+    <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--sun-soft)', boxShadow: 'inset 0 0 0 2px var(--sun)' }}>
+      <div className="flex items-center justify-between">
+        <span className="eyebrow" style={{ color: 'var(--warn)' }}>Ahora</span>
+        <span className="mono text-sm muted">{fmt(b.start)} – {fmt(b.end)}</span>
+      </div>
+      <div className="flex items-center gap-3 mt-3">
+        {b.icon && <span className="text-[2.4rem] leading-none">{b.icon}</span>}
         <div className="min-w-0">
-          <div className="text-2xl font-bold leading-tight">{b.title}</div>
-          {care && <div className="font-semibold mt-0.5" style={{ color }}>Con {member?.name}</div>}
+          <div className="display text-[1.75rem] font-bold leading-tight">{b.title}</div>
+          {care && member && (
+            <div className="flex items-center gap-1.5 mt-1 font-semibold" style={{ color: member.color }}>
+              <Avatar member={member} size={22} /> {member.kind === 'pet' ? `Con ${member.name}` : `Vas con ${member.name}`}
+            </div>
+          )}
         </div>
       </div>
       {task?.firstStep && (
-        <div className="mt-3 text-sm rounded-xl p-3" style={{ background: 'var(--card)' }}>
-          <b>👉 {S.firstStep}:</b> {task.firstStep}
+        <div className="mt-4 rounded-2xl p-3 text-sm" style={{ background: 'var(--card)' }}>
+          <div className="eyebrow mb-0.5">{S.firstStep}</div>
+          {task.firstStep}
         </div>
       )}
-      <div className="mt-4 h-3 rounded-full overflow-hidden" style={{ background: 'var(--line)' }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
-        <div className="h-full rounded-full" style={{ width: `${((total - left) / total) * 100}%`, background: color }} />
+      <div className="mt-4 h-2.5 rounded-full overflow-hidden" style={{ background: 'color-mix(in srgb, var(--sun) 30%, transparent)' }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--sun)' }} />
       </div>
-      <div className="flex justify-between text-sm mt-1">
-        <span className="muted">{fmt(b.start)} – {fmt(b.end)}</span>
-        <span className="font-bold">{S.leftMin(left)}</span>
-      </div>
-      <div className="flex gap-2 mt-4">
+      <div className="text-right text-sm font-bold mt-1.5">{S.leftMin(left)}</div>
+      <div className="flex gap-2 mt-3">
         {b.sourceType === 'task' && (
-          <button className="btn btn-primary flex-1" onClick={() => toggleTaskDone(data, b)}>✓ ¡Hecho!</button>
+          <button className="btn btn-primary flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Hecho</button>
         )}
-        <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>Opciones</button>
+        <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>Ver detalles</button>
       </div>
     </section>
   );

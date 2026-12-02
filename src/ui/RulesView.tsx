@@ -6,6 +6,7 @@ import { isValidTime } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle } from './controls';
+import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 
 type Tab = 'routine' | 'commitment' | 'task' | 'library';
@@ -33,7 +34,7 @@ export function RulesView({ data }: { data: HouseData }) {
                 <div className="font-semibold">{t.name}</div>
                 <div className="text-xs muted">
                   {S.kinds[t.kind]} · {t.start && t.end ? `${t.start}–${t.end}` : `${t.durationMin ?? '?'} min`}
-                  {t.memberId ? ` · ${byId.get(t.memberId)?.name}` : ''}{t.needsCare ? ' · 🤝' : ''}
+                  {t.memberId ? ` · ${byId.get(t.memberId)?.name}` : ''}{t.needsCare ? ' · con acompañante' : ''}
                 </div>
               </button>
               <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => ui.openEntry({ template: t, kind: t.kind })}>Usar</button>
@@ -55,7 +56,7 @@ export function RulesView({ data }: { data: HouseData }) {
                 <ul className="flex flex-col gap-2">
                   {items.map((it) => (
                     <li key={it.id}>
-                      <button className="card w-full p-3 text-left flex items-center gap-3" style={{ borderLeft: `5px solid ${m?.color ?? 'var(--line)'}` }} onClick={() => ui.openEntry({ kind: tab, editId: it.id })}>
+                      <button className="card w-full p-3 text-left flex items-center gap-3" onClick={() => ui.openEntry({ kind: tab, editId: it.id })}>
                         <span className="text-xl">{it.icon ?? '•'}</span>
                         <span className="min-w-0"><span className="block font-semibold">{it.title}</span><span className="block text-xs muted">{it.sub}</span></span>
                       </button>
@@ -137,7 +138,7 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
       </Field>
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {template && data.templates.some((x) => x.id === template.id) && <ConfirmButton onConfirm={() => { remove('templates', t.id); onClose(); }} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
+        {template && data.templates.some((x) => x.id === template.id) && <ConfirmButton onConfirm={() => { remove('templates', t.id); onClose(); }} confirmLabel="¿Borrar?"><Icon name="trash" size={18} /></ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

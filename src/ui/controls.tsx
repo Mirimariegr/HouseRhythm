@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Member } from '../core/model';
 import { S } from '../i18n';
+import { Icon } from './icons';
 
 export function Avatar({ member, size = 32, faded = false }: { member?: Member; size?: number; faded?: boolean }) {
   const style = { width: size, height: size, background: member?.color ?? '#999', opacity: faded ? 0.55 : 1, fontSize: size * 0.55 };
@@ -29,11 +30,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label={S.cancel} className="absolute inset-0 bg-black/45" onClick={onClose} />
-      <div className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 pb-8" style={{ background: 'var(--bg)' }}>
-        <div className="flex items-center justify-between mb-3 gap-2">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button className="btn btn-ghost !min-h-9 !px-3" onClick={onClose} aria-label="Cerrar">✕</button>
+      <button aria-label={S.cancel} className="absolute inset-0" style={{ background: 'rgba(12, 17, 15, 0.45)' }} onClick={onClose} />
+      <div className="sheet-in relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] sm:rounded-[1.6rem] px-4 pt-2 pb-8" style={{ background: 'var(--bg)', paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto mb-2 h-1 w-10 rounded-full sm:hidden" style={{ background: 'var(--line)' }} />
+        <div className="flex items-center justify-between mb-4 gap-2">
+          <h2 className="text-xl font-bold">{title}</h2>
+          <button className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-deep)' }} onClick={onClose} aria-label="Cerrar"><Icon name="x" size={18} /></button>
         </div>
         {children}
       </div>
@@ -58,7 +60,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
         <span className="block font-semibold text-sm">{label}</span>
         {hint && <span className="block text-xs muted">{hint}</span>}
       </span>
-      <span className="relative w-12 h-7 rounded-full shrink-0 transition-colors" style={{ background: checked ? 'var(--color-brand)' : 'var(--line)' }}>
+      <span className="relative w-12 h-7 rounded-full shrink-0 transition-colors" style={{ background: checked ? 'var(--brand)' : 'var(--line)' }}>
         <span className="absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: checked ? 26 : 4 }} />
       </span>
     </button>
@@ -67,14 +69,14 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex rounded-xl p-1 gap-1 mb-3" style={{ background: 'var(--line)' }}>
+    <div className="flex rounded-[0.9rem] p-1 gap-1 mb-3" style={{ background: 'var(--bg-deep)' }}>
       {options.map((o) => (
         <button
           type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
-          className="flex-1 min-h-10 rounded-lg text-sm font-semibold"
-          style={value === o.value ? { background: 'var(--card)', boxShadow: '0 1px 3px rgba(0,0,0,.15)' } : { color: 'var(--muted)' }}
+          className="flex-1 min-h-10 rounded-[0.7rem] text-sm font-semibold leading-tight px-1"
+          style={value === o.value ? { background: 'var(--card)', boxShadow: 'var(--shadow)' } : { color: 'var(--muted)' }}
         >
           {o.label}
         </button>

@@ -42,7 +42,7 @@ export function newHousehold(name: string): Household {
   return { id: uid('h'), name, timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 };
 }
 
-export const MEMBER_COLORS = ['#7c3aed', '#0284c7', '#d97706', '#059669', '#db2777', '#dc2626', '#4f46e5', '#64748b'];
+export const MEMBER_COLORS = ['#8e5bb5', '#3d7ea6', '#d49a2a', '#2f8f83', '#c8553d', '#c2577f', '#7a9e3b', '#5b6b7a'];
 export const PERSON_EMOJIS = ['👩', '👨', '🧑', '👧', '👦', '👵', '👴', '🧔', '👩‍🦱', '👨‍🦰'];
 export const PET_EMOJIS = ['🐶', '🐕', '🐩', '🐱', '🐈', '🐰', '🐹', '🐦', '🐢', '🐠'];
 export const ACTIVITY_ICONS = ['💼', '🩺', '📚', '🦮', '🥣', '🌿', '🤍', '🎾', '🐱', '🏡', '🌙', '🍳', '📖', '🛒', '🧽', '🧺', '🛁', '💻', '🎤', '🇬🇧', '🏋️', '🚗', '📞', '👥', '🏥', '💊', '✨'];

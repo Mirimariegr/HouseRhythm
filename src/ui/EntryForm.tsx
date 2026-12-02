@@ -6,6 +6,7 @@ import { fmt, isValidTime, startOfWeek, toMin } from '../core/time';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
+import { Icon } from './icons';
 import { useMembers, type EntryKind, type EntryRequest } from './ctx';
 
 interface Draft {
@@ -90,7 +91,7 @@ function Library({ data, onPick }: { data: HouseData; onPick: (t?: Template) => 
   const memberName = (id?: string) => data.members.find((m) => m.id === id)?.name;
   return (
     <div className="flex flex-col gap-4">
-      <button className="btn btn-primary" onClick={() => onPick(undefined)}>✏️ Algo nuevo, en blanco</button>
+      <button className="btn btn-primary" onClick={() => onPick(undefined)}><Icon name="edit" size={18} /> Algo nuevo, en blanco</button>
       {CATEGORIES.map((c) => {
         const list = data.templates.filter((t) => (t.category ?? 'otros') === c.id);
         if (!list.length) return null;
@@ -292,7 +293,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {req.editId && <ConfirmButton onConfirm={del} confirmLabel="¿Borrar?">🗑️</ConfirmButton>}
+        {req.editId && <ConfirmButton onConfirm={del} confirmLabel="¿Borrar?"><Icon name="trash" size={18} /></ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>{S.save}</button>
       </div>
     </div>

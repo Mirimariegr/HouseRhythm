@@ -6,6 +6,7 @@ import { supabase } from '../data/supabaseClient';
 import { createInvite } from '../data/supabaseRepo';
 import { getState, remove, setMe, upsert, useApp } from '../store';
 import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './controls';
+import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { AccountTour } from './AccountTour';
 
@@ -36,14 +37,14 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
       <ul className="flex flex-col gap-2">
         {sorted.map((m) => (
           <li key={m.id}>
-            <button className="card w-full p-3 flex items-center gap-3 text-left" style={{ borderLeft: `6px solid ${m.color}` }} onClick={() => ui.openMember(m)}>
+            <button className="card w-full p-3 flex items-center gap-3 text-left" onClick={() => ui.openMember(m)}>
               <Avatar member={m} size={48} />
               <div className="min-w-0 flex-1">
                 <div className="font-bold text-lg leading-tight">{m.name} {m.id === meId && <span className="text-xs font-semibold muted">(tú)</span>}</div>
                 <div className="text-xs muted flex flex-wrap gap-x-2">
                   <span>{roleLabel(m, app.mode === 'supabase')}</span>
-                  {m.isPriority && <span>· ⭐ Prioritario</span>}
-                  {m.kind === 'person' && m.canCare && <span>· 🤝 Puede acompañar</span>}
+                  {m.isPriority && <span>· Prioritario</span>}
+                  {m.kind === 'person' && m.canCare && <span>· Puede acompañar</span>}
                   {count(m.id) > 0 && <span>· {count(m.id)} rutinas</span>}
                 </div>
               </div>
@@ -80,13 +81,13 @@ function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase
   };
   return (
     <section className="card p-4" style={{ background: 'color-mix(in srgb, var(--color-brand) 8%, var(--card))' }}>
-      <h2 className="font-bold">✉️ Invitar a tu familia</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Icon name="invite" size={20} className="text-[var(--brand)]" /> Invitar a tu familia</h2>
       {mode === 'local' ? (
         <>
           <p className="text-sm muted mt-1 mb-2">
             Crearás un enlace para mandarlo por WhatsApp: quien lo abra se registra con su email y elige quién es. En esta versión de prueba puedes ver cómo será.
           </p>
-          <button className="btn btn-primary w-full" onClick={() => setTour(true)}>👀 Ver cómo lo recibe {invitee?.name ?? 'la otra persona'}</button>
+          <button className="btn btn-primary w-full" onClick={() => setTour(true)}><Icon name="eye" size={18} /> Ver cómo lo recibe {invitee?.name ?? 'la otra persona'}</button>
           {tour && <AccountTour data={data} inviterId={getState().meId} onClose={() => setTour(false)} />}
         </>
       ) : link ? (
@@ -150,7 +151,7 @@ export function MemberFields({ m, set, fixedRole }: { m: MemberDraft; set: (p: P
             <button type="button" key={e} aria-pressed={m.avatar === e} className="chip !px-0 w-10 justify-center text-lg" onClick={() => set({ avatar: e })}>{e}</button>
           ))}
           <label className="chip cursor-pointer">
-            📷 Foto
+            Foto
             <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
               const f = e.target.files?.[0];
               if (f) set({ avatar: await resizeImage(f) });
@@ -168,9 +169,9 @@ export function MemberFields({ m, set, fixedRole }: { m: MemberDraft; set: (p: P
       </Field>
       {!fixedRole && (
         <>
-          <Toggle checked={m.isPriority} onChange={(isPriority) => set({ isPriority })} label="⭐ Prioritario" hint="Sus rutinas se organizan antes que las de los demás." />
+          <Toggle checked={m.isPriority} onChange={(isPriority) => set({ isPriority })} label="Prioritario" hint="Sus rutinas se organizan antes que las de los demás." />
           {m.kind === 'person' && (
-            <Toggle checked={m.canCare} onChange={(canCare) => set({ canCare })} label="🤝 Puede acompañar" hint="La app puede encargarle paseos, cuidados…" />
+            <Toggle checked={m.canCare} onChange={(canCare) => set({ canCare })} label="Puede acompañar" hint="La app puede encargarle paseos, cuidados…" />
           )}
         </>
       )}
@@ -213,14 +214,14 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
     <div>
       <MemberFields m={m} set={set} />
       {m.kind === 'person' && member && getState().mode === 'local' && (
-        <button className="btn btn-ghost w-full mt-2" onClick={() => setMe(isMe ? null : m.id)}>{isMe ? 'No soy yo' : '📱 Soy yo (en este móvil)'}</button>
+        <button className="btn btn-ghost w-full mt-2" onClick={() => setMe(isMe ? null : m.id)}>{isMe ? 'No soy yo' : 'Soy yo (en este móvil)'}</button>
       )}
       {member && (
-        <button className="btn btn-ghost w-full mt-2" onClick={() => ui.showMember(member.id)}>📅 Ver su horario</button>
+        <button className="btn btn-ghost w-full mt-2" onClick={() => ui.showMember(member.id)}><Icon name="calendar" size={18} /> Ver su horario</button>
       )}
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {member && !isMe && <ConfirmButton onConfirm={del} confirmLabel={`¿Borrar a ${m.name}${linked ? ` y sus ${linked} cosas` : ''}?`}>🗑️</ConfirmButton>}
+        {member && !isMe && <ConfirmButton onConfirm={del} confirmLabel={`¿Borrar a ${m.name}${linked ? ` y sus ${linked} cosas` : ''}?`}><Icon name="trash" size={18} /></ConfirmButton>}
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import type { CheckItem, Commitment, HouseData, Note, ScheduledBlock, ShoppingLi
 import { uid } from '../core/ids';
 import { remove, upsert } from '../store';
 import { Avatar, Toggle } from './controls';
+import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { linkedList, notesFor, sourceOf } from './blockInfo';
 
@@ -31,7 +32,7 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
 
   return (
     <section className="card p-3">
-      <h3 className="font-bold mb-2">📝 Notas</h3>
+      <h3 className="flex items-center gap-2 font-bold mb-2"><Icon name="note" size={18} /> Notas</h3>
       {notes.length === 0 && <p className="text-sm muted mb-2">Apunta lo que tiene que saber quien se encarga. Por ejemplo: «Pregunta por la vacuna y por qué se rasca la oreja».</p>}
       <ul className="flex flex-col gap-2 mb-3">
         {notes.map((n) => {
@@ -46,7 +47,7 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
               </div>
               <p className={`text-sm whitespace-pre-wrap ${n.resolved ? 'line-through muted' : ''}`}>{n.text}</p>
               <div className="flex gap-3 mt-1.5 text-xs font-semibold">
-                <button className="underline" onClick={() => upsert<Note>('notes', { ...n, resolved: !n.resolved })}>{n.resolved ? 'Reabrir' : '✓ Hecho / resuelto'}</button>
+                <button className="underline" onClick={() => upsert<Note>('notes', { ...n, resolved: !n.resolved })}>{n.resolved ? 'Reabrir' : 'Marcar como resuelta'}</button>
                 {(!n.authorId || n.authorId === meId) && <button className="underline conflict" onClick={() => remove('notes', n.id)}>Borrar</button>}
               </div>
             </li>
@@ -75,7 +76,7 @@ export function ChecklistPanel({ data, block }: { data: HouseData; block: Schedu
   };
   return (
     <section className="card p-3">
-      <h3 className="font-bold mb-2">☑️ Lista</h3>
+      <h3 className="flex items-center gap-2 font-bold mb-2"><Icon name="list" size={18} /> Lista para marcar</h3>
       <ul className="flex flex-col gap-1 mb-2">
         {items.map((it) => (
           <li key={it.id} className="flex items-center gap-2">

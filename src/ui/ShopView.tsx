@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { HouseData, ListItem, Product, ShoppingList } from '../core/model';
 import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
+import { Icon } from './icons';
 import { remove, upsert } from '../store';
 import { ConfirmButton, Field, Sheet, Toggle } from './controls';
 import { useUi } from './ctx';
@@ -44,8 +45,8 @@ export function ShopView({ data, listId, setListId, meId }: { data: HouseData; l
         <>
           <ListEditor key={list.id} data={data} list={list} meId={meId} />
           <div className="grid grid-cols-2 gap-2">
-            <button className="btn btn-ghost text-sm" onClick={() => setShowCatalog(true)}>⭐ Habituales</button>
-            <button className="btn btn-ghost text-sm" onClick={() => ui.openEntry({ kind: 'task', listId: list.id, title: `Compra ${list.name.toLowerCase()}`, icon: list.icon })}>📅 Crear tarea</button>
+            <button className="btn btn-ghost text-sm" onClick={() => setShowCatalog(true)}><Icon name="star" size={18} /> Habituales</button>
+            <button className="btn btn-ghost text-sm" onClick={() => ui.openEntry({ kind: 'task', listId: list.id, title: `Compra ${list.name.toLowerCase()}`, icon: list.icon })}><Icon name="calendar" size={18} /> Crear tarea</button>
           </div>
           <button className="text-sm underline muted self-center" onClick={() => setEditList(list)}>Cambiar nombre o borrar la lista</button>
           <Sheet open={showCatalog} onClose={() => setShowCatalog(false)} title="Productos habituales">
@@ -113,7 +114,7 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
         )}
       </section>
 
-      {pending.length === 0 && done.length === 0 && <p className="text-center muted py-4">Lista vacía. Añade cosas arriba o desde ⭐ Habituales.</p>}
+      {pending.length === 0 && done.length === 0 && <p className="text-center muted py-4">Lista vacía. Añade cosas arriba o desde Habituales.</p>}
       {groupBy(pending, (i) => i.category).map(([cat, items]) => (
         <section key={cat}>
           <h3 className="text-xs font-bold uppercase tracking-wide muted mb-1">{cat}</h3>
@@ -143,7 +144,7 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
               </li>
             ))}
           </ul>
-          <ConfirmButton className="btn btn-primary w-full mt-2" confirmLabel="¿Quitar lo comprado de la lista?" onConfirm={() => save(pending)}>✓ Compra hecha</ConfirmButton>
+          <ConfirmButton className="btn btn-primary w-full mt-2" confirmLabel="¿Quitar lo comprado de la lista?" onConfirm={() => save(pending)}><Icon name="check" size={18} /> Compra hecha</ConfirmButton>
         </section>
       )}
     </>
@@ -207,7 +208,7 @@ function ListSettings({ data, list, onDone }: { data: HouseData; list: ShoppingL
         </div>
       </Field>
       <div className="flex gap-2 mt-4">
-        {exists && <ConfirmButton onConfirm={() => { remove('lists', l.id); onDone(); }} confirmLabel="¿Borrar la lista?">🗑️</ConfirmButton>}
+        {exists && <ConfirmButton onConfirm={() => { remove('lists', l.id); onDone(); }} confirmLabel="¿Borrar la lista?"><Icon name="trash" size={18} /></ConfirmButton>}
         <button className="btn btn-primary flex-1" disabled={!l.name.trim()} onClick={() => { upsert<ShoppingList>('lists', { ...l, name: l.name.trim() }); onDone(l.id); }}>Guardar</button>
       </div>
     </div>

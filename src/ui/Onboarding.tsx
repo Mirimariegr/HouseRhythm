@@ -6,6 +6,7 @@ import { Avatar } from './controls';
 import { MemberFields, newMemberDraft, type MemberDraft } from './FamilyView';
 import { loadExample } from './SettingsView';
 import { SimLogin } from './AccountTour';
+import { Logo } from './icons';
 
 type Step = 'welcome' | 'email' | 'me' | 'house' | 'others';
 
@@ -33,9 +34,13 @@ export function Onboarding() {
   if (step === 'welcome') {
     return (
       <Shell>
-        <div className="text-5xl mb-4">🏡</div>
-        <h1 className="text-2xl font-bold mb-1">HouseRhythm</h1>
-        <p className="muted mb-6">La agenda de toda la familia: personas, mascotas y quién se encarga de qué.</p>
+        <div className="flex items-center gap-2.5 mb-8">
+          <Logo size={36} />
+          <span className="display text-lg font-bold">HouseRhythm</span>
+        </div>
+        <RhythmPreview />
+        <h1 className="text-[2.1rem] font-bold leading-[1.1] mt-8 mb-2">La casa, a su ritmo.</h1>
+        <p className="muted text-[16px] mb-8">Trabajo, paseos, citas y la compra de toda la familia en una sola agenda. Y quién se encarga de cada cosa.</p>
         <button className="btn btn-primary w-full" onClick={() => setStep(supabase ? 'me' : 'email')}>Crear mi familia</button>
         <button className="btn btn-ghost w-full mt-3" disabled={busy} onClick={run(loadExample)}>Probar con un ejemplo</button>
         <p className="text-xs muted mt-2 text-center">Una familia con dos personas, una perra y una gata.</p>
@@ -157,7 +162,7 @@ export function ClaimView({ data }: { data: HouseData }) {
   const [me, setMeDraft] = useState<MemberDraft>(() => newMemberDraft('person', data.members.length));
   return (
     <Shell>
-      <div className="text-5xl mb-3">👋</div>
+      <div className="mb-4"><Logo size={44} /></div>
       <h1 className="text-xl font-bold mb-1">Te has unido a {data.household.name}</h1>
       {!creating ? (
         <>
@@ -205,11 +210,11 @@ export function AuthView() {
   };
   return (
     <Shell>
-      <div className="text-5xl mb-4">🏡</div>
+      <div className="mb-4"><Logo size={44} /></div>
       <h1 className="text-2xl font-bold mb-1">{invited ? 'Te han invitado a una familia' : 'HouseRhythm'}</h1>
       <p className="muted mb-6">Entra con tu email. Te mandamos un enlace: lo pulsas y ya estás dentro, sin contraseñas.</p>
       {sent ? (
-        <div className="card p-4">📬 Revisa tu correo y abre el enlace en este mismo móvil.</div>
+        <div className="panel p-4">Revisa tu correo y abre el enlace en este mismo móvil.</div>
       ) : (
         <>
           <input id="email" type="email" className="field mb-3" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" autoComplete="email" />
@@ -226,5 +231,34 @@ function Shell({ children }: { children: React.ReactNode }) {
     <main className="min-h-dvh flex items-center justify-center p-4">
       <div className="w-full max-w-sm">{children}</div>
     </main>
+  );
+}
+
+/** Ilustración: un día de la casa en la cinta (cada fila, un miembro). */
+function RhythmPreview() {
+  const rows: { color: string; label: string; blocks: [number, number, number?][] }[] = [
+    { color: '#8e5bb5', label: 'Ella', blocks: [[4, 10], [16, 30, 0.85], [36, 46], [60, 74, 0.85], [80, 88]] },
+    { color: '#3d7ea6', label: 'Él', blocks: [[2, 40], [52, 58], [70, 96]] },
+    { color: '#d49a2a', label: 'Perra', blocks: [[4, 7], [8, 12], [24, 27], [36, 40], [52, 58], [66, 70], [82, 86]] },
+  ];
+  return (
+    <div className="card p-4" aria-hidden="true">
+      <div className="flex justify-between mono text-[10px] muted mb-2 pl-7"><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div className="flex flex-col gap-2">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded-full shrink-0" style={{ background: r.color }} />
+            <div className="relative flex-1 h-6 rounded-md" style={{ background: 'var(--bg-deep)' }}>
+              {r.blocks.map(([a, b, o], i) => (
+                <span key={i} className="absolute top-1 bottom-1 rounded-[4px]" style={{ left: `${a}%`, width: `${b - a}%`, background: r.color, opacity: o ?? 1 }} />
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="relative h-0 ml-7">
+          <span className="absolute -top-[5.4rem] h-[5.2rem] w-0.5 rounded" style={{ left: '48%', background: 'var(--sun)' }} />
+        </div>
+      </div>
+    </div>
   );
 }

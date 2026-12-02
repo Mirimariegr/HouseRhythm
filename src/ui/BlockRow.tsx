@@ -3,6 +3,7 @@ import { fmt } from '../core/time';
 import { S } from '../i18n';
 import { Avatar } from './controls';
 import type { Badges } from './blockInfo';
+import { Icon } from './icons';
 
 interface Props {
   block: ScheduledBlock;
@@ -10,72 +11,79 @@ interface Props {
   /** Miembro desde cuyo punto de vista se mira (vista individual). */
   viewerId?: string;
   past?: boolean;
+  /** Está pasando ahora mismo. */
+  live?: boolean;
   badges?: Badges;
+  /** Sin la línea de tiempo (tarjetas sueltas). */
+  plain?: boolean;
   onOpen: () => void;
   onToggleDone?: () => void;
 }
 
-export function BlockRow({ block: b, byId, viewerId, past, badges, onOpen, onToggleDone }: Props) {
+/** Una fila de la agenda: hora en mono, punto del miembro en la línea de tiempo y la tarjeta. */
+export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, onOpen, onToggleDone }: Props) {
   const member = byId.get(b.memberId);
   const carer = b.caregiverId ? byId.get(b.caregiverId) : undefined;
-  const iCare = viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
+  const iCare = !!viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
   const conflict = b.severity === 'conflict';
-  const warning = b.severity === 'warning';
-  const color = member?.color ?? '#999';
+  const color = member?.color ?? '#888';
+  const careLabel = member?.kind === 'pet' ? `Te toca con ${member.name}` : `Vas con ${member?.name}`;
 
-  return (
-    <li
-      className={`card flex items-stretch gap-3 p-3 ${conflict ? 'conflict-bg' : ''}`}
+  const card = (
+    <div
+      className="card flex-1 min-w-0 flex items-stretch"
       style={{
-        borderLeft: `6px solid ${color}`,
-        opacity: past && !conflict ? 0.55 : 1,
-        borderColor: conflict ? 'var(--conflict)' : undefined,
-        borderLeftColor: color,
-        background: iCare ? `color-mix(in srgb, ${color} 12%, var(--card))` : undefined,
+        background: conflict ? 'var(--conflict-bg)' : iCare ? `color-mix(in srgb, ${color} 11%, var(--card))` : undefined,
+        boxShadow: conflict ? 'inset 0 0 0 1.5px var(--conflict)' : live ? 'inset 0 0 0 2px var(--sun), var(--shadow)' : undefined,
+        opacity: past && !conflict ? 0.5 : 1,
       }}
     >
-      <button className="flex-1 min-w-0 flex gap-3 text-left" onClick={onOpen}>
-        <div className="w-12 shrink-0 text-sm tabular-nums leading-tight pt-0.5">
-          <div className="font-bold">{fmt(b.start)}</div>
-          <div className="muted">{fmt(b.end)}</div>
-        </div>
-        <div className="relative shrink-0">
+      <button className="flex-1 min-w-0 flex gap-3 text-left p-3" onClick={onOpen}>
+        <div className="relative shrink-0 pt-0.5">
           <Avatar member={member} size={34} />
           {carer && (
-            <span className="absolute -bottom-1 -right-1 rounded-full" style={{ boxShadow: '0 0 0 2px var(--card)' }}>
+            <span className="absolute -bottom-1 -right-1.5 rounded-full" style={{ boxShadow: '0 0 0 2px var(--card)' }}>
               <Avatar member={carer} size={18} />
             </span>
           )}
         </div>
         <div className="min-w-0 flex-1">
+          {iCare && (
+            <span className="inline-block text-[11px] font-bold rounded-full px-2 py-0.5 mb-1" style={{ background: color, color: '#fff' }}>{careLabel}</span>
+          )}
           <div className={`font-semibold leading-snug ${b.done ? 'line-through muted' : ''}`}>
-            {b.icon && <span className="mr-1">{b.icon}</span>}
+            {b.icon && <span className="mr-1.5">{b.icon}</span>}
             {b.title}
           </div>
-          <div className="text-xs muted flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
-            {iCare ? (
-              <span className="font-semibold" style={{ color }}>
-                {member?.kind === 'pet' ? `${member.avatar && !member.avatar.startsWith('data:') ? member.avatar : ''} ${member.name} · ${S.youCare}` : `Vas con ${member?.name}`}
-              </span>
-            ) : (
-              <span>{member?.name}</span>
-            )}
-            {carer && !iCare && <span>· {S.withX(carer.name)}</span>}
-            <span>· {S.levels[b.level]}</span>
+          <div className="text-[13px] muted mt-0.5">
+            {member?.name}
+            {carer && !iCare && <> · {S.withX(carer.name)}</>}
+            <> · {S.levels[b.level]}</>
+            {plain && <> · <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span></>}
           </div>
           {badges && (badges.notes > 0 || badges.check || badges.list) && (
-            <div className="flex flex-wrap gap-1.5 mt-1 text-xs font-semibold">
+            <div className="flex flex-wrap gap-1.5 mt-1.5 text-xs font-semibold">
               {badges.notes > 0 && (
-                <span className="rounded-full px-2 py-0.5" style={{ background: badges.openNotes ? 'var(--warn-bg)' : 'var(--line)', color: badges.openNotes ? 'var(--warn)' : undefined }}>
-                  📝 {badges.notes}{badges.openNotes ? ' sin resolver' : ''}
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: badges.openNotes ? 'var(--sun-soft)' : 'var(--bg-deep)', color: badges.openNotes ? 'var(--warn)' : 'var(--muted)' }}>
+                  <Icon name="note" size={13} /> {badges.notes}{badges.openNotes ? ' por leer' : ''}
                 </span>
               )}
-              {badges.check && <span className="rounded-full px-2 py-0.5" style={{ background: 'var(--line)' }}>☑️ {badges.check[0]}/{badges.check[1]}</span>}
-              {badges.list && <span className="rounded-full px-2 py-0.5" style={{ background: 'var(--line)' }}>{badges.list.icon ?? '🛒'} {badges.list.pending} por comprar</span>}
+              {badges.check && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: 'var(--bg-deep)', color: 'var(--muted)' }}>
+                  <Icon name="check" size={13} /> {badges.check[0]}/{badges.check[1]}
+                </span>
+              )}
+              {badges.list && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: 'var(--bg-deep)', color: 'var(--muted)' }}>
+                  <Icon name="cart" size={13} /> {badges.list.pending} por comprar
+                </span>
+              )}
             </div>
           )}
           {b.warning && (
-            <div className={`text-xs font-semibold mt-1 ${conflict ? 'conflict' : warning ? 'warn' : ''}`}>⚠️ {b.warning}</div>
+            <div className={`flex items-start gap-1 text-[13px] font-semibold mt-1.5 ${conflict ? 'conflict' : 'warn'}`}>
+              <Icon name="alert" size={15} className="mt-0.5" /> <span>{b.warning}</span>
+            </div>
           )}
         </div>
       </button>
@@ -83,12 +91,28 @@ export function BlockRow({ block: b, byId, viewerId, past, badges, onOpen, onTog
         <button
           onClick={onToggleDone}
           aria-label={b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}
-          className="shrink-0 w-10 h-10 self-center rounded-full border-2 flex items-center justify-center text-lg"
-          style={{ borderColor: b.done ? '#059669' : 'var(--line)', background: b.done ? '#059669' : 'transparent', color: 'white' }}
+          className="shrink-0 w-9 h-9 m-3 ml-0 self-center rounded-full border-2 flex items-center justify-center"
+          style={{ borderColor: b.done ? 'var(--brand)' : 'var(--line)', background: b.done ? 'var(--brand)' : 'transparent', color: 'var(--on-brand)' }}
         >
-          {b.done ? '✓' : ''}
+          {b.done && <Icon name="check" size={18} strokeWidth={2.4} />}
         </button>
       )}
+    </div>
+  );
+
+  if (plain) return <li className="list-none">{card}</li>;
+
+  return (
+    <li className="relative flex gap-2.5 pb-2.5 list-none">
+      <div className="w-[3.1rem] shrink-0 text-right pt-3 leading-tight">
+        <div className="mono text-[15px] font-medium" style={{ color: live ? 'var(--ink)' : undefined }}>{fmt(b.start)}</div>
+        <div className="mono text-xs muted">{fmt(b.end)}</div>
+      </div>
+      <div className="relative w-3 shrink-0 flex justify-center">
+        <span className="absolute top-0 bottom-0 w-px" style={{ background: 'var(--line)' }} />
+        <span className="relative mt-[1.05rem] w-3 h-3 rounded-full" style={{ background: conflict ? 'var(--conflict)' : color, boxShadow: `0 0 0 3px var(--bg)${live ? ', 0 0 0 6px var(--sun)' : ''}` }} />
+      </div>
+      {card}
     </li>
   );
 }

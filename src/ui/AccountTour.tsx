@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { setMe } from '../store';
 import { Avatar } from './controls';
+import { Logo } from './icons';
 
 /** Aviso que se muestra en las pantallas simuladas. */
 export function SimBanner() {
   return (
     <div className="rounded-xl px-3 py-2 mb-4 text-xs font-semibold" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}>
-      👀 Simulación: así funcionará cuando conectemos las cuentas. No se envía ningún correo.
+      Simulación: así funcionará cuando conectemos las cuentas. No se envía ningún correo.
     </div>
   );
 }
@@ -19,7 +20,7 @@ export function SimLogin({ title, subtitle, onDone }: { title: string; subtitle:
   return (
     <div>
       <SimBanner />
-      <div className="text-5xl mb-4">🏡</div>
+      <div className="mb-4"><Logo size={44} /></div>
       <h1 className="text-2xl font-bold mb-1">{title}</h1>
       <p className="muted mb-6">{subtitle}</p>
       {!sent ? (
@@ -30,7 +31,7 @@ export function SimLogin({ title, subtitle, onDone }: { title: string; subtitle:
         </>
       ) : (
         <>
-          <p className="font-semibold mb-2">📬 Revisa tu correo</p>
+          <p className="font-semibold mb-2">Revisa tu correo</p>
           <div className="card p-4 mb-3">
             <div className="text-xs muted">De: HouseRhythm · Para: {email}</div>
             <div className="font-bold mt-1">Tu enlace para entrar</div>
@@ -89,7 +90,7 @@ export function AccountTour({ data, inviterId, onClose }: { data: HouseData; inv
           <>
             <SimBanner />
             <p className="font-semibold mb-3">3. Elige quién es</p>
-            <div className="text-5xl mb-3">👋</div>
+            
             <h1 className="text-xl font-bold mb-1">Te has unido a {house}</h1>
             <p className="muted text-sm mb-4">¿Quién eres?</p>
             <div className="flex flex-col gap-2">
@@ -107,7 +108,7 @@ export function AccountTour({ data, inviterId, onClose }: { data: HouseData; inv
         {step === 'done' && (
           <>
             <SimBanner />
-            <div className="text-5xl mb-3">🎉</div>
+            <div className="mb-4"><Logo size={44} /></div>
             <h1 className="text-xl font-bold mb-2">{chosen ? `${chosen.name} ya está dentro` : 'Ya está dentro'}</h1>
             <p className="muted mb-6">
               A partir de aquí ve la misma agenda que tú, con su parte destacada. Lo que cambie uno le llega al otro sin recargar, y las notas y encargos aparecen en su 🔔.

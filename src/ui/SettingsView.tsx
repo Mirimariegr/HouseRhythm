@@ -3,6 +3,7 @@ import type { HouseData } from '../core/model';
 import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
 import { ConfirmButton, Field, MemberPicker } from './controls';
+import { replayTour } from './Tour';
 import { useMembers } from './ctx';
 
 export async function loadExample() {
@@ -49,7 +50,7 @@ export function SettingsView({ data }: { data: HouseData }) {
   return (
     <div className="flex flex-col gap-4">
       <section className="card p-4">
-        <h2 className="font-bold mb-3">🏠 Casa</h2>
+        <h2 className="text-lg font-bold mb-3">Casa</h2>
         <Field label="Nombre">
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && saveHousehold({ ...h, name: name.trim() })} />
         </Field>
@@ -66,13 +67,13 @@ export function SettingsView({ data }: { data: HouseData }) {
       </section>
 
       <section className="card p-4">
-        <h2 className="font-bold mb-3">📱 Este móvil es de…</h2>
+        <h2 className="text-lg font-bold mb-3">Este móvil es de…</h2>
         <MemberPicker members={people} value={app.meId ?? undefined} onChange={(id) => setMe(id ?? null)} />
       </section>
 
       {app.mode === 'supabase' ? (
         <section className="card p-4">
-          <h2 className="font-bold mb-1">👥 Cuenta y familia</h2>
+          <h2 className="text-lg font-bold mb-1">Cuenta</h2>
           <p className="text-sm muted mb-3">Has entrado como {app.userEmail}. Todos los de la casa ven los mismos datos y los cambios llegan solos.</p>
           {app.meId && !data.members.find((m) => m.id === app.meId)?.userId && (
             <button className="btn btn-ghost w-full mb-2" onClick={linkMe}>Vincular mi cuenta a mi miembro</button>
@@ -82,13 +83,14 @@ export function SettingsView({ data }: { data: HouseData }) {
         </section>
       ) : (
         <section className="card p-4">
-          <h2 className="font-bold mb-1">💾 Modo de prueba</h2>
+          <h2 className="text-lg font-bold mb-1">Modo de prueba</h2>
           <p className="text-sm muted">Los datos se guardan solo en este navegador. Para compartir la casa entre móviles hay que conectar Supabase (ver README).</p>
         </section>
       )}
 
       <section className="card p-4 flex flex-col gap-2">
-        <h2 className="font-bold mb-1">🗂️ Datos</h2>
+        <h2 className="text-lg font-bold mb-1">Datos</h2>
+        <button className="btn btn-ghost" onClick={replayTour}>Ver el tour de bienvenida otra vez</button>
         <button className="btn btn-ghost" onClick={exportJson}>Descargar copia (JSON)</button>
         <label className="btn btn-ghost text-center cursor-pointer">
           Importar copia (sustituye los datos)

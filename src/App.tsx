@@ -5,6 +5,8 @@ import { lastSeen, markSeen, setMe, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { Avatar, Segmented, Sheet } from './ui/controls';
+import { Icon, Logo } from './ui/icons';
+import { Tour } from './ui/Tour';
 import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
@@ -30,11 +32,11 @@ function Center({ children }: { children: React.ReactNode }) {
 }
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'now', icon: '⏱️', label: S.nav.now },
-  { id: 'agenda', icon: '📅', label: S.nav.agenda },
-  { id: 'shop', icon: '🛒', label: S.nav.shop },
-  { id: 'family', icon: '👨‍👩‍👧', label: S.nav.family },
-  { id: 'more', icon: '☰', label: S.nav.more },
+  { id: 'now', icon: 'now', label: S.nav.now },
+  { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
+  { id: 'shop', icon: 'cart', label: S.nav.shop },
+  { id: 'family', icon: 'family', label: S.nav.family },
+  { id: 'more', icon: 'menu', label: S.nav.more },
 ];
 
 function Main({ data, meId, saving }: { data: HouseData; meId: string | null; saving: boolean }) {
@@ -87,27 +89,27 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   return (
     <UiContext.Provider value={ui}>
       <div className="min-h-dvh pb-28 max-w-xl mx-auto">
-        <header className="sticky top-0 z-20 px-4 pt-3 pb-2 flex items-center gap-2 backdrop-blur" style={{ background: 'color-mix(in srgb, var(--bg) 88%, transparent)' }}>
-          <span className="text-xl">🏡</span>
-          <h1 className="font-bold truncate">{data.household.name}</h1>
+        <header className="sticky z-20 px-4 pt-3 pb-2 flex items-center gap-2.5 backdrop-blur" style={{ top: 'env(safe-area-inset-top, 0px)', background: 'color-mix(in srgb, var(--bg) 90%, transparent)' }}>
+          <Logo size={30} />
+          <h1 className="text-lg font-bold truncate">{data.household.name}</h1>
           <span className="ml-auto flex items-center gap-2">
             {saving && <span className="text-xs muted">Guardando…</span>}
             {mode === 'local' && people.length > 1 && (
-              <button className="btn btn-ghost !min-h-10 !px-2 flex items-center gap-1" aria-label="Ver la app como otra persona" onClick={() => setSwitchOpen(true)}>
-                <Avatar member={people.find((p) => p.id === meId)} size={26} /><span className="text-xs">▾</span>
+              <button className="h-10 pl-1 pr-2 rounded-full panel flex items-center gap-1" aria-label="Ver la app como otra persona" onClick={() => setSwitchOpen(true)}>
+                <Avatar member={people.find((p) => p.id === meId)} size={30} /><Icon name="down" size={14} />
               </button>
             )}
             {meId && (
-              <button className="relative btn btn-ghost !min-h-10 !px-3" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
-                🔔
+              <button data-tour="bell" className="relative w-10 h-10 rounded-full panel flex items-center justify-center" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
+                <Icon name="bell" size={20} />
                 {news.length > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold text-white flex items-center justify-center" style={{ background: 'var(--conflict)' }}>{news.length}</span>
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold flex items-center justify-center" style={{ background: 'var(--sun)', color: 'var(--on-sun)', boxShadow: '0 0 0 2px var(--bg)' }}>{news.length}</span>
                 )}
               </button>
             )}
           </span>
         </header>
-        <main className="px-4 pt-2">
+        <main className="pt-2" style={{ paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))' }}>
           {tab === 'now' && <NowView data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />}
           {tab === 'agenda' && (
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
@@ -117,7 +119,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           {tab === 'family' && <FamilyView data={data} meId={meId} />}
           {tab === 'more' && (
             <>
-              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: '📋 Biblioteca y planes' }, { value: 'settings', label: '⚙️ Ajustes' }]} />
+              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: 'Biblioteca y planes' }, { value: 'settings', label: 'Ajustes' }]} />
               {more === 'plans' ? <RulesView data={data} /> : <SettingsView data={data} />}
             </>
           )}
@@ -125,25 +127,31 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 
         {(tab === 'now' || tab === 'agenda') && data.members.length > 0 && (
           <button
-            className="fixed z-30 right-4 bottom-24 w-16 h-16 rounded-full btn-primary text-3xl shadow-lg"
-            style={{ boxShadow: '0 6px 20px rgba(124,58,237,.45)', marginBottom: 'env(safe-area-inset-bottom)' }}
+            data-tour="fab"
+            className="fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
+            style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
             onClick={() => setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined })}
           >
-            +
+            <Icon name="plus" size={28} strokeWidth={2.2} />
           </button>
         )}
 
-        <nav className="fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <div className="max-w-xl mx-auto grid grid-cols-5">
-            {TABS.map((t) => (
-              <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
-                className="flex flex-col items-center gap-0.5 py-2 min-h-16 text-[11px] font-semibold"
-                style={{ color: tab === t.id ? 'var(--color-brand)' : 'var(--muted)' }}>
-                <span className="text-xl" style={{ filter: tab === t.id ? 'none' : 'grayscale(.6)' }}>{t.icon}</span>
-                {t.label}
-              </button>
-            ))}
+        <nav className="fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
+          <div className="max-w-xl mx-auto grid grid-cols-5 px-1">
+            {TABS.map((t) => {
+              const on = tab === t.id;
+              return (
+                <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined}
+                  className="flex flex-col items-center gap-1 pt-2 pb-2.5 min-h-16 text-[11px] font-semibold"
+                  style={{ color: on ? 'var(--ink)' : 'var(--muted)' }}>
+                  <span className="w-14 h-8 rounded-full flex items-center justify-center transition-colors" style={{ background: on ? 'var(--brand-soft)' : 'transparent', color: on ? 'var(--brand)' : undefined }}>
+                    <Icon name={t.icon} size={22} strokeWidth={on ? 2.1 : 1.8} />
+                  </span>
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
         </nav>
       </div>
@@ -152,6 +160,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
+      {(meId || people.length === 0) && <Tour goto={setTab} />}
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
         <div className="flex flex-col gap-2">
