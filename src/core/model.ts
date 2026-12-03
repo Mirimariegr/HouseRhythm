@@ -86,6 +86,8 @@ export interface Routine extends Authored {
   preferredCaregiverId?: Id;
   /** true = tiene que ser esa persona (si no puede, se avisa); false = si no puede, otra libre. */
   caregiverFixed?: boolean;
+  /** Lista vinculada (la compra, farmacia…). */
+  listId?: Id;
   validFrom?: DateStr;
   validTo?: DateStr;
   checklist?: CheckItem[];
@@ -128,6 +130,8 @@ export interface Commitment extends Authored {
   /** true = tiene que ser esa persona (si no puede, se avisa); false = si no puede, otra libre. */
   caregiverFixed?: boolean;
   checklist?: CheckItem[];
+  /** Lista vinculada (la compra, farmacia…). */
+  listId?: Id;
 }
 
 export interface Task extends Authored {

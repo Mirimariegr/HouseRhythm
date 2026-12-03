@@ -53,9 +53,9 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId };
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId };
     const r = data.routines.find((x) => x.id === req.editId);
-    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed };
+    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId };
     const t = data.tasks.find((x) => x.id === req.editId);
     if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId };
   }
@@ -66,6 +66,7 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
     return {
       ...base, kind: tp.kind, title: tp.displayTitle, icon: tp.icon, start, end,
       memberId: tp.memberId ?? req.memberId, travelBefore: tp.travelBefore, travelAfter: tp.travelAfter,
+      listId: req.listId ?? (/compra/i.test(tp.name) ? data.lists[0]?.id : undefined),
       needsCare: tp.needsCare || pet(tp.memberId ?? req.memberId), withId: tp.needsCare || pet(tp.memberId ?? req.memberId) ? 'auto' : undefined, fallback: tp.kind === 'routine', durationMin: tp.durationMin ?? 30, templateId: tp.id,
     };
   }
@@ -160,13 +161,13 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       upsert<Commitment>('commitments', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
         repeatWeekly: d.repeatWeekly, travelBefore: d.travelBefore, travelAfter: d.travelAfter,
-        needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId,
+        needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId,
       });
     } else if (d.kind === 'routine') {
       const old = data.routines.find((x) => x.id === id);
       upsert<Routine>('routines', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, start: d.start, end: d.end,
-        weekdays: d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed,
+        weekdays: d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId,
       });
     } else {
       const old = data.tasks.find((x) => x.id === id);
@@ -264,16 +265,6 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : undefined}>
             <MemberPicker members={isPet || !d.memberId ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet || !d.memberId ? 'Quien esté libre' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
           </Field>
-          {data.lists.length > 0 && (
-            <Field label="Lista vinculada" hint="Quien haga la tarea verá la lista y podrá tacharla.">
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="chip" aria-pressed={!d.listId} onClick={() => set({ listId: undefined })}>Ninguna</button>
-                {data.lists.map((l) => (
-                  <button type="button" key={l.id} className="chip" aria-pressed={d.listId === l.id} onClick={() => set({ listId: l.id })}>{l.icon} {l.name}</button>
-                ))}
-              </div>
-            </Field>
-          )}
           <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
           <Field label="Primer paso (opcional)" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">
             <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder="Sacar la tabla y el cuchillo" />
@@ -285,6 +276,17 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         <>
           {member && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
         </>
+      )}
+
+      {data.lists.length > 0 && (
+        <Field label="Lista vinculada" hint="Quien se encargue la verá aquí y podrá ir tachando.">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="chip" aria-pressed={!d.listId} onClick={() => set({ listId: undefined })}>Ninguna</button>
+            {data.lists.map((l) => (
+              <button type="button" key={l.id} className="chip" aria-pressed={d.listId === l.id} onClick={() => set({ listId: l.id })}>{l.icon} {l.name}</button>
+            ))}
+          </div>
+        </Field>
       )}
 
       {!req.template && (

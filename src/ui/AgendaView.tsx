@@ -7,6 +7,7 @@ import { CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
 import { Avatar, Segmented } from './controls';
 import { BlockRow } from './BlockRow';
 import { Ribbon } from './Ribbon';
+import { Columns } from './Columns';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { Icon } from './icons';
@@ -108,11 +109,13 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
 
       <div className="flex items-end justify-between gap-2 mt-1">
         <h3 className="text-xl font-bold first-letter:uppercase">{dayLabel(day.date)}</h3>
-        <div className="w-36"><Segmented value={mode} onChange={setMode} options={[{ value: 'list', label: S.list }, { value: 'ribbon', label: S.ribbon }]} /></div>
+        <div className="w-36"><Segmented value={mode} onChange={setMode} options={[{ value: 'list', label: filter.length >= 2 ? 'Columnas' : S.list }, { value: 'ribbon', label: S.ribbon }]} /></div>
       </div>
 
       {mode === 'ribbon' ? (
         <Ribbon day={day} members={ribbonMembers} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} />
+      ) : filter.length >= 2 ? (
+        <Columns day={day} members={ribbonMembers} byId={byId} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>

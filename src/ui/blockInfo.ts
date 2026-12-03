@@ -18,9 +18,8 @@ export function checklistOf(data: HouseData, b: ScheduledBlock): CheckItem[] {
 }
 
 export function linkedList(data: HouseData, b: ScheduledBlock): ShoppingList | undefined {
-  if (b.sourceType !== 'task') return undefined;
-  const t = data.tasks.find((x) => x.id === b.sourceId);
-  return t?.listId ? data.lists.find((l) => l.id === t.listId) : undefined;
+  const src = sourceOf(data, b);
+  return src?.listId ? data.lists.find((l) => l.id === src.listId) : undefined;
 }
 
 export interface Badges {
