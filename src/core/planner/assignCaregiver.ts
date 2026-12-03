@@ -1,6 +1,7 @@
 import type { Id, ScheduledBlock } from '../model';
 import { firstOverlap } from '../intervals';
-import { busyOf, memberName, occupy, type DayCtx, type PlanCtx } from './context';
+import { busyOf, carersOn, memberName, occupy, type DayCtx, type PlanCtx } from './context';
+import { isAway } from '../model';
 
 /** Huecos de hasta estos minutos entre dos bloques seguidos cuentan como «continuación». */
 export const CONTINUITY_GAP_MIN = 10;
@@ -30,12 +31,15 @@ export function isFree(day: DayCtx, id: Id, start: number, end: number): boolean
  */
 export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): CareResult {
   const { memberId, start, end } = req;
-  const candidates = plan.carers.filter((p) => p.id !== memberId);
+  const candidates = carersOn(plan, day.date).filter((p) => p.id !== memberId);
   const verb = plan.members.get(memberId)?.kind === 'pet' ? 'estar con' : 'ir con';
   const free = (id: Id) => candidates.some((c) => c.id === id) && isFree(day, id, start, end);
 
   let chosen: Id | undefined;
   if (req.forcedId) {
+    if (isAway(plan.members.get(req.forcedId), day.date)) {
+      return { conflict: `${memberName(plan, req.forcedId)} está fuera ese día` };
+    }
     if (!free(req.forcedId)) {
       return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
     }

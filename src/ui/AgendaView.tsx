@@ -3,7 +3,7 @@ import type { HouseData, WeekPlan } from '../core/model';
 import { S, dayLabel, shortDate } from '../i18n';
 import { addDays, weekday } from '../core/time';
 import { badgesFor } from './blockInfo';
-import { CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
+import { AssignSheet, CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
 import { Avatar, Segmented } from './controls';
 import { BlockRow } from './BlockRow';
 import { Ribbon } from './Ribbon';
@@ -32,6 +32,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
   const { sorted, byId, people } = useMembers(data);
   const [mode, setMode] = useState<'list' | 'ribbon'>('list');
   const [tool, setTool] = useState<'copy' | 'work' | null>(null);
+  const [assign, setAssign] = useState<string | null>(null);
   const day = plan.days.find((d) => d.date === date) ?? plan.days[0];
   const all = filter.length === 0;
   const sel = new Set(filter);
@@ -121,7 +122,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
           <p className="display text-lg font-semibold mb-1">Día despejado</p>
           <p className="muted text-sm mb-4">No hay nada apuntado{single ? ` para ${byId.get(single)?.name}` : ''}.</p>
           <div className="flex flex-col gap-2 max-w-xs mx-auto">
-            <button className="btn btn-primary" onClick={ui.openOrganizer}><Icon name="chat" size={18} /> Pedírselo al organizador</button>
+            <button className="btn btn-primary" onClick={() => ui.openOrganizer()}><Icon name="chat" size={18} /> Pedírselo al organizador</button>
             <button className="btn btn-ghost" onClick={() => ui.openEntry({ date: day.date, memberId: single })}><Icon name="edit" size={18} /> Añadirlo yo</button>
           </div>
         </div>
@@ -142,6 +143,29 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
           ))}
         </ul>
       )}
+
+      {plan.pendingTasks.length > 0 && (
+        <section className="panel p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold">Sin asignar</h3>
+            <span className="text-sm muted">{plan.pendingTasks.length} {plan.pendingTasks.length === 1 ? 'tarea' : 'tareas'}</span>
+          </div>
+          <p className="text-sm muted mb-3">Tareas de la casa que todavía no son de nadie. Asígnalas tú o pide al organizador que las reparta en los huecos libres.</p>
+          <ul className="flex flex-col gap-2 mb-3">
+            {plan.pendingTasks.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0">
+                  {t.icon} <b>{t.title}</b>
+                  <span className="text-xs muted"> · {t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ''}</span>
+                </span>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
+              </li>
+            ))}
+          </ul>
+          <button className="btn btn-primary w-full" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
+        </section>
+      )}
+      <AssignSheet taskId={assign} onClose={() => setAssign(null)} data={data} date={date} />
 
       {plan.unplacedTasks.length > 0 && (
         <section className="panel p-4" style={{ borderStyle: 'dashed' }}>

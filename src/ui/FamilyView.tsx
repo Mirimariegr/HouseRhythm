@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import type { HouseData, Member } from '../core/model';
+import { isAway, type Absence, type HouseData, type Member } from '../core/model';
+import { nowIn } from '../core/time';
+import { shortDate } from '../i18n';
 import { uid } from '../core/ids';
 import { MEMBER_COLORS, PERSON_EMOJIS, PET_EMOJIS } from '../core/library';
 import { supabase } from '../data/supabaseClient';
@@ -9,6 +11,7 @@ import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './contro
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { AccountTour } from './AccountTour';
+import { ImageCropper } from './ImageCropper';
 
 export type MemberDraft = Omit<Member, 'householdId' | 'order'> & { householdId?: string; order?: number };
 
@@ -31,6 +34,7 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
   const app = useApp();
   const { sorted } = useMembers(data);
   const count = (id: string) => data.routines.filter((r) => r.memberId === id).length;
+  const today = nowIn(data.household.timezone).date;
   return (
     <div className="flex flex-col gap-4">
       <InviteCard data={data} mode={app.mode} />
@@ -46,6 +50,7 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
                   {m.isPriority && <span>· Prioritario</span>}
                   {m.kind === 'person' && m.canCare && <span>· Puede acompañar</span>}
                   {count(m.id) > 0 && <span>· {count(m.id)} rutinas</span>}
+                  {m.inactive ? <span className="font-semibold warn">· Inactivo</span> : isAway(m, today) && <span className="font-semibold warn">· Fuera hoy</span>}
                 </div>
               </div>
               <span className="muted">›</span>
@@ -110,33 +115,16 @@ function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase
   );
 }
 
-async function resizeImage(file: File, size = 160): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = rej;
-      i.src = url;
-    });
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const s = Math.min(img.width, img.height);
-    c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-    return c.toDataURL('image/jpeg', 0.82);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 type Role = 'adult' | 'child' | 'pet';
 const roleOf = (m: MemberDraft): Role => (m.kind === 'pet' ? 'pet' : m.canCare ? 'adult' : 'child');
 
 /** Campos de un miembro: imagen, nombre, tipo, color y reglas. */
 export function MemberFields({ m, set, fixedRole }: { m: MemberDraft; set: (p: Partial<MemberDraft>) => void; fixedRole?: boolean }) {
   const emojis = m.kind === 'pet' ? PET_EMOJIS : PERSON_EMOJIS;
+  const [cropFile, setCropFile] = useState<File | null>(null);
   return (
     <div>
+      {cropFile && <ImageCropper file={cropFile} onCancel={() => setCropFile(null)} onApply={(url) => { set({ avatar: url }); setCropFile(null); }} />}
       <div className="flex justify-center mb-4"><Avatar member={{ ...(m as Member), name: m.name || '?' }} size={88} /></div>
       {!fixedRole && (
         <Segmented value={roleOf(m)} onChange={(r) => set({
@@ -152,11 +140,15 @@ export function MemberFields({ m, set, fixedRole }: { m: MemberDraft; set: (p: P
           ))}
           <label className="chip cursor-pointer">
             Foto
-            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) set({ avatar: await resizeImage(f) });
+              if (f) setCropFile(f);
+              e.target.value = '';
             }} />
           </label>
+          {m.avatar?.startsWith('data:') && (
+            <button type="button" className="chip text-sm" onClick={() => set({ avatar: undefined })}>Quitar foto</button>
+          )}
         </div>
       </Field>
       <Field label="Color">
@@ -213,6 +205,7 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
   return (
     <div>
       <MemberFields m={m} set={set} />
+      <Availability m={m} set={set} />
       {m.kind === 'person' && member && getState().mode === 'local' && (
         <button className="btn btn-ghost w-full mt-2" onClick={() => setMe(isMe ? null : m.id)}>{isMe ? 'No soy yo' : 'Soy yo (en este móvil)'}</button>
       )}
@@ -225,5 +218,49 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
         <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
       </div>
     </div>
+  );
+}
+
+/** Disponibilidad: inactivo o viajes con fechas. Esos días no se le asigna nada. */
+function Availability({ m, set }: { m: MemberDraft; set: (p: Partial<MemberDraft>) => void }) {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [note, setNote] = useState('');
+  const absences = m.absences ?? [];
+  const pet = m.kind === 'pet';
+  const add = () => {
+    if (!from) return;
+    const a: Absence = { id: uid('aus'), from, to: to && to >= from ? to : from, note: note.trim() || undefined };
+    set({ absences: [...absences, a].sort((x, y) => x.from.localeCompare(y.from)) });
+    setFrom('');
+    setTo('');
+    setNote('');
+  };
+  return (
+    <section className="panel p-3 mt-3">
+      <h3 className="font-bold mb-1">Disponibilidad</h3>
+      <Toggle checked={!!m.inactive} onChange={(inactive) => set({ inactive })} label="Inactivo"
+        hint={pet ? 'No sale su rutina ni pide compañía hasta que lo desactives.' : 'No se le asignan tareas ni acompañamientos hasta que lo desactives.'} />
+      <p className="text-sm font-semibold mt-2">{pet ? 'Fuera de casa (residencia, viaje…)' : 'Viajes y ausencias'}</p>
+      <p className="text-xs muted mb-2">Esos días no se le asigna nada y no salen sus rutinas.</p>
+      {absences.length > 0 && (
+        <ul className="flex flex-col gap-1.5 mb-2">
+          {absences.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-deep)' }}>
+              <span className="text-sm">{a.from === a.to ? shortDate(a.from) : `del ${shortDate(a.from)} al ${shortDate(a.to)}`}{a.note ? ` · ${a.note}` : ''}</span>
+              <button type="button" className="muted px-1" aria-label="Quitar ausencia" onClick={() => set({ absences: absences.filter((x) => x.id !== a.id) })}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs font-semibold">Desde<input id="abs-from" type="date" className="field mt-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-xs font-semibold">Hasta<input id="abs-to" type="date" className="field mt-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <div className="flex gap-2 mt-2">
+        <input id="abs-note" className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nota (opcional): viaje a Madrid" />
+        <button type="button" className="btn btn-ghost" disabled={!from} onClick={add}>Añadir</button>
+      </div>
+    </section>
   );
 }

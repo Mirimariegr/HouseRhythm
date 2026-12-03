@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { DayPlan, Member, ScheduledBlock } from '../core/model';
+import { isAway, type DayPlan, type Member, type ScheduledBlock } from '../core/model';
 import { fmt } from '../core/time';
 import { Avatar } from './controls';
 
@@ -79,7 +79,10 @@ export function Columns({ day, members, byId, nowMin, onOpen }: {
             {members.map((m) => (
               <div key={m.id} className="flex-1 min-w-0 flex items-center gap-1.5 px-1.5 py-2 border-l line">
                 <Avatar member={m} size={24} />
-                <span className="text-sm font-semibold truncate">{m.name}</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold truncate leading-tight">{m.name}</span>
+                  {isAway(m, day.date) && <span className="block text-[10px] font-bold warn leading-tight">{m.inactive ? 'Inactivo' : 'Fuera'}</span>}
+                </span>
               </div>
             ))}
           </div>

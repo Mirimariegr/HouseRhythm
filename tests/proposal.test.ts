@@ -45,3 +45,24 @@ describe('propuestas del organizador', () => {
     expect(proposalToItem({ ...base, date: null }, data, '2026-12-02').ok).toBe(false);
   });
 });
+
+describe('asignar tareas pendientes', () => {
+  const withPending: HouseData = {
+    ...data,
+    members: [person('mir', 0), person('cris', 1, { absences: [{ id: 'v', from: '2026-12-04', to: '2026-12-06' }] }), pet('sansa', 2), person('peque', 3, { canCare: false })],
+    tasks: [{ id: 'k1', householdId: H, title: 'Limpiar baño', durationMin: 30, weekOf: '2026-11-30', windowStart: '08:00', windowEnd: '21:00', done: false }],
+  };
+  const assign = { ...base, kind: 'task' as const, taskId: 'k1', memberId: 'mir', date: '2026-12-03', start: '17:00', end: '18:00' };
+
+  it('asigna la tarea pendiente existente (mismo id) en la franja propuesta', () => {
+    const r = proposalToItem(assign, withPending, '2026-12-02');
+    if (!r.ok || r.coll !== 'tasks') throw new Error('esperaba tarea');
+    expect(r.item).toMatchObject({ id: 'k1', assigneeId: 'mir', date: '2026-12-03', windowStart: '17:00', windowEnd: '18:00' });
+  });
+
+  it('no asigna a mascotas, peques ni a quien está de viaje', () => {
+    expect(proposalToItem({ ...assign, memberId: 'sansa' }, withPending, '2026-12-02').ok).toBe(false);
+    expect(proposalToItem({ ...assign, memberId: 'peque' }, withPending, '2026-12-02').ok).toBe(false);
+    expect(proposalToItem({ ...assign, memberId: 'cris', date: '2026-12-05' }, withPending, '2026-12-02').ok).toBe(false);
+  });
+});

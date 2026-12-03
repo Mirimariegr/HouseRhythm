@@ -55,6 +55,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
+  const [orgInitial, setOrgInitial] = useState<string | undefined>();
   const [chooser, setChooser] = useState(false);
   const openManual = () => {
     setChooser(false);
@@ -78,7 +79,10 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setListId(id);
       setTab('shop');
     },
-    openOrganizer: () => setOrgOpen(true),
+    openOrganizer: (message) => {
+      setOrgInitial(message);
+      setOrgOpen(true);
+    },
     showMember: (id) => {
       setMemberSheet({ open: false });
       setFilter([id]);
@@ -108,7 +112,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
                 <Avatar member={people.find((p) => p.id === meId)} size={30} /><Icon name="down" size={14} />
               </button>
             )}
-            <button data-tour="organizer" className="h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => setOrgOpen(true)}>
+            <button data-tour="organizer" className="h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}>
               <Icon name="chat" size={18} /> <span className="hidden min-[360px]:inline">Organizar</span>
             </button>
             {meId && (
@@ -191,7 +195,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </button>
         </div>
       </Sheet>
-      <OrganizerSheet open={orgOpen} onClose={() => setOrgOpen(false)} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
+      <OrganizerSheet open={orgOpen} initial={orgInitial} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); }} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
         <div className="flex flex-col gap-2">

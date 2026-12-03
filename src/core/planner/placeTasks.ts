@@ -1,7 +1,7 @@
-import type { DateStr, Household, Member, ScheduledBlock, Task, UnplacedTask } from '../model';
+import { isAway, isUnassigned, type DateStr, type Household, type Member, type ScheduledBlock, type Task, type UnplacedTask } from '../model';
 import { toMin, weekday } from '../time';
 import { ceilTo, freeGaps } from '../intervals';
-import { busyOf, occupy, type DayCtx, type PlanCtx } from './context';
+import { busyOf, carersOn, occupy, type DayCtx, type PlanCtx } from './context';
 
 const STEP = 5;
 export const DEFAULT_MIN_CHUNK = 25;
@@ -21,13 +21,20 @@ export function placeTasks(
   tasks: Task[],
   weekStart: DateStr,
   today: DateStr,
-): UnplacedTask[] {
+): { unplaced: UnplacedTask[]; pending: Task[] } {
   const dates = days.map((d) => d.date);
   const byDate = new Map(days.map((d) => [d.date, d]));
   const dated: Occurrence[] = [];
   const undated: Occurrence[] = [];
 
+  const pending: Task[] = [];
   for (const t of tasks) {
+    if (isUnassigned(t)) {
+      // Sin dueño ni responsable: espera a que alguien la asigne (a mano o con el organizador).
+      const inWeek = t.date ? byDate.has(t.date) : (t.weekOf ?? weekStartOfToday(today, dates, weekStart)) === weekStart;
+      if (inWeek && !t.done) pending.push(t);
+      continue;
+    }
     if (t.repeatWeekdays && t.repeatWeekdays.length > 0) {
       for (const d of dates) {
         if (t.repeatWeekdays.includes(weekday(d)) && (!t.date || d >= t.date)) dated.push({ task: t, date: d });
@@ -53,7 +60,7 @@ export function placeTasks(
     }
     if (left > 0) unplaced.push({ task: occ.task, remainingMin: left });
   }
-  return unplaced;
+  return { unplaced, pending };
 }
 
 /** Tareas sin weekOf pertenecen a la semana de hoy. */
@@ -67,11 +74,11 @@ function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, m
   let doers: Member[];
   if (task.assigneeId) {
     const a = plan.members.get(task.assigneeId);
-    doers = a ? [a] : [];
+    doers = a && !isAway(a, day.date) ? [a] : [];
   } else if (owner?.kind === 'person') {
-    doers = [owner];
+    doers = isAway(owner, day.date) ? [] : [owner];
   } else {
-    doers = [...plan.carers].sort(
+    doers = [...carersOn(plan, day.date)].sort(
       (a, b) => (day.load.get(a.id) ?? 0) - (day.load.get(b.id) ?? 0) || a.order - b.order,
     );
   }

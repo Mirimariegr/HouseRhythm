@@ -12,6 +12,7 @@ import { Icon } from './icons';
 type Msg = { role: 'user' | 'assistant'; text: string; reply?: OrganizerReply };
 
 const IDEAS = [
+  'Toca asignar las tareas pendientes',
   'Organízame mañana con huecos para descansar',
   'Añade 6 horas de trabajo esta semana en bloques cortos',
   'Sansa tiene veterinario el viernes a las 10, va Cristian',
@@ -27,7 +28,11 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
     weekday_today: S.weekdaysLong[new Date(`${today}T12:00:00Z`).getUTCDay()],
     timezone: data.household.timezone,
     me: meId ? { id: meId, name: name(meId) } : null,
-    members: data.members.map((m) => ({ id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority })),
+    members: data.members.map((m) => ({
+      id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority,
+      inactive: !!m.inactive, away: (m.absences ?? []).map((a) => `${a.from}..${a.to}${a.note ? ` (${a.note})` : ''}`),
+    })),
+    pending_tasks: plan.pendingTasks.map((t) => ({ id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null })),
     library: data.templates.map((t) => ({ name: t.name, kind: t.kind, start: t.start, end: t.end, durationMin: t.durationMin, member: name(t.memberId) })),
     week: plan.days.map((d) => ({
       date: d.date,
@@ -39,6 +44,7 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
 
 function describe(p: ProposedBlock, name: (id?: string | null) => string | undefined): string {
   const who = p.withId && p.withId !== 'auto' ? ` · con ${name(p.withId)}` : p.withId === 'auto' ? ' · con quien esté libre' : '';
+  if (p.taskId) return `para ${name(p.memberId)} · ${p.date ? shortDate(p.date) : 'esta semana'}${p.start && p.end ? ` · ${p.start}–${p.end}` : ''}`;
   if (p.kind === 'task') return `${p.durationMin ?? '?'} min · ${p.date ? shortDate(p.date) : 'esta semana'}${who}`;
   if (p.kind === 'routine') {
     const days = p.weekdays.length === 0 || p.weekdays.length === 7 ? 'todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => p.weekdays.includes(d)).map((d) => S.weekdaysShort[d]).join(' ');
@@ -47,17 +53,17 @@ function describe(p: ProposedBlock, name: (id?: string | null) => string | undef
   return `${p.date ? shortDate(p.date) : '?'} · ${p.start}–${p.end}${p.repeatWeekly ? ' · cada semana' : ''}${who}`;
 }
 
-export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId }: {
-  open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null;
+export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId, initial }: {
+  open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Organizador">
-      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} />}
+      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} />}
     </Sheet>
   );
 }
 
-function Organizer({ data, plan, today, nowMin, meId }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null }) {
+function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string }) {
   const { byId } = useMembers(data);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -70,6 +76,14 @@ function Organizer({ data, plan, today, nowMin, meId }: { data: HouseData; plan:
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [msgs, busy]);
+
+  const sentInitial = useRef(false);
+  useEffect(() => {
+    if (initial && !sentInitial.current && supabase) {
+      sentInitial.current = true;
+      void send(initial);
+    }
+  });
 
   if (!supabase) {
     return (
@@ -155,6 +169,7 @@ function Answer({ reply, data, today, meId, name, byId }: {
   const [sel, setSel] = useState<Set<number>>(() => new Set(checks.flatMap((c, i) => (c.ok ? [i] : []))));
   const [added, setAdded] = useState(false);
 
+  const nAssign = reply.blocks.filter((b, i) => b.taskId && sel.has(i)).length;
   const add = () => {
     checks.forEach((c, i) => {
       if (c.ok && sel.has(i)) upsert(c.coll, c.item);
@@ -181,7 +196,7 @@ function Answer({ reply, data, today, meId, name, byId }: {
                       onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     {m && <Avatar member={m} size={30} />}
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{b.icon} {b.title}</span>
+                      <span className="block font-semibold">{b.taskId && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>Asignar</span>}{b.icon} {b.title}</span>
                       <span className="block text-xs muted">{S.kinds[b.kind]} · {name(b.memberId)} · {describe(b, name)}</span>
                       {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
                       {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
@@ -196,7 +211,7 @@ function Answer({ reply, data, today, meId, name, byId }: {
             <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>Añadido a la agenda. Puedes revisarlo o cambiarlo tocando cada bloque.</p>
           ) : (
             <button className="btn btn-primary" disabled={sel.size === 0} onClick={add}>
-              <Icon name="plus" size={18} /> Añadir {sel.size} {sel.size === 1 ? 'bloque' : 'bloques'} a la agenda
+              <Icon name="plus" size={18} /> {nAssign === sel.size ? `Asignar ${sel.size} ${sel.size === 1 ? 'tarea' : 'tareas'}` : `Añadir ${sel.size} a la agenda`}
             </button>
           )}
         </>

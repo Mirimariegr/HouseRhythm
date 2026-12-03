@@ -42,11 +42,12 @@ export function buildWeek(input: BuildWeekInput): WeekPlan {
     return day;
   });
 
-  const unplacedTasks = placeTasks(days, plan, input.household, input.tasks, input.weekStart, input.today);
+  const { unplaced: unplacedTasks, pending: pendingTasks } = placeTasks(days, plan, input.household, input.tasks, input.weekStart, input.today);
 
   return {
     weekStart: input.weekStart,
     unplacedTasks,
+    pendingTasks,
     days: days.map((d) => {
       const blocks = d.blocks.sort((a, b) => a.start - b.start || LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.end - b.end);
       return { date: d.date, blocks, hasConflict: blocks.some((b) => b.severity === 'conflict') };

@@ -1,4 +1,4 @@
-import type { DateStr, Id, Member, ScheduledBlock } from '../model';
+import { isAway, type DateStr, type Id, type Member, type ScheduledBlock } from '../model';
 import type { Interval } from '../intervals';
 
 /** Estado de trabajo del planificador para un día. */
@@ -16,6 +16,11 @@ export interface PlanCtx {
   /** Personas que pueden acompañar, en el orden de la casa (desempate). */
   carers: Member[];
   people: Member[];
+}
+
+/** Personas que pueden acompañar ese día (no inactivas ni de viaje). */
+export function carersOn(plan: PlanCtx, date: DateStr): Member[] {
+  return plan.carers.filter((c) => !isAway(c, date));
 }
 
 export function newDay(date: DateStr): DayCtx {

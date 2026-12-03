@@ -1,4 +1,4 @@
-import type { Commitment, HouseData, Member, Routine, Task } from './model';
+import { isAway, isUnassigned, type Commitment, type HouseData, type Member, type Routine, type Task } from './model';
 import { uid } from './ids';
 import { isValidTime, startOfWeek, toMin } from './time';
 
@@ -20,6 +20,8 @@ export interface ProposedBlock {
   travelAfter: number;
   firstStep: string | null;
   reason: string;
+  /** Si viene, la propuesta ASIGNA esta tarea pendiente (sin asignar) a memberId en vez de crear una nueva. */
+  taskId?: string | null;
 }
 
 export interface OrganizerReply {
@@ -44,6 +46,26 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
   const members = new Map<string, Member>(data.members.map((m) => [m.id, m]));
   const owner = members.get(p.memberId);
   if (!owner) return { ok: false, error: 'No conozco a ese miembro' };
+
+  if (p.taskId) {
+    const t = data.tasks.find((x) => x.id === p.taskId);
+    if (!t) return { ok: false, error: 'Esa tarea ya no existe' };
+    if (!isUnassigned(t)) return { ok: false, error: 'Esa tarea ya está asignada' };
+    if (owner.kind !== 'person' || !owner.canCare) return { ok: false, error: `${owner.name} no puede encargarse de tareas` };
+    if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+    if (isAway(owner, p.date ?? today)) return { ok: false, error: `${owner.name} está fuera ese día` };
+    const hasWindow = !!p.start && !!p.end && isValidTime(p.start) && isValidTime(p.end) && toMin(p.end) > toMin(p.start);
+    const item: Task = {
+      ...t,
+      assigneeId: owner.id,
+      date: p.date ?? t.date,
+      weekOf: p.date ? undefined : t.weekOf,
+      windowStart: hasWindow ? p.start! : t.windowStart,
+      windowEnd: hasWindow ? p.end! : t.windowEnd,
+      updatedBy: by,
+    };
+    return { ok: true, coll: 'tasks', item };
+  }
   const title = (p.title ?? '').trim();
   if (!title) return { ok: false, error: 'Falta el nombre' };
   const hid = data.household.id;

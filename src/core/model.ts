@@ -32,6 +32,29 @@ export interface Member {
   canCare: boolean;
   userId?: string;
   order: number;
+  /** Inactivo: no se le asigna nada hasta que se reactive. */
+  inactive?: boolean;
+  /** Viajes o ausencias con fechas (incluidas). */
+  absences?: Absence[];
+}
+
+export interface Absence {
+  id: Id;
+  from: DateStr;
+  to: DateStr;
+  note?: string;
+}
+
+/** ¿Está fuera (inactivo o de viaje) ese día? */
+export function isAway(m: Pick<Member, 'inactive' | 'absences'> | undefined, date: DateStr): boolean {
+  if (!m) return false;
+  if (m.inactive) return true;
+  return (m.absences ?? []).some((a) => a.from <= date && date <= a.to);
+}
+
+/** Tarea de la casa sin dueño ni responsable: espera a que alguien la asigne. */
+export function isUnassigned(t: Pick<Task, 'memberId' | 'assigneeId'>): boolean {
+  return !t.memberId && !t.assigneeId;
 }
 
 export type TemplateKind = 'commitment' | 'routine' | 'task';
@@ -247,6 +270,8 @@ export interface WeekPlan {
   weekStart: DateStr;
   days: DayPlan[];
   unplacedTasks: UnplacedTask[];
+  /** Tareas sin asignar de esta semana (no se colocan hasta que alguien las asigne). */
+  pendingTasks: Task[];
 }
 
 export interface HouseData {

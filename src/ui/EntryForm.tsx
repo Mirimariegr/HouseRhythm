@@ -262,8 +262,8 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
             <Field label="No antes de"><input type="time" className="field" value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} /></Field>
             <Field label="No después de"><input type="time" className="field" value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} /></Field>
           </div>
-          <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : undefined}>
-            <MemberPicker members={isPet || !d.memberId ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet || !d.memberId ? 'Quien esté libre' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
+          <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : !d.memberId ? 'Si no eliges, queda en «Sin asignar» hasta que alguien la reparta (tú o el organizador).' : undefined}>
+            <MemberPicker members={isPet || !d.memberId ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet ? 'Quien esté libre' : !d.memberId ? 'Sin asignar' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
           </Field>
           <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
           <Field label="Primer paso (opcional)" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">

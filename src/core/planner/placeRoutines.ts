@@ -1,4 +1,4 @@
-import type { DateStr, Routine, RoutineException, ScheduledBlock } from '../model';
+import { isAway, type DateStr, type Routine, type RoutineException, type ScheduledBlock } from '../model';
 import { DAY_MIN, toMin, weekday } from '../time';
 import { firstOverlap } from '../intervals';
 import { assignCaregiver } from './assignCaregiver';
@@ -14,7 +14,7 @@ export function routineActiveOn(r: Routine, date: DateStr): boolean {
 /** Paso 2: rutinas del día. Primero las de miembros prioritarios; dentro de cada grupo, por hora. */
 export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], exceptions: RoutineException[]) {
   const todays = routines
-    .filter((r) => plan.members.has(r.memberId) && routineActiveOn(r, day.date))
+    .filter((r) => plan.members.has(r.memberId) && routineActiveOn(r, day.date) && !isAway(plan.members.get(r.memberId), day.date))
     .map((r) => {
       const ex = exceptions.find((e) => e.routineId === r.id && e.date === day.date);
       if (ex?.action === 'skip') return null;

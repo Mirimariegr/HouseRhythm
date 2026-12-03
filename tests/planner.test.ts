@@ -228,3 +228,40 @@ describe('ir con una persona concreta', () => {
     expect(r.start).toBe(10 * 60);
   });
 });
+
+describe('inactivos, viajes y tareas sin asignar', () => {
+  it('quien está de viaje no acompaña y sus rutinas no aparecen esos días', () => {
+    const anaViaje = person('ana', 0, { absences: [{ id: 'v', from: '2026-12-01', to: '2026-12-02' }] });
+    const plan = buildWeek(input({
+      members: [anaViaje, B, P],
+      routines: [routine('paseo', 'perro', '07:00', '07:30', { preferredCaregiverId: 'ana' }), routine('desayuno', 'ana', '08:00', '08:30', { needsCare: false })],
+    }));
+    expect(block(plan, '2026-12-01', 'paseo').caregiverId).toBe('beto');
+    expect(block(plan, '2026-12-02', 'desayuno')).toBeUndefined();
+    expect(block(plan, '2026-12-03', 'paseo').caregiverId).toBe('ana');
+    expect(block(plan, '2026-12-03', 'desayuno')).toBeDefined();
+  });
+
+  it('si la única persona está inactiva, la mascota queda sin nadie y se avisa', () => {
+    const plan = buildWeek(input({ members: [person('ana', 0, { inactive: true }), P], routines: [routine('paseo', 'perro', '07:00', '07:30')] }));
+    expect(block(plan, '2026-12-01', 'paseo').severity).toBe('conflict');
+  });
+
+  it('las tareas de la casa sin asignar no se colocan: quedan pendientes', () => {
+    const plan = buildWeek(input({
+      members: [A, B],
+      tasks: [task('limpiar', 30, { weekOf: '2026-11-30' }), task('ya', 30, { weekOf: '2026-11-30', assigneeId: 'beto' })],
+    }));
+    expect(plan.pendingTasks.map((t) => t.id)).toEqual(['limpiar']);
+    expect(plan.days.flatMap((d) => d.blocks).some((b) => b.sourceId === 'limpiar')).toBe(false);
+    expect(plan.days.flatMap((d) => d.blocks).find((b) => b.sourceId === 'ya')?.memberId).toBe('beto');
+  });
+
+  it('una tarea asignada a alguien de viaje ese día va a «Para recolocar»', () => {
+    const plan = buildWeek(input({
+      members: [person('ana', 0, { absences: [{ id: 'v', from: '2026-12-03', to: '2026-12-03' }] })],
+      tasks: [task('recados', 30, { memberId: 'ana', date: '2026-12-03' })],
+    }));
+    expect(plan.unplacedTasks.map((u) => u.task.id)).toEqual(['recados']);
+  });
+});

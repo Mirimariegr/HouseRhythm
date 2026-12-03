@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Commitment, HouseData, Member, Template } from '../core/model';
+import { isAway, type Commitment, type HouseData, type Member, type Task, type Template } from '../core/model';
 import { copyCandidates, shiftCopies } from '../core/copyWeek';
 import { uid } from '../core/ids';
 import { addDays, weekDates, weekday } from '../core/time';
@@ -129,6 +129,39 @@ function WorkPlanner({ data, weekStart, meId, onClose }: { data: HouseData; week
       )}
       <button className="btn btn-primary w-full mt-2" onClick={onClose}>Listo</button>
       <p className="text-xs muted mt-2">Las reuniones sueltas se añaden con el botón +.</p>
+    </div>
+  );
+}
+
+/** Asignar a mano una tarea pendiente: a quién y (opcional) qué día. */
+export function AssignSheet({ taskId, onClose, data, date }: { taskId: string | null; onClose: () => void; data: HouseData; date: string }) {
+  const task = data.tasks.find((t) => t.id === taskId);
+  return (
+    <Sheet open={!!task} onClose={onClose} title={task ? `Asignar «${task.title}»` : ''}>
+      {task && <Assign key={task.id} task={task} data={data} date={date} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; date: string; onClose: () => void }) {
+  const { carers } = useMembers(data);
+  const [day, setDay] = useState<string>(task.date ?? '');
+  const [who, setWho] = useState<string | undefined>();
+  const when = day || date;
+  const available = carers.filter((c) => !isAway(c, when));
+  const away = carers.filter((c) => isAway(c, when));
+  return (
+    <div>
+      <p className="text-sm font-semibold mb-2">¿Quién se encarga?</p>
+      <MemberPicker members={available} value={who} onChange={setWho} />
+      {away.length > 0 && <p className="text-xs muted mt-2">Fuera ese día: {away.map((a) => a.name).join(', ')}.</p>}
+      <p className="text-sm font-semibold mt-4 mb-1">¿Qué día? <span className="muted font-normal">(opcional)</span></p>
+      <input id="assign-day" type="date" className="field" value={day} onChange={(e) => setDay(e.target.value)} />
+      <p className="text-xs muted mt-1">Si lo dejas vacío, la app le busca hueco esta semana.</p>
+      <button className="btn btn-primary w-full mt-5" disabled={!who} onClick={() => {
+        upsert<Task>('tasks', { ...task, assigneeId: who, date: day || task.date, weekOf: day ? undefined : task.weekOf });
+        onClose();
+      }}>Asignar</button>
     </div>
   );
 }
