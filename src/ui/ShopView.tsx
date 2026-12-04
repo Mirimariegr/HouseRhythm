@@ -233,8 +233,8 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
               const { amount: a, unit: u } = itemAmount(i);
               const sum = productSummary(data.prices, i.name);
               return (
-                <li key={i.id} className="flex items-center gap-2 p-2.5 line">
-                  <button className="flex-1 min-w-0 text-left" onClick={() => setOpen({ name: i.name, category: i.category, product: data.products.find((x) => x.name.toLowerCase() === i.name.toLowerCase()) })}>
+                <li key={i.id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 p-2.5 line">
+                  <button className="flex-1 min-w-[10rem] text-left" onClick={() => setOpen({ name: i.name, category: i.category, product: data.products.find((x) => x.name.toLowerCase() === i.name.toLowerCase()) })}>
                     <span className="font-medium">{i.name}</span>
                     {i.carry && <span className="ml-1.5 text-[10px] font-bold rounded-full px-1.5 py-0.5 warn-bg warn">pendiente</span>}
                     {sum.best
@@ -545,7 +545,7 @@ function AddPrice({ data, product, category, defaultUnit }: { data: HouseData; p
       <input id="price-store" className="field mb-2" value={store} onChange={(e) => setStore(e.target.value)} placeholder="Tienda (el normal, Kiwi, Suecia…)" />
       <div className="flex gap-2 mb-2">
         <label className="relative flex-1">
-          <input id="price-value" inputMode="decimal" className="field pr-8 mono" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Precio" aria-label="Precio" />
+          <input id="price-value" inputMode="decimal" className="field pr-8 mono" value={price} onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setPrice(e.target.value)} placeholder="Precio" aria-label="Precio" />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 muted">€</span>
         </label>
         <input id="price-date" type="date" className="field !w-auto" value={date} onChange={(e) => setDate(e.target.value || today)} aria-label="Fecha" />

@@ -8,6 +8,7 @@ import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
+import { NumberInput } from './NumberInput';
 
 type Tab = 'fixed' | 'task' | 'library';
 
@@ -122,7 +123,7 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
           <Field label="Termina"><input type="time" className="field" value={t.end ?? ''} onChange={(e) => set({ end: e.target.value })} /></Field>
         </div>
       ) : (
-        <Field label="Duración (min)"><input type="number" min={5} step={5} className="field" value={t.durationMin ?? 30} onChange={(e) => set({ durationMin: Number(e.target.value) || 0 })} /></Field>
+        <Field label="Duración (min)"><NumberInput className="field" value={t.durationMin ?? 30} fallback={30} onValue={(durationMin) => set({ durationMin })} /></Field>
       )}
       <Field label="Solo para" hint="Si no eliges, sirve para cualquiera.">
         <MemberPicker members={sorted} value={t.memberId} allowNone noneLabel="Cualquiera" onChange={(memberId) => set({ memberId })} />
@@ -130,8 +131,8 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
       <Toggle checked={t.needsCare} onChange={(needsCare) => set({ needsCare })} label="Necesita a alguien" />
       {t.kind === 'commitment' && (
         <div className="grid grid-cols-2 gap-2 mt-2">
-          <Field label="Ir (min)"><input type="number" min={0} step={5} className="field" value={t.travelBefore} onChange={(e) => set({ travelBefore: Number(e.target.value) || 0 })} /></Field>
-          <Field label="Volver (min)"><input type="number" min={0} step={5} className="field" value={t.travelAfter} onChange={(e) => set({ travelAfter: Number(e.target.value) || 0 })} /></Field>
+          <Field label="Ir (min)"><NumberInput className="field" value={t.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
+          <Field label="Volver (min)"><NumberInput className="field" value={t.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
         </div>
       )}
       <Field label="Otras formas de decirlo" hint="Separadas por comas. Servirán para escribir «Cristian de mañana el martes».">

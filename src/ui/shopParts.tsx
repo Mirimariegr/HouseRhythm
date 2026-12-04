@@ -1,5 +1,6 @@
 import type { Unit } from '../core/model';
 import { UNIT_LABEL, UNIT_STEP, UNITS } from '../core/shopping';
+import { NumberInput } from './NumberInput';
 
 /** Cantidad con botones − / + y la unidad al lado. */
 export function AmountInput({ amount, unit, onChange, compact }: { amount: number; unit: Unit; onChange: (amount: number, unit: Unit) => void; compact?: boolean }) {
@@ -10,12 +11,12 @@ export function AmountInput({ amount, unit, onChange, compact }: { amount: numbe
     <span className="inline-flex items-center gap-1 shrink-0">
       <button type="button" className={`${h} w-8 rounded-full panel flex items-center justify-center font-bold`} aria-label="Menos"
         onClick={() => onChange(Math.max(step, round(amount - step)), unit)}>−</button>
-      <input type="number" inputMode="decimal" min={0} step="any" aria-label="Cantidad" value={amount}
-        className={`${h} w-14 text-center rounded-lg border line bg-[var(--card)] mono text-sm`}
-        onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0), unit)} />
+      <NumberInput decimals aria-label="Cantidad" value={amount} fallback={1}
+        className={`${h} w-14 text-center rounded-lg border line bg-[var(--card)] mono`}
+        onValue={(n) => onChange(Math.max(0, n), unit)} />
       <button type="button" className={`${h} w-8 rounded-full panel flex items-center justify-center font-bold`} aria-label="Más"
         onClick={() => onChange(round(amount + step), unit)}>+</button>
-      <select aria-label="Unidad" value={unit} className={`${h} rounded-lg border line bg-[var(--card)] text-sm px-1`}
+      <select aria-label="Unidad" value={unit} className={`${h} rounded-lg border line bg-[var(--card)] px-1`}
         onChange={(e) => {
           const u = e.target.value as Unit;
           const conv = unit === 'kg' && u === 'g' ? amount * 1000 : unit === 'g' && u === 'kg' ? amount / 1000 : unit === 'l' && u === 'ml' ? amount * 1000 : unit === 'ml' && u === 'l' ? amount / 1000 : amount;

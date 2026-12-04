@@ -65,9 +65,9 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
       <header className="flex items-end justify-between gap-3 pt-1">
         <div className="min-w-0">
           <div className="eyebrow first-letter:uppercase">{dayLabel(today)}</div>
-          <h2 className="text-[1.7rem] font-bold leading-tight">{greeting(nowMin)}, {me.name}</h2>
+          <h2 className="text-[1.45rem] min-[380px]:text-[1.7rem] font-bold leading-tight">{greeting(nowMin)}, {me.name}</h2>
         </div>
-        <div className="mono text-3xl font-medium">{fmt(nowMin)}</div>
+        <div className="mono text-2xl min-[380px]:text-3xl font-medium shrink-0">{fmt(nowMin)}</div>
       </header>
 
       {mine.length > 0 && (

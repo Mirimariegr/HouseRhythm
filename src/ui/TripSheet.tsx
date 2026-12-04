@@ -149,9 +149,9 @@ function Prep({ trip, data, list, setItem, save }: {
           <h3 className="eyebrow mb-1">{cat}</h3>
           <ul className="card divide-y line">
             {items.map((i) => (
-              <li key={i.id} className="flex items-center gap-2.5 p-2.5 line">
+              <li key={i.id} className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1.5 p-2.5 line">
                 <input type="checkbox" className="w-6 h-6 shrink-0" checked={i.include} aria-label={`Comprar ${i.name}`} onChange={() => setItem(i.id, { include: !i.include })} />
-                <span className="flex-1 min-w-0" style={{ opacity: i.include ? 1 : 0.55 }}>
+                <span className="flex-1 min-w-[9rem]" style={{ opacity: i.include ? 1 : 0.55 }}>
                   <span className="font-medium">{i.name}</span>
                   {i.carried && <span className="ml-1.5 text-[10px] font-bold rounded-full px-1.5 py-0.5 warn-bg warn">pendiente</span>}
                   <RefLine data={data} name={i.name} store={trip.store} />
@@ -219,7 +219,7 @@ function Shop({ trip, data, setItem }: { trip: ShoppingTrip; data: HouseData; se
           </div>
           <div className="flex gap-2">
             <label className="relative flex-1">
-              <input id={`price-${i.id}`} inputMode="decimal" className="field pr-8 mono" value={price} autoFocus onChange={(e) => setPrice(e.target.value)}
+              <input id={`price-${i.id}`} inputMode="decimal" className="field pr-8 mono" value={price} autoFocus onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setPrice(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && confirm(i)} placeholder="Precio pagado" aria-label="Precio pagado" />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 muted">€</span>
             </label>

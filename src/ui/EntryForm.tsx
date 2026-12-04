@@ -9,6 +9,7 @@ import { S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { Icon } from './icons';
+import { NumberInput } from './NumberInput';
 import { useMembers, type EntryKind, type EntryRequest } from './ctx';
 
 interface Draft {
@@ -295,7 +296,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
             {[15, 30, 45, 60, 90].map((m) => (
               <button type="button" key={m} className="chip text-sm" aria-pressed={d.durationMin === m} onClick={() => set({ durationMin: m })}>{m} min</button>
             ))}
-            <input type="number" min={5} step={5} aria-label="Otra duración en minutos" className="field !w-20 !min-h-9 text-sm" value={d.durationMin} onChange={(e) => set({ durationMin: Number(e.target.value) || 0 })} />
+            <NumberInput aria-label="Otra duración en minutos" className="field !w-20 !min-h-9" value={d.durationMin} fallback={30} onValue={(durationMin) => set({ durationMin })} />
           </div>
           <div className="text-xs font-semibold mt-3 mb-1.5">¿Cuándo?</div>
           <Segmented value={d.repeatWeekdays.length ? 'repeat' : d.hasDate ? 'date' : 'week'} onChange={(v) => set({ hasDate: v === 'date', repeatWeekdays: v === 'repeat' ? [1, 2, 3, 4, 5] : [] })}
@@ -343,8 +344,8 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           {!isTask && member && !needsCompany && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
           {!isTask && (
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Trayecto de ida (min)"><input type="number" min={0} step={5} className="field" value={d.travelBefore} onChange={(e) => set({ travelBefore: Number(e.target.value) || 0 })} /></Field>
-              <Field label="Vuelta (min)"><input type="number" min={0} step={5} className="field" value={d.travelAfter} onChange={(e) => set({ travelAfter: Number(e.target.value) || 0 })} /></Field>
+              <Field label="Trayecto de ida (min)"><NumberInput className="field" value={d.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
+              <Field label="Vuelta (min)"><NumberInput className="field" value={d.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
             </div>
           )}
           {isTask && (
