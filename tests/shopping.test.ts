@@ -57,3 +57,29 @@ describe('compra', () => {
     expect(historyOf(prices, 'LECHE').map((p) => p.date)).toEqual(['2026-11-20', '2026-11-10', '2026-11-01']);
   });
 });
+
+import { parseList } from '../src/core/shopping';
+
+describe('pegar una lista', () => {
+  it('entiende secciones, cantidades y unidades en varios formatos', () => {
+    const r = parseList(`## Dulces
+- Turrón de Jijona 2
+- 3 Polvorones
+Mazapán x2
+## Mar
+Langostinos 1 kg
+1,5 kg de gambas
+Bebidas:
+Cava 3 botellas
+Uvas 12 ud`);
+    expect(r).toEqual([
+      { name: 'Turrón de Jijona', category: 'Dulces', amount: 2, unit: 'ud' },
+      { name: 'Polvorones', category: 'Dulces', amount: 3, unit: 'ud' },
+      { name: 'Mazapán', category: 'Dulces', amount: 2, unit: 'ud' },
+      { name: 'Langostinos', category: 'Mar', amount: 1, unit: 'kg' },
+      { name: 'Gambas', category: 'Mar', amount: 1.5, unit: 'kg' },
+      { name: 'Cava', category: 'Bebidas', amount: 3, unit: 'ud' },
+      { name: 'Uvas', category: 'Bebidas', amount: 12, unit: 'ud' },
+    ]);
+  });
+});

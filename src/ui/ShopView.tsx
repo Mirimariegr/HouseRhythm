@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { HouseData, ListItem, PriceRecord, Product, ShoppingList, ShoppingTrip, Task, Unit } from '../core/model';
 import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
-import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, productSummary } from '../core/shopping';
+import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, parseList, productSummary } from '../core/shopping';
 import { shortDate } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, MemberPicker, Segmented, Sheet } from './controls';
@@ -154,6 +154,7 @@ function Lists({ data, listId, setListId, meId, onSchedule }: { data: HouseData;
   const lists = [...data.lists].sort((a, b) => a.order - b.order);
   const list = lists.find((l) => l.id === listId) ?? lists[0];
   const [edit, setEdit] = useState<ShoppingList | null>(null);
+  const [paste, setPaste] = useState(false);
   const newList = () => setEdit({ id: uid('lst'), householdId: data.household.id, name: '', icon: '🛒', items: [], order: lists.length });
   return (
     <>
@@ -163,6 +164,7 @@ function Lists({ data, listId, setListId, meId, onSchedule }: { data: HouseData;
           <button key={l.id} className="chip" aria-pressed={l.id === list?.id} onClick={() => setListId(l.id)}>{l.icon} {l.name} <span className="text-xs opacity-70">{l.items.length}</span></button>
         ))}
         <button className="chip" onClick={newList}>+ Nueva lista</button>
+        <button className="chip" onClick={() => setPaste(true)}>Pegar una lista</button>
       </div>
       {list && (
         <>
@@ -171,6 +173,9 @@ function Lists({ data, listId, setListId, meId, onSchedule }: { data: HouseData;
           <button className="text-sm underline muted self-center" onClick={() => setEdit(list)}>Cambiar nombre o borrar la lista</button>
         </>
       )}
+      <Sheet open={paste} onClose={() => setPaste(false)} title="Pegar una lista">
+        {paste && <PasteList data={data} currentId={list?.id} meId={meId} onDone={(id) => { setPaste(false); setListId(id); }} />}
+      </Sheet>
       <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.name || 'Nueva lista'}>
         {edit && <ListSettings data={data} list={edit} onDone={(id) => { setEdit(null); if (id) setListId(id); }} />}
       </Sheet>
@@ -442,5 +447,59 @@ function PriceChart({ hist }: { hist: PriceRecord[] }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Pegar texto (una línea por producto) y convertirlo en lista. */
+function PasteList({ data, meId, onDone }: { data: HouseData; currentId?: string; meId: string | null; onDone: (id: string) => void }) {
+  const [target, setTarget] = useState<'new' | string>('new');
+  const [name, setName] = useState('');
+  const [icon, setIcon] = useState('🎄');
+  const [text, setText] = useState('');
+  const parsed = useMemo(() => parseList(text), [text]);
+  const create = () => {
+    const known = new Map(data.products.map((p) => [p.name.toLowerCase(), p]));
+    let list: ShoppingList = target === 'new'
+      ? { id: uid('lst'), householdId: data.household.id, name: name.trim() || 'Lista nueva', icon, items: [], order: data.lists.length }
+      : data.lists.find((l) => l.id === target)!;
+    const have = new Set(list.items.map((i) => i.name.toLowerCase()));
+    const items: ListItem[] = [...list.items];
+    for (const p of parsed) {
+      if (have.has(p.name.toLowerCase())) continue;
+      have.add(p.name.toLowerCase());
+      const prod = known.get(p.name.toLowerCase());
+      items.push({ id: uid('it'), name: prod?.name ?? p.name, category: prod?.category ?? p.category, amount: p.amount, unit: p.unit, checked: false, addedBy: meId ?? undefined });
+      if (!prod) upsert<Product>('products', { id: uid('prd'), householdId: data.household.id, name: p.name, category: p.category, unit: p.unit });
+    }
+    list = { ...list, items };
+    upsert<ShoppingList>('lists', list);
+    onDone(list.id);
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <Field label="¿Dónde?">
+        <div className="flex flex-wrap gap-2">
+          <button className="chip" aria-pressed={target === 'new'} onClick={() => setTarget('new')}>+ Lista nueva</button>
+          {data.lists.map((l) => <button key={l.id} className="chip" aria-pressed={target === l.id} onClick={() => setTarget(l.id)}>{l.icon} {l.name}</button>)}
+        </div>
+      </Field>
+      {target === 'new' && (
+        <div className="flex gap-2">
+          <select aria-label="Icono" className="field !w-16 text-lg" value={icon} onChange={(e) => setIcon(e.target.value)}>
+            {['🎄', ...LIST_ICONS].map((i) => <option key={i}>{i}</option>)}
+          </select>
+          <input id="paste-name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Navidad" />
+        </div>
+      )}
+      <Field label="Productos" hint="Uno por línea. Puedes poner cantidad y unidad («Langostinos 1 kg», «3 Polvorones») y secciones con «## Dulces».">
+        <textarea id="paste-text" className="field min-h-48 mono text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder={'## Dulces\nTurrón 2\nPolvorones 1 paq\n## Mar\nLangostinos 1 kg'} />
+      </Field>
+      {parsed.length > 0 && (
+        <p className="text-sm muted">{parsed.length} productos en {new Set(parsed.map((p) => p.category)).size} secciones: {parsed.slice(0, 5).map((p) => `${p.name} (${fmtAmount(p.amount, p.unit)})`).join(', ')}{parsed.length > 5 ? '…' : ''}</p>
+      )}
+      <button className="btn btn-primary" disabled={parsed.length === 0 || (target === 'new' && !name.trim())} onClick={create}>
+        {target === 'new' ? `Crear la lista con ${parsed.length} productos` : `Añadir ${parsed.length} productos`}
+      </button>
+    </div>
   );
 }

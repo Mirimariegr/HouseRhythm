@@ -133,3 +133,44 @@ export function productSummary(prices: PriceRecord[], product: string) {
   const best = h.filter((p) => p.baseUnit === last?.baseUnit).reduce<PriceRecord | undefined>((m, p) => (!m || p.unitPrice < m.unitPrice ? p : m), undefined);
   return { count: h.length, last, best };
 }
+
+const UNIT_WORDS: Record<string, Unit> = {
+  ud: 'ud', uds: 'ud', u: 'ud', unidad: 'ud', unidades: 'ud', x: 'ud',
+  kg: 'kg', kilo: 'kg', kilos: 'kg', g: 'g', gr: 'g', gramos: 'g',
+  l: 'l', litro: 'l', litros: 'l', ml: 'ml', paq: 'paq', paquete: 'paq', paquetes: 'paq', bote: 'paq', botes: 'paq', botella: 'ud', botellas: 'ud', lata: 'ud', latas: 'ud',
+};
+
+export interface ParsedLine { name: string; category: string; amount: number; unit: Unit }
+
+/**
+ * Convierte texto pegado en productos. Admite:
+ *   "## Sección" o "Sección:" → cambia la sección de las líneas siguientes
+ *   "Turrón 2", "Turrón x2", "2 Turrón", "Langostinos 1 kg", "1,5 kg Langostinos", "- Cava 3 botellas"
+ */
+export function parseList(text: string, defaultCategory = 'Otros'): ParsedLine[] {
+  const out: ParsedLine[] = [];
+  let category = defaultCategory;
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.trim().replace(/^[-*•·]\s*/, '').replace(/^\[\s?[xX ]?\s?\]\s*/, '');
+    if (!line) continue;
+    const header = /^#+\s*(.+)$/.exec(line) ?? /^([^\d:]+):\s*$/.exec(line);
+    if (header) { category = header[1].trim(); continue; }
+    let amount = 1;
+    let unit: Unit = 'ud';
+    const num = '(\\d+(?:[.,]\\d+)?)';
+    const unitRe = `(${Object.keys(UNIT_WORDS).join('|')})\\.?`;
+    let m = new RegExp(`^(.*?)\\s+(?:x\\s*)?${num}\\s*(?:${unitRe})?$`, 'i').exec(line);
+    if (m && m[1].trim()) {
+      amount = parseFloat(m[2].replace(',', '.'));
+      unit = m[3] ? UNIT_WORDS[m[3].toLowerCase()] : 'ud';
+      line = m[1].trim();
+    } else if ((m = new RegExp(`^${num}\\s*(?:${unitRe})?\\s+(?:de\\s+)?(.+)$`, 'i').exec(line))) {
+      amount = parseFloat(m[1].replace(',', '.'));
+      unit = m[2] ? UNIT_WORDS[m[2].toLowerCase()] : 'ud';
+      line = m[3].trim();
+    }
+    const name = line.charAt(0).toUpperCase() + line.slice(1);
+    if (name) out.push({ name, category, amount: amount > 0 ? amount : 1, unit });
+  }
+  return out;
+}
