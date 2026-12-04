@@ -17,6 +17,7 @@ import { AuthView, ClaimView, Onboarding } from './ui/Onboarding';
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
+import { TasksView } from './ui/TasksView';
 import { TripSheet } from './ui/TripSheet';
 
 export function App() {
@@ -36,8 +37,8 @@ function Center({ children }: { children: React.ReactNode }) {
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
+  { id: 'tasks', icon: 'tasks', label: S.nav.tasks },
   { id: 'shop', icon: 'cart', label: S.nav.shop },
-  { id: 'family', icon: 'family', label: S.nav.family },
   { id: 'more', icon: 'menu', label: S.nav.more },
 ];
 
@@ -52,7 +53,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [memberSheet, setMemberSheet] = useState<{ open: boolean; member?: Member }>({ open: false });
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
   const [listId, setListId] = useState<string | null>(null);
-  const [more, setMore] = useState<'plans' | 'settings'>('plans');
+  const [more, setMore] = useState<'plans' | 'family' | 'settings'>('plans');
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
@@ -95,6 +96,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setTab('agenda');
     },
     goto: (t, d) => {
+      if (t === 'family') {
+        setTab('more');
+        setMore('family');
+        return;
+      }
       setTab(t);
       if (d) {
         setDate(d);
@@ -138,16 +144,16 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
           {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
-          {tab === 'family' && <FamilyView data={data} meId={meId} />}
+          {tab === 'tasks' && <TasksView data={data} plan={todayPlan} today={clock.date} meId={meId} />}
           {tab === 'more' && (
             <>
-              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: 'Biblioteca y planes' }, { value: 'settings', label: 'Ajustes' }]} />
-              {more === 'plans' ? <RulesView data={data} /> : <SettingsView data={data} />}
+              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} />
+              {more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
             </>
           )}
         </main>
 
-        {(tab === 'now' || tab === 'agenda' || tab === 'family') && (
+        {(tab === 'now' || tab === 'agenda' || tab === 'tasks') && (
           <button
             data-tour="fab"
             className="fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"

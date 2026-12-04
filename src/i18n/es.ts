@@ -1,7 +1,7 @@
 /** Textos de la interfaz. Para traducir: crear en.ts con la misma forma. */
 export const es = {
   appName: 'HouseRhythm',
-  nav: { now: 'Ahora', agenda: 'Agenda', shop: 'Compra', family: 'Familia', more: 'Más' },
+  nav: { now: 'Ahora', agenda: 'Agenda', tasks: 'Tareas', shop: 'Compra', family: 'Familia', more: 'Más' },
   weekdaysShort: ['D', 'L', 'M', 'X', 'J', 'V', 'S'],
   weekdaysLong: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],

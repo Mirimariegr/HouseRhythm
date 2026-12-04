@@ -1,0 +1,156 @@
+import { useMemo, useState } from 'react';
+import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
+import { uid } from '../core/ids';
+import { fmt, startOfWeek, weekday } from '../core/time';
+import { dayLabel, S, shortDate } from '../i18n';
+import { upsert } from '../store';
+import { Avatar, Segmented } from './controls';
+import { useMembers, useUi } from './ctx';
+import { toggleTaskDone } from './doneToggle';
+import { Icon } from './icons';
+import { AssignSheet } from './WeekTools';
+
+type Mode = 'none' | 'auto' | 'me';
+
+/** Tareas: apuntarlas rápido y ver qué queda por hacer esta semana. */
+export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: WeekPlan; today: string; meId: string | null }) {
+  const ui = useUi();
+  const { byId } = useMembers(data);
+  const [text, setText] = useState('');
+  const [mode, setMode] = useState<Mode>('none');
+  const [dur, setDur] = useState(30);
+  const [assign, setAssign] = useState<string | null>(null);
+  const [saved, setSaved] = useState('');
+
+  const add = () => {
+    const title = text.trim();
+    if (!title) return;
+    const t: Task = {
+      id: uid('tsk'), householdId: data.household.id, title, durationMin: dur, weekOf: startOfWeek(today),
+      windowStart: '08:00', windowEnd: '21:00', done: false,
+      assigneeId: mode === 'me' ? meId ?? undefined : undefined, autoAssign: mode === 'auto',
+    };
+    upsert<Task>('tasks', t);
+    setText('');
+    setSaved(title);
+    setTimeout(() => setSaved(''), 2500);
+  };
+
+  // Bloques de tareas de esta semana, desde hoy, por día.
+  const byDay = useMemo(() => {
+    return plan.days
+      .filter((d) => d.date >= today)
+      .map((d) => ({ date: d.date, blocks: d.blocks.filter((b) => b.sourceType === 'task' && !b.done) }))
+      .filter((d) => d.blocks.length > 0);
+  }, [plan, today]);
+  const doneBlocks = plan.days.flatMap((d) => d.blocks.filter((b) => b.sourceType === 'task' && b.done));
+  const who = (b: ScheduledBlock) => byId.get(b.caregiverId ?? b.memberId);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="card p-4">
+        <h2 className="text-xl font-bold mb-2">Apuntar una tarea</h2>
+        <div className="flex gap-2">
+          <input id="task-quick" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Limpiar el baño, poner lavadora…" />
+          <button className="btn btn-primary !px-3.5" disabled={!text.trim()} onClick={add} aria-label="Añadir tarea"><Icon name="plus" size={20} /></button>
+        </div>
+        <div className="mt-3">
+          <Segmented value={mode} onChange={setMode} options={[
+            { value: 'none', label: 'Sin asignar' },
+            { value: 'auto', label: 'Quien esté libre' },
+            ...(meId ? [{ value: 'me' as const, label: 'Para mí' }] : []),
+          ]} />
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          {[15, 30, 45, 60, 90].map((m) => <button key={m} className="chip text-sm" aria-pressed={dur === m} onClick={() => setDur(m)}>{m} min</button>)}
+        </div>
+        <div className="flex items-center justify-between mt-3 min-h-6">
+          <span className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>{saved && `«${saved}» apuntada`}</span>
+          <button className="text-sm underline muted" onClick={() => ui.openEntry({ kind: 'task', title: text.trim() || undefined })}>Más opciones</button>
+        </div>
+      </section>
+
+      {plan.pendingTasks.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-2">
+            <h3 className="text-lg font-bold">Sin asignar</h3>
+            <span className="text-sm muted">{plan.pendingTasks.length}</span>
+          </div>
+          <ul className="card divide-y line">
+            {plan.pendingTasks.map((t) => (
+              <li key={t.id} className="flex items-center gap-2 p-3 line">
+                <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
+                  <span className="font-medium">{t.icon} {t.title}</span>
+                  <span className="block text-xs muted">{t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ' · esta semana'}</span>
+                </button>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
+              </li>
+            ))}
+          </ul>
+          <button className="btn btn-primary w-full mt-2" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
+        </section>
+      )}
+
+      <section>
+        <h3 className="text-lg font-bold mb-2">Por hacer esta semana</h3>
+        {byDay.length === 0 ? (
+          <div className="panel p-5 text-center muted">No hay tareas pendientes a partir de hoy.</div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {byDay.map((d) => (
+              <div key={d.date}>
+                <div className="eyebrow mb-1 first-letter:uppercase">{d.date === today ? 'Hoy' : dayLabel(d.date)}</div>
+                <ul className="card divide-y line">
+                  {d.blocks.map((b) => {
+                    const m = who(b);
+                    return (
+                      <li key={b.id} className="flex items-center gap-3 p-3 line">
+                        <button onClick={() => toggleTaskDone(data, b)} aria-label="Marcar como hecha"
+                          className="w-7 h-7 rounded-full border-2 shrink-0" style={{ borderColor: 'var(--line)' }} />
+                        <button className="flex-1 min-w-0 text-left" onClick={() => ui.openBlock(b)}>
+                          <span className="font-medium">{b.icon} {b.title}</span>
+                          <span className="block text-xs muted"><span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{m ? ` · ${m.name}` : ''}</span>
+                        </button>
+                        {m && <Avatar member={m} size={28} />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {plan.unplacedTasks.length > 0 && (
+        <section className="panel p-4" style={{ borderStyle: 'dashed' }}>
+          <h3 className="font-bold">{S.toReplan}</h3>
+          <p className="text-sm muted mb-2">{S.toReplanHelp}</p>
+          <ul className="flex flex-col gap-1.5">
+            {plan.unplacedTasks.map((u, i) => (
+              <li key={`${u.task.id}-${i}`} className="flex items-center justify-between gap-2">
+                <span className="text-sm">{u.task.icon} <b>{u.task.title}</b> <span className="muted">· faltan {u.remainingMin} min</span></span>
+                <button className="btn btn-soft !min-h-8 text-sm" onClick={() => ui.openEntry({ kind: 'task', editId: u.task.id })}>Recolocar</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {doneBlocks.length > 0 && (
+        <details className="panel p-3">
+          <summary className="font-semibold cursor-pointer">Hechas esta semana ({doneBlocks.length})</summary>
+          <ul className="flex flex-col gap-1.5 mt-2">
+            {doneBlocks.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="line-through muted">{b.icon} {b.title} · {S.weekdaysShort[weekday(b.date)]}</span>
+                <button className="underline text-xs" onClick={() => toggleTaskDone(data, b)}>Deshacer</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <AssignSheet taskId={assign} onClose={() => setAssign(null)} data={data} date={today} />
+    </div>
+  );
+}
