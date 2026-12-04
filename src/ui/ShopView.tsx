@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { HouseData, ListItem, PriceRecord, Product, ShoppingList, ShoppingTrip, Task, Unit } from '../core/model';
 import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
-import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, parseList, productSummary } from '../core/shopping';
+import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, parseList, productSummary, unitPriceOf } from '../core/shopping';
 import { shortDate } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, MemberPicker, Segmented, Sheet } from './controls';
@@ -191,6 +191,7 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
   const q = text.trim().toLowerCase();
   const matches = useMemo(() => (q ? data.products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6) : []), [q, data.products]);
   const exact = data.products.find((p) => p.name.toLowerCase() === q);
+  const [open, setOpen] = useState<ProductRow | null>(null);
   const save = (items: ListItem[]) => upsert<ShoppingList>('lists', { ...list, items });
   const add = (name: string, category: string, u: Unit = unit, a = amount) => {
     if (!name.trim() || list.items.some((i) => i.name.toLowerCase() === name.trim().toLowerCase())) { setText(''); return; }
@@ -233,11 +234,13 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
               const sum = productSummary(data.prices, i.name);
               return (
                 <li key={i.id} className="flex items-center gap-2 p-2.5 line">
-                  <span className="flex-1 min-w-0">
+                  <button className="flex-1 min-w-0 text-left" onClick={() => setOpen({ name: i.name, category: i.category, product: data.products.find((x) => x.name.toLowerCase() === i.name.toLowerCase()) })}>
                     <span className="font-medium">{i.name}</span>
                     {i.carry && <span className="ml-1.5 text-[10px] font-bold rounded-full px-1.5 py-0.5 warn-bg warn">pendiente</span>}
-                    {sum.best && <span className="block text-[12px] muted">Mejor: {fmtUnitPrice(sum.best.unitPrice, sum.best.baseUnit)} en {sum.best.store}</span>}
-                  </span>
+                    {sum.best
+                      ? <span className="block text-[12px] muted">Mejor: {fmtUnitPrice(sum.best.unitPrice, sum.best.baseUnit)} en {sum.best.store} · <u>precios</u></span>
+                      : <span className="block text-[12px]" style={{ color: 'var(--brand)' }}>+ Apuntar precio</span>}
+                  </button>
                   <AmountInput compact amount={a} unit={u} onChange={(amount, unit) => save(list.items.map((x) => (x.id === i.id ? { ...x, amount, unit, qty: undefined } : x)))} />
                   <button className="muted px-1.5" aria-label={`Quitar ${i.name}`} onClick={() => save(list.items.filter((x) => x.id !== i.id))}>✕</button>
                 </li>
@@ -246,6 +249,9 @@ function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList;
           </ul>
         </section>
       ))}
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''}>
+        {open && <ProductDetail key={open.name} row={open} data={data} onDone={() => setOpen(null)} />}
+      </Sheet>
     </>
   );
 }
@@ -330,8 +336,10 @@ function Products({ data }: { data: HouseData }) {
 function ProductDetail({ row, data, onDone }: { row: ProductRow; data: HouseData; onDone: () => void }) {
   const [name, setName] = useState(row.name);
   const [category, setCategory] = useState(row.category);
-  const [unit, setUnit] = useState<Unit>(row.product?.unit ?? 'ud');
   const hist = historyOf(data.prices, row.name);
+  const listUnit = data.lists.flatMap((l) => l.items).find((i) => i.name.toLowerCase() === row.name.toLowerCase())?.unit;
+  const [unit, setUnit] = useState<Unit>(row.product?.unit ?? hist[0]?.unit ?? listUnit ?? 'ud');
+  const usualUnit: Unit = hist[0]?.unit ?? listUnit ?? row.product?.unit ?? 'ud';
   const s = productSummary(data.prices, row.name);
   const byStore = groupBy(hist.filter((h) => h.baseUnit === s.last?.baseUnit), (h) => h.store)
     .map(([store, rs]) => ({ store, avg: rs.reduce((t, r) => t + r.unitPrice, 0) / rs.length, n: rs.length }))
@@ -343,6 +351,7 @@ function ProductDetail({ row, data, onDone }: { row: ProductRow; data: HouseData
   };
   return (
     <div className="flex flex-col gap-4">
+      {row.name && <AddPrice data={data} product={row.name} category={category} defaultUnit={usualUnit} />}
       {s.best && (
         <div className="rounded-2xl p-4" style={{ background: 'var(--brand-soft)' }}>
           <div className="eyebrow" style={{ color: 'var(--brand)' }}>Donde mejor te ha salido</div>
@@ -501,5 +510,53 @@ function PasteList({ data, meId, onDone }: { data: HouseData; currentId?: string
         {target === 'new' ? `Crear la lista con ${parsed.length} productos` : `Añadir ${parsed.length} productos`}
       </button>
     </div>
+  );
+}
+
+/** Apuntar a mano un precio visto o pagado (sin necesidad de una compra). */
+function AddPrice({ data, product, category, defaultUnit }: { data: HouseData; product: string; category: string; defaultUnit: Unit }) {
+  const stores = [...new Set([...data.lists.map((l) => l.name), ...data.prices.map((p) => p.store)])];
+  const today = new Date().toISOString().slice(0, 10);
+  const [store, setStore] = useState(stores[0] ?? '');
+  const [date, setDate] = useState(today);
+  const [price, setPrice] = useState('');
+  const [amount, setAmount] = useState(1);
+  const [unit, setUnit] = useState<Unit>(defaultUnit);
+  const [ok, setOk] = useState('');
+  const n = parseFloat(price.replace(',', '.'));
+  const valid = store.trim() && Number.isFinite(n) && n > 0 && amount > 0;
+  const preview = valid ? unitPriceOf(n, amount, unit) : null;
+  const save = () => {
+    if (!valid || !preview) return;
+    upsert<PriceRecord>('prices', {
+      id: uid('pr'), householdId: data.household.id, product, category, store: store.trim(), date,
+      price: Math.round(n * 100) / 100, amount, unit, unitPrice: Math.round(preview.unitPrice * 1000) / 1000, baseUnit: preview.base,
+    });
+    setPrice('');
+    setOk(`Guardado: ${fmtMoney(n)} en ${store.trim()}`);
+    setTimeout(() => setOk(''), 2500);
+  };
+  return (
+    <section className="card p-3">
+      <h3 className="font-bold mb-2">Apuntar un precio</h3>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {stores.map((st) => <button key={st} className="chip text-sm" aria-pressed={store === st} onClick={() => setStore(st)}>{st}</button>)}
+      </div>
+      <input id="price-store" className="field mb-2" value={store} onChange={(e) => setStore(e.target.value)} placeholder="Tienda (el normal, Kiwi, Suecia…)" />
+      <div className="flex gap-2 mb-2">
+        <label className="relative flex-1">
+          <input id="price-value" inputMode="decimal" className="field pr-8 mono" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Precio" aria-label="Precio" />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 muted">€</span>
+        </label>
+        <input id="price-date" type="date" className="field !w-auto" value={date} onChange={(e) => setDate(e.target.value || today)} aria-label="Fecha" />
+      </div>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-sm muted">por</span>
+        <AmountInput compact amount={amount} unit={unit} onChange={(a, u) => { setAmount(a); setUnit(u); }} />
+      </div>
+      {preview && <p className="text-xs muted mt-2">Sale a {fmtUnitPrice(preview.unitPrice, preview.base)}</p>}
+      <button className="btn btn-primary w-full mt-2" disabled={!valid} onClick={save}>Guardar precio</button>
+      {ok && <p className="text-sm font-semibold mt-2" style={{ color: 'var(--brand)' }}>{ok}</p>}
+    </section>
   );
 }

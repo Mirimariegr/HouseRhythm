@@ -13,6 +13,8 @@ export interface EntryRequest {
   memberId?: string;
   /** Para crear una tarea vinculada a una lista. */
   listId?: string;
+  /** La fecha solo indica la semana (tarea «esa semana», no un día concreto). */
+  weekOnly?: boolean;
   title?: string;
   icon?: string;
 }

@@ -145,7 +145,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
           {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
-          {tab === 'tasks' && <TasksView data={data} plan={todayPlan} today={clock.date} meId={meId} />}
+          {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (
             <>
               <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} />

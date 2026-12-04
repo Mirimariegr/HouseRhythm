@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { uid } from '../core/ids';
-import { fmt, startOfWeek, weekday } from '../core/time';
+import { addDays, fmt, startOfWeek, weekday } from '../core/time';
 import { dayLabel, S, shortDate } from '../i18n';
 import { upsert } from '../store';
 import { Avatar, Segmented } from './controls';
-import { useMembers, useUi } from './ctx';
+import { useMembers, useUi, useWeekPlan } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
 import { Icon } from './icons';
@@ -14,7 +14,11 @@ import { AssignSheet } from './WeekTools';
 type Mode = 'none' | 'auto' | 'me';
 
 /** Tareas: apuntarlas rápido y ver qué queda por hacer esta semana. */
-export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: WeekPlan; today: string; meId: string | null }) {
+export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekPlan; today: string; meId: string | null }) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
+  const plan = useWeekPlan(data, weekStart, today);
+  const isThisWeek = weekStart === startOfWeek(today);
+  const from = isThisWeek ? today : weekStart;
   const ui = useUi();
   const { byId } = useMembers(data);
   const [text, setText] = useState('');
@@ -27,7 +31,7 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
     const title = text.trim();
     if (!title) return;
     const t: Task = {
-      id: uid('tsk'), householdId: data.household.id, title, durationMin: dur, weekOf: startOfWeek(today),
+      id: uid('tsk'), householdId: data.household.id, title, durationMin: dur, weekOf: weekStart,
       windowStart: '08:00', windowEnd: '21:00', done: false,
       assigneeId: mode === 'me' ? meId ?? undefined : undefined, autoAssign: mode === 'auto',
     };
@@ -40,17 +44,28 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
   // Bloques de tareas de esta semana, desde hoy, por día.
   const byDay = useMemo(() => {
     return plan.days
-      .filter((d) => d.date >= today)
+      .filter((d) => d.date >= from)
       .map((d) => ({ date: d.date, blocks: d.blocks.filter((b) => b.sourceType === 'task' && !b.done) }))
       .filter((d) => d.blocks.length > 0);
-  }, [plan, today]);
+  }, [plan, from]);
   const doneBlocks = plan.days.flatMap((d) => d.blocks.filter((b) => b.sourceType === 'task' && b.done));
   const who = (b: ScheduledBlock) => byId.get(b.caregiverId ?? b.memberId);
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="eyebrow">{isThisWeek ? 'Esta semana' : 'Semana'}</div>
+          <h2 className="text-2xl font-bold leading-tight">{shortDate(weekStart)} – {shortDate(addDays(weekStart, 6))}</h2>
+        </div>
+        <div className="flex gap-1.5">
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Semana anterior"><Icon name="left" size={18} /></button>
+          {!isThisWeek && <button className="h-10 px-3 rounded-full panel text-sm font-semibold" onClick={() => setWeekStart(startOfWeek(today))}>Hoy</button>}
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Semana siguiente"><Icon name="right" size={18} /></button>
+        </div>
+      </div>
       <section className="card p-4">
-        <h2 className="text-xl font-bold mb-2">Apuntar una tarea</h2>
+        <h2 className="text-xl font-bold mb-2">Apuntar una tarea{isThisWeek ? '' : ' para esa semana'}</h2>
         <div className="flex gap-2">
           <input id="task-quick" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Limpiar el baño, poner lavadora…" />
           <button className="btn btn-primary !px-3.5" disabled={!text.trim()} onClick={add} aria-label="Añadir tarea"><Icon name="plus" size={20} /></button>
@@ -67,7 +82,7 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
         </div>
         <div className="flex items-center justify-between mt-3 min-h-6">
           <span className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>{saved && `«${saved}» apuntada`}</span>
-          <button className="text-sm underline muted" onClick={() => ui.openEntry({ kind: 'task', title: text.trim() || undefined })}>Más opciones</button>
+          <button className="text-sm underline muted" onClick={() => ui.openEntry({ kind: 'task', title: text.trim() || undefined, date: isThisWeek ? undefined : weekStart, weekOnly: true })}>Más opciones</button>
         </div>
       </section>
 
@@ -93,9 +108,9 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
       )}
 
       <section>
-        <h3 className="text-lg font-bold mb-2">Por hacer esta semana</h3>
+        <h3 className="text-lg font-bold mb-2">{isThisWeek ? 'Por hacer esta semana' : 'Por hacer esa semana'}</h3>
         {byDay.length === 0 ? (
-          <div className="panel p-5 text-center muted">No hay tareas pendientes a partir de hoy.</div>
+          <div className="panel p-5 text-center muted">{isThisWeek ? 'No hay tareas pendientes a partir de hoy.' : 'No hay tareas esa semana todavía.'}</div>
         ) : (
           <div className="flex flex-col gap-3">
             {byDay.map((d) => (
@@ -146,7 +161,7 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
 
       {doneBlocks.length > 0 && (
         <details className="panel p-3">
-          <summary className="font-semibold cursor-pointer">Hechas esta semana ({doneBlocks.length})</summary>
+          <summary className="font-semibold cursor-pointer">Hechas {isThisWeek ? 'esta' : 'esa'} semana ({doneBlocks.length})</summary>
           <ul className="flex flex-col gap-1.5 mt-2">
             {doneBlocks.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
