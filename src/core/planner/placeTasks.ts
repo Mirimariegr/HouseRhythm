@@ -46,6 +46,10 @@ export function placeTasks(
     }
   }
 
+  // Primero lo concreto (aceptado, de un bloque); lo divisible rellena los huecos que queden.
+  const rank = (t: Task) => (t.accepted && !t.splittable ? 0 : t.splittable ? 2 : 1);
+  dated.sort((a, b) => rank(a.task) - rank(b.task));
+  undated.sort((a, b) => rank(a.task) - rank(b.task));
   const unplaced: UnplacedTask[] = [];
   for (const occ of dated) {
     const left = placeOn(byDate.get(occ.date!)!, plan, household, occ.task, occ.task.durationMin);
@@ -143,6 +147,7 @@ function put(day: DayCtx, plan: PlanCtx, task: Task, owner: Member | undefined, 
     sourceType: 'task',
     sourceId: task.id,
     done,
+    suggested: !task.accepted && !done,
   };
   day.blocks.push(block);
   occupy(day, plan, doer.id, start, end, task.title);

@@ -287,3 +287,25 @@ describe('horario fijo repetido y tareas automáticas', () => {
     expect(block(plan, '2026-12-01', 'baño').memberId).toBe('carla');
   });
 });
+
+import { acceptSuggestion } from '../src/core/accept';
+
+describe('sugerencias de tareas', () => {
+  it('una tarea colocada por la app es una sugerencia hasta que se acepta, y al aceptarla se queda fija', () => {
+    const data = {
+      household: { id: 'h', name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
+      members: [A, B], templates: [], routines: [], exceptions: [], commitments: [],
+      tasks: [task('baño', 30, { date: '2026-12-02', autoAssign: true })],
+      notes: [], lists: [], products: [], trips: [], prices: [],
+    };
+    const plan = buildWeek({ ...data, weekStart: '2026-11-30', today: '2026-12-01' });
+    const b = block(plan, '2026-12-02', 'baño');
+    expect(b.suggested).toBe(true);
+    const accepted = acceptSuggestion(data, b)!;
+    expect(accepted).toMatchObject({ accepted: true, date: '2026-12-02', windowStart: '08:00', windowEnd: '08:30', assigneeId: b.memberId, autoAssign: false });
+    const plan2 = buildWeek({ ...data, tasks: [accepted], weekStart: '2026-11-30', today: '2026-12-01' });
+    const b2 = block(plan2, '2026-12-02', 'baño');
+    expect(b2.suggested).toBe(false);
+    expect([b2.start, b2.end, b2.memberId]).toEqual([b.start, b.end, b.memberId]);
+  });
+});

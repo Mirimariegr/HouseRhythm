@@ -7,6 +7,7 @@ import { upsert } from '../store';
 import { Avatar, Segmented } from './controls';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { acceptBlock } from './accept';
 import { Icon } from './icons';
 import { AssignSheet } from './WeekTools';
 
@@ -109,8 +110,14 @@ export function TasksView({ data, plan, today, meId }: { data: HouseData; plan: 
                           className="w-7 h-7 rounded-full border-2 shrink-0" style={{ borderColor: 'var(--line)' }} />
                         <button className="flex-1 min-w-0 text-left" onClick={() => ui.openBlock(b)}>
                           <span className="font-medium">{b.icon} {b.title}</span>
-                          <span className="block text-xs muted"><span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{m ? ` · ${m.name}` : ''}</span>
+                          <span className="block text-xs muted">
+                            {b.suggested && <span className="font-bold" style={{ color: 'var(--brand)' }}>Sugerencia · </span>}
+                            <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{m ? ` · ${m.name}` : ''}
+                          </span>
                         </button>
+                        {b.suggested && (
+                          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs" onClick={() => acceptBlock(data, b)}>Aceptar</button>
+                        )}
                         {m && <Avatar member={m} size={28} />}
                       </li>
                     );

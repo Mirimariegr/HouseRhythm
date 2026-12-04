@@ -114,7 +114,9 @@ export function Columns({ day, members, byId, nowMin, onOpen }: {
                         left: `calc(${(lane / lanes) * 100}% + 2px)`,
                         width: `calc(${100 / lanes}% - 4px)`,
                         background: `color-mix(in srgb, ${color} ${caring ? 14 : 24}%, var(--card))`,
-                        boxShadow: conflict ? 'inset 0 0 0 2px var(--conflict)' : `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+                        boxShadow: conflict ? 'inset 0 0 0 2px var(--conflict)' : b.suggested ? 'none' : `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+                        outline: b.suggested && !conflict ? `1.5px dashed color-mix(in srgb, ${color} 70%, transparent)` : undefined,
+                        outlineOffset: -1.5,
                         opacity: b.level === 'travel' ? 0.7 : 1,
                       }}
                       title={`${fmt(b.start)}–${fmt(b.end)} ${b.title}`}

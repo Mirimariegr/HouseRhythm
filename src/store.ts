@@ -265,3 +265,18 @@ export function markSeen(meId: string) {
   safeSet(`houserhythm:seen:${meId}`, new Date().toISOString());
   set({});
 }
+
+/** Avisos ya aceptados («Entendido») por este miembro, en este dispositivo. */
+export function dismissedFor(meId: string): Set<string> {
+  try {
+    return new Set(JSON.parse(safeGet(`houserhythm:dismissed:${meId}`) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+export function dismiss(meId: string, ids: string[]) {
+  const all = dismissedFor(meId);
+  ids.forEach((i) => all.add(i));
+  safeSet(`houserhythm:dismissed:${meId}`, JSON.stringify([...all].slice(-500)));
+  set({});
+}

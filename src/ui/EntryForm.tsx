@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
 import { ACTIVITY_ICONS, CATEGORIES } from '../core/library';
-import { fmt, isValidTime, startOfWeek, toMin, weekday } from '../core/time';
+import { fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
+import { buildWeek } from '../core/planner/buildWeek';
+import { dayLabel } from '../i18n';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
@@ -51,8 +53,8 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '09:00', end: '10:00', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
-    weekdays: [], durationMin: 30, hasDate: false, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
+    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
+    weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
   };
@@ -70,8 +72,8 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   }
   if (req.template) {
     const tp = req.template;
-    const start = tp.start ?? base.start;
-    const end = tp.end ?? addMin(start, tp.durationMin ?? 60);
+    const start = tp.start ?? '';
+    const end = tp.end ?? (start ? addMin(start, tp.durationMin ?? 60) : '');
     return {
       ...base, kind: tp.kind, title: tp.displayTitle, icon: tp.icon, start, end,
       memberId: tp.memberId ?? req.memberId, travelBefore: tp.travelBefore, travelAfter: tp.travelAfter,
@@ -132,9 +134,13 @@ function Library({ data, onPick }: { data: HouseData; onPick: (t?: Template) => 
 
 function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: HouseData; defaultDate: string; onDone: () => void }) {
   const { sorted, byId, carers } = useMembers(data);
+  const [pin, setPin] = useState<{ date: string; start: string; end: string; doer: string } | null>(null);
   const [d, setD] = useState<Draft>(() => fromRequest(req, data, defaultDate));
   const [error, setError] = useState('');
-  const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const set = (p: Partial<Draft>) => {
+    setError('');
+    setD((x) => ({ ...x, ...p }));
+  };
   const member = d.memberId ? byId.get(d.memberId) : undefined;
   const isPet = member?.kind === 'pet';
   const overnight = d.kind === 'commitment' && isValidTime(d.start) && isValidTime(d.end) && toMin(d.end) <= toMin(d.start);
@@ -144,6 +150,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
   const save = () => {
     if (!d.title.trim()) return setError('Ponle un nombre.');
     if (d.kind !== 'task' && !d.memberId) return setError('Elige para quién es.');
+    if (d.kind !== 'task' && (!d.start || !d.end)) return setError('Pon la hora de inicio y de fin.');
     if (d.kind !== 'task' && (!isValidTime(d.start) || !isValidTime(d.end))) return setError('Revisa las horas.');
     if (d.kind !== 'task' && d.repeat !== 'once' && toMin(d.end) <= toMin(d.start) && !byId.get(d.memberId ?? '')?.canCare) return setError('Tiene que terminar después de empezar.');
     if (d.kind === 'task' && (!(d.durationMin > 0) || toMin(d.windowEnd) <= toMin(d.windowStart))) return setError('Revisa la duración y la franja.');
@@ -201,6 +208,9 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         repeatWeekdays: recurring ? d.repeatWeekdays : undefined,
         windowStart: d.windowStart, windowEnd: d.windowEnd, splittable: d.splittable, firstStep: d.firstStep || undefined,
         listId: d.listId,
+        ...(pin && !recurring && !d.splittable
+          ? { accepted: true, date: pin.date, weekOf: undefined, windowStart: pin.start, windowEnd: pin.end, assigneeId: d.memberId === pin.doer ? (d.caregiverId || undefined) : pin.doer, autoAssign: false }
+          : { accepted: old?.accepted }),
       });
     }
     if (d.saveAsTemplate) {
@@ -242,8 +252,9 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
       {d.kind !== 'task' && (
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Empieza"><input type="time" className="field" value={d.start} onChange={(e) => set({ start: e.target.value })} /></Field>
-          <Field label="Termina"><input type="time" className="field" value={d.end} onChange={(e) => set({ end: e.target.value })} /></Field>
+          <Field label="Empieza *"><input type="time" className="field" required value={d.start}
+            onChange={(e) => set({ start: e.target.value, end: !d.end && e.target.value && isValidTime(e.target.value) ? addMin(e.target.value, d.durationMin || 60) : d.end })} /></Field>
+          <Field label="Termina *"><input type="time" className="field" required value={d.end} onChange={(e) => set({ end: e.target.value })} /></Field>
         </div>
       )}
       {overnight && <p className="text-xs warn -mt-2 mb-3">Termina al día siguiente (turno de noche).</p>}
@@ -336,6 +347,9 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         </Field>
       )}
 
+      {d.kind === 'task' && d.title.trim() && d.durationMin > 0 && (
+        <TaskSuggestion data={data} draft={d} editId={req.editId} pin={pin} setPin={setPin} />
+      )}
       {!req.template && (
         <Toggle checked={d.saveAsTemplate} onChange={(saveAsTemplate) => set({ saveAsTemplate })} label="Guardar en la biblioteca" hint="Para reutilizarla otra vez con un toque." />
       )}
@@ -384,5 +398,53 @@ function WithPicker({ d, set, owner, sorted, carers }: {
         </div>
       )}
     </Field>
+  );
+}
+
+/** Dónde colocaría la app esta tarea. Es una sugerencia hasta que se acepta. */
+function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
+  data: HouseData; draft: Draft; editId?: string;
+  pin: { date: string; start: string; end: string; doer: string } | null;
+  setPin: (p: { date: string; start: string; end: string; doer: string } | null) => void;
+}) {
+  const today = nowIn(data.household.timezone).date;
+  const sug = useMemo(() => {
+    const id = editId ?? '__draft__';
+    const recurring = d.repeatWeekdays.length > 0;
+    const t: Task = {
+      id, householdId: data.household.id, title: d.title, durationMin: d.durationMin, memberId: d.memberId,
+      assigneeId: !d.memberId && d.assignMode !== 'person' ? undefined : d.caregiverId,
+      autoAssign: !d.memberId && d.assignMode === 'auto',
+      candidates: !d.memberId && d.assignMode === 'auto' && d.candidates.length ? d.candidates : undefined,
+      date: !recurring && d.hasDate ? d.date : undefined, weekOf: !recurring && !d.hasDate ? startOfWeek(today) : undefined,
+      repeatWeekdays: recurring ? d.repeatWeekdays : undefined, windowStart: d.windowStart, windowEnd: d.windowEnd,
+      splittable: d.splittable, done: false,
+    };
+    const weekStart = startOfWeek(!recurring && d.hasDate ? d.date : today);
+    const plan = buildWeek({ ...data, tasks: [...data.tasks.filter((x) => x.id !== id), t], weekStart, today });
+    const block = plan.days.flatMap((x) => x.blocks).find((b) => b.sourceId === id);
+    const pending = plan.pendingTasks.some((x) => x.id === id);
+    return { block, pending };
+  }, [data, d, editId, today]);
+
+  if (sug.pending) return <p className="text-sm muted my-3">Quedará en «Sin asignar» hasta que alguien la reparta.</p>;
+  if (!sug.block) return <p className="text-sm warn font-semibold my-3">Con estas condiciones no cabe esta semana. Prueba otro día, otra franja o menos duración.</p>;
+  const b = sug.block;
+  const doer = b.caregiverId ?? b.memberId;
+  const who = data.members.find((m) => m.id === doer)?.name;
+  const accepted = !!pin && pin.date === b.date && pin.start === fmt(b.start);
+  return (
+    <div className="rounded-2xl p-3 my-3" style={{ background: 'var(--brand-soft)' }}>
+      <div className="eyebrow" style={{ color: 'var(--brand)' }}>{accepted ? 'Hora aceptada' : 'Sugerencia de la app'}</div>
+      <div className="font-semibold mt-0.5 first-letter:uppercase">{dayLabel(b.date)} · <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{who ? ` · ${who}` : ''}</div>
+      {!d.repeatWeekdays.length && !d.splittable && (
+        accepted ? (
+          <button className="text-sm underline mt-1" onClick={() => setPin(null)}>Dejarla como sugerencia</button>
+        ) : (
+          <button className="btn btn-primary w-full mt-2" onClick={() => setPin({ date: b.date, start: fmt(b.start), end: fmt(b.end), doer })}><Icon name="check" size={18} /> Aceptar esta hora</button>
+        )
+      )}
+      {!accepted && <p className="text-xs muted mt-1.5">Si no la aceptas, saldrá como sugerencia en la agenda y podrás aceptarla luego.</p>}
+    </div>
   );
 }

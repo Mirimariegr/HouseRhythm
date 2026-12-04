@@ -193,6 +193,8 @@ export interface Task extends Authored {
   autoAssign?: boolean;
   /** Quiénes pueden encargarse (vacío = cualquier adulto). */
   candidates?: Id[];
+  /** Hora sugerida aceptada: se queda donde está. Sin aceptar, la propuesta de la app es una sugerencia. */
+  accepted?: boolean;
 }
 
 export type NoteTarget = 'commitment' | 'routine' | 'task';
@@ -322,6 +324,8 @@ export interface ScheduledBlock {
   sourceType: SourceType;
   sourceId: Id;
   done?: boolean;
+  /** Tarea colocada por la app que aún no se ha aceptado. */
+  suggested?: boolean;
 }
 
 export interface DayPlan {

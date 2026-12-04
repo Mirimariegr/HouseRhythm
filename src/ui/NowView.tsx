@@ -7,7 +7,9 @@ import { BlockRow } from './BlockRow';
 import { badgesFor } from './blockInfo';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { acceptBlock } from './accept';
 import { Icon } from './icons';
+import { NewsList, type NewsItem } from './News';
 
 function greeting(min: number) {
   if (min < 6 * 60) return 'Buenas noches';
@@ -17,7 +19,7 @@ function greeting(min: number) {
 }
 
 /** Pantalla de inicio pensada para TDAH: qué toca ahora, qué viene después y nada más. */
-export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null }) {
+export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; news?: NewsItem[]; onDismiss?: (ids: string[]) => void }) {
   const ui = useUi();
   const { byId, people } = useMembers(data);
   const me = meId ? byId.get(meId) : undefined;
@@ -79,6 +81,14 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
         </div>
       )}
 
+      {news.length > 0 && onDismiss && (
+        <section>
+          <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>
+          <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
+          {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
+        </section>
+      )}
+
       {conflicts.length > 0 && (
         <section className="rounded-2xl p-4 conflict-bg" style={{ boxShadow: 'inset 0 0 0 1.5px var(--conflict)' }}>
           <h3 className="flex items-center gap-2 font-bold conflict mb-2"><Icon name="alert" size={18} /> Hay que resolver</h3>
@@ -111,7 +121,7 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
             <span className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>{S.inMin(next.start - nowMin)}</span>
           </div>
           <ul>
-            <BlockRow plain block={next} byId={byId} viewerId={me.id} badges={badgesFor(data, next)} onOpen={() => ui.openBlock(next)} onToggleDone={next.sourceType === 'task' ? () => toggleTaskDone(data, next) : undefined} />
+            <BlockRow plain block={next} byId={byId} viewerId={me.id} badges={badgesFor(data, next)} onOpen={() => ui.openBlock(next)} onToggleDone={next.sourceType === 'task' ? () => toggleTaskDone(data, next) : undefined} onAccept={next.suggested ? () => acceptBlock(data, next) : undefined} />
           </ul>
         </section>
       )}
@@ -124,7 +134,7 @@ export function NowView({ data, plan, today, nowMin, meId }: { data: HouseData; 
           </summary>
           <ul className="flex flex-col gap-2 mt-2">
             {upcoming.slice(1).map((b) => (
-              <BlockRow plain key={b.id} block={b} byId={byId} viewerId={me.id} badges={badgesFor(data, b)} onOpen={() => ui.openBlock(b)} onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined} />
+              <BlockRow plain key={b.id} block={b} byId={byId} viewerId={me.id} badges={badgesFor(data, b)} onOpen={() => ui.openBlock(b)} onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined} onAccept={b.suggested ? () => acceptBlock(data, b) : undefined} />
             ))}
           </ul>
         </details>

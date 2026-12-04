@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { lastSeen, markSeen, setMe, useApp } from './store';
+import { dismiss, dismissedFor, setMe, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { Avatar, Segmented, Sheet } from './ui/controls';
@@ -70,7 +70,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 
   const plan = useWeekPlan(data, weekStart, clock.date);
   const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
-  const news = useMemo(() => (meId ? newsFor(data, meId, lastSeen(meId)) : []), [data, meId, newsOpen]);
+  const appState = useApp();
+  const news = useMemo(() => (meId ? newsFor(data, meId, dismissedFor(meId)) : []), [data, meId, appState]);
 
   const ui: Ui = useMemo(() => ({
     openEntry: (req) => setEntry(req),
@@ -138,7 +139,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </span>
         </header>
         <main className="pt-2" style={{ paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))' }}>
-          {tab === 'now' && <NowView data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />}
+          {tab === 'now' && <NowView data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} news={news} onDismiss={(ids) => meId && dismiss(meId, ids)} />}
           {tab === 'agenda' && (
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
@@ -220,7 +221,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           ))}
         </div>
       </Sheet>
-      <NewsSheet open={newsOpen} data={data} news={news} onClose={() => { if (meId) markSeen(meId); setNewsOpen(false); }} />
+      <NewsSheet open={newsOpen} data={data} news={news} onDismiss={(ids) => meId && dismiss(meId, ids)} onClose={() => setNewsOpen(false)} />
     </UiContext.Provider>
   );
 }

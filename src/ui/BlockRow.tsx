@@ -18,10 +18,12 @@ interface Props {
   plain?: boolean;
   onOpen: () => void;
   onToggleDone?: () => void;
+  /** Aceptar la hora sugerida (tareas). */
+  onAccept?: () => void;
 }
 
 /** Una fila de la agenda: hora en mono, punto del miembro en la línea de tiempo y la tarjeta. */
-export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, onOpen, onToggleDone }: Props) {
+export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, onOpen, onToggleDone, onAccept }: Props) {
   const member = byId.get(b.memberId);
   const carer = b.caregiverId ? byId.get(b.caregiverId) : undefined;
   const iCare = !!viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
@@ -34,7 +36,9 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
       className="card flex-1 min-w-0 flex items-stretch"
       style={{
         background: conflict ? 'var(--conflict-bg)' : iCare ? `color-mix(in srgb, ${color} 11%, var(--card))` : undefined,
-        boxShadow: conflict ? 'inset 0 0 0 1.5px var(--conflict)' : live ? 'inset 0 0 0 2px var(--sun), var(--shadow)' : undefined,
+        boxShadow: conflict ? 'inset 0 0 0 1.5px var(--conflict)' : live ? 'inset 0 0 0 2px var(--sun), var(--shadow)' : b.suggested ? 'none' : undefined,
+        outline: b.suggested && !conflict ? '1.5px dashed color-mix(in srgb, var(--brand) 55%, transparent)' : undefined,
+        outlineOffset: -1.5,
         opacity: past && !conflict ? 0.5 : 1,
       }}
     >
@@ -48,6 +52,9 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
           )}
         </div>
         <div className="min-w-0 flex-1">
+          {b.suggested && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 mb-1 mr-1" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>Sugerencia</span>
+          )}
           {iCare && (
             <span className="inline-block text-[11px] font-bold rounded-full px-2 py-0.5 mb-1" style={{ background: color, color: '#fff' }}>{careLabel}</span>
           )}
@@ -79,6 +86,18 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
                 </span>
               )}
             </div>
+          )}
+          {b.suggested && onAccept && (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={(e) => { e.stopPropagation(); onAccept(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onAccept(); } }}
+              className="inline-flex items-center gap-1 mt-2 text-[13px] font-semibold rounded-full px-3 py-1"
+              style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}
+            >
+              <Icon name="check" size={14} strokeWidth={2.4} /> Aceptar esta hora
+            </span>
           )}
           {b.warning && (
             <div className={`flex items-start gap-1 text-[13px] font-semibold mt-1.5 ${conflict ? 'conflict' : 'warn'}`}>

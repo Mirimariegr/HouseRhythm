@@ -10,6 +10,7 @@ import { Ribbon } from './Ribbon';
 import { Columns } from './Columns';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { acceptBlock } from './accept';
 import { Icon } from './icons';
 
 interface Props {
@@ -139,6 +140,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               badges={badgesFor(data, b)}
               onOpen={() => ui.openBlock(b)}
               onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined}
+              onAccept={b.suggested ? () => acceptBlock(data, b) : undefined}
             />
           ))}
         </ul>

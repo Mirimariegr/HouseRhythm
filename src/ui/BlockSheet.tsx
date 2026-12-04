@@ -8,6 +8,7 @@ import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
+import { acceptBlock } from './accept';
 import { ChecklistPanel, LinkedListPanel, LinkedTripPanel, NotesPanel } from './NotesPanel';
 import { sourceOf } from './blockInfo';
 
@@ -108,7 +109,13 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
 
       {b.sourceType === 'task' && (
         <>
-          <button className="btn btn-primary" onClick={() => { toggleTaskDone(data, b); onClose(); }}>{b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}</button>
+          {b.suggested && (
+            <div className="rounded-2xl p-3" style={{ background: 'var(--brand-soft)' }}>
+              <p className="text-sm mb-2"><b>Sugerencia de la app.</b> Si te va bien, acéptala y se quedará a esta hora y con esta persona.</p>
+              <button className="btn btn-primary w-full" onClick={() => { acceptBlock(data, b); onClose(); }}><Icon name="check" size={18} /> Aceptar esta hora</button>
+            </div>
+          )}
+          <button className={`btn ${b.suggested ? 'btn-ghost' : 'btn-primary'}`} onClick={() => { toggleTaskDone(data, b); onClose(); }}>{b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}</button>
           <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'task', editId: b.sourceId }); }}><Icon name="edit" size={18} /> {S.edit}</button>
           <ConfirmButton onConfirm={() => { remove('tasks', b.sourceId); onClose(); }}><Icon name="trash" size={18} /> {S.delete}</ConfirmButton>
         </>

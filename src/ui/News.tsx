@@ -14,7 +14,7 @@ export interface NewsItem {
  * Novedades para un miembro: cambios que otros hacen en lo que creaste,
  * notas nuevas en tus cosas y encargos nuevos para ti.
  */
-export function newsFor(data: HouseData, meId: string, since: string): NewsItem[] {
+export function newsFor(data: HouseData, meId: string, dismissed: Set<string>, since = new Date(Date.now() - 30 * 864e5).toISOString()): NewsItem[] {
   const out: NewsItem[] = [];
   const items = [
     ...data.commitments.map((x) => ({ type: 'commitment' as const, x, mine: x.memberId === meId || x.caregiverId === meId })),
@@ -26,9 +26,9 @@ export function newsFor(data: HouseData, meId: string, since: string): NewsItem[
     if (!x.updatedAt || x.updatedAt <= since || !x.updatedBy || x.updatedBy === meId) continue;
     const created = x.createdBy === x.updatedBy;
     if (x.createdBy === meId) {
-      out.push({ id: `u-${x.id}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} ha cambiado «${x.title}», que creaste tú`, target: { type, id: x.id } });
+      out.push({ id: `u-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} ha cambiado «${x.title}», que creaste tú`, target: { type, id: x.id } });
     } else if (mine && created) {
-      out.push({ id: `a-${x.id}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} te ha apuntado «${x.title}»`, target: { type, id: x.id } });
+      out.push({ id: `a-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} te ha apuntado «${x.title}»`, target: { type, id: x.id } });
     }
   }
   for (const n of data.notes) {
@@ -37,28 +37,38 @@ export function newsFor(data: HouseData, meId: string, since: string): NewsItem[
     if (!it || !(it.x.createdBy === meId || it.mine)) continue;
     out.push({ id: `n-${n.id}`, at: n.createdAt, who: n.authorId, text: `${name(n.authorId)} escribió en «${it.x.title}»: ${n.text}`, target: { type: n.targetType, id: n.targetId } });
   }
-  return out.sort((a, b) => b.at.localeCompare(a.at));
+  return out.filter((n) => !dismissed.has(n.id)).sort((a, b) => b.at.localeCompare(a.at));
 }
 
-export function NewsSheet({ open, onClose, data, news }: { open: boolean; onClose: () => void; data: HouseData; news: NewsItem[] }) {
+export function NewsSheet({ open, onClose, data, news, onDismiss }: { open: boolean; onClose: () => void; data: HouseData; news: NewsItem[]; onDismiss: (ids: string[]) => void }) {
   const { byId } = useMembers(data);
   return (
     <Sheet open={open} onClose={onClose} title="Novedades">
       {news.length === 0 ? (
-        <p className="muted">No hay nada nuevo. Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo.</p>
+        <p className="muted">No hay avisos pendientes. Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo. Se quedan hasta que pulses «Entendido».</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {news.map((n) => (
-            <li key={n.id} className="card p-3 flex gap-3">
-              <Avatar member={n.who ? byId.get(n.who) : undefined} size={32} />
-              <div className="min-w-0">
-                <p className="text-sm">{n.text}</p>
-                <p className="text-xs muted mt-0.5">{new Date(n.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <NewsList news={news} data={data} onDismiss={onDismiss} byId={byId} />
+          {news.length > 1 && <button className="btn btn-ghost w-full mt-3" onClick={() => onDismiss(news.map((n) => n.id))}>Entendido, todos</button>}
+        </>
       )}
     </Sheet>
+  );
+}
+
+export function NewsList({ news, onDismiss, byId }: { news: NewsItem[]; data: HouseData; onDismiss: (ids: string[]) => void; byId: Map<string, import('../core/model').Member> }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {news.map((n) => (
+        <li key={n.id} className="card p-3 flex gap-3 items-start">
+          <Avatar member={n.who ? byId.get(n.who) : undefined} size={32} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm">{n.text}</p>
+            <p className="text-xs muted mt-0.5">{new Date(n.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+          </div>
+          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs shrink-0" onClick={() => onDismiss([n.id])}>Entendido</button>
+        </li>
+      ))}
+    </ul>
   );
 }
