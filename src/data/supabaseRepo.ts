@@ -6,6 +6,8 @@ import { COLLECTIONS, type AnyItem, type Repo } from './repo';
  * Cada colección es una tabla con (household_id, id, data jsonb).
  * La seguridad la pone Postgres (RLS): solo ves las casas de las que eres miembro.
  */
+const OPTIONAL = new Set<string>(['trips', 'prices']);
+
 export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
   const fail = (e: { message: string } | null) => {
     if (e) throw new Error(e.message);
@@ -22,6 +24,11 @@ export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
       };
       const results = await Promise.all(COLLECTIONS.map((c) => db.from(c).select('data').eq('household_id', householdId)));
       results.forEach((r, i) => {
+        // Tablas añadidas después (compras y precios): si aún no existen, la app abre igual.
+        if (r.error && OPTIONAL.has(COLLECTIONS[i])) {
+          console.warn(`Falta la tabla ${COLLECTIONS[i]}: ejecuta supabase/migrations/0003_compras.sql`);
+          return;
+        }
         fail(r.error);
         (out[COLLECTIONS[i]] as unknown[]) = (r.data ?? []).map((row: { data: unknown }) => row.data);
       });
