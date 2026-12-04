@@ -1,198 +1,247 @@
 import { useMemo, useState } from 'react';
-import type { HouseData, ListItem, Product, ShoppingList } from '../core/model';
+import type { HouseData, ListItem, PriceRecord, Product, ShoppingList, ShoppingTrip, Task, Unit } from '../core/model';
 import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
-import { Icon } from './icons';
+import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, productSummary } from '../core/shopping';
+import { shortDate } from '../i18n';
 import { remove, upsert } from '../store';
-import { ConfirmButton, Field, Sheet, Toggle } from './controls';
-import { useUi } from './ctx';
+import { Avatar, ConfirmButton, Field, MemberPicker, Segmented, Sheet } from './controls';
+import { useMembers, useUi } from './ctx';
+import { Icon } from './icons';
+import { AmountInput, storeColor } from './shopParts';
 
-const LIST_ICONS = ['🛒', '💊', '🐾', '🧴', '🏠', '🎁', '🥖', '🍷'];
+const LIST_ICONS = ['🛒', '🏪', '🇸🇪', '🥝', '💊', '🐾', '🧴', '🥖', '🍷', '🎁'];
+type ShopTab = 'trips' | 'lists' | 'products';
 
 function groupBy<T>(items: T[], key: (t: T) => string): [string, T[]][] {
   const m = new Map<string, T[]>();
-  for (const it of items) {
-    const k = key(it);
-    m.set(k, [...(m.get(k) ?? []), it]);
-  }
+  for (const it of items) m.set(key(it), [...(m.get(key(it)) ?? []), it]);
   const order = (k: string) => (SHOP_SECTIONS.indexOf(k) + 100) % 100;
   return [...m.entries()].sort((a, b) => order(a[0]) - order(b[0]) || a[0].localeCompare(b[0]));
 }
 
-export function ShopView({ data, listId, setListId, meId }: { data: HouseData; listId: string | null; setListId: (id: string) => void; meId: string | null }) {
-  const ui = useUi();
-  const lists = [...data.lists].sort((a, b) => a.order - b.order);
-  const list = lists.find((l) => l.id === listId) ?? lists[0];
-  const [editList, setEditList] = useState<ShoppingList | null>(null);
-  const [showCatalog, setShowCatalog] = useState(false);
-
-  const newList = () => setEditList({ id: uid('lst'), householdId: data.household.id, name: '', icon: '🛒', items: [], order: lists.length });
-
+export function ShopView({ data, listId, setListId, meId, today }: { data: HouseData; listId: string | null; setListId: (id: string) => void; meId: string | null; today: string }) {
+  const [tab, setTab] = useState<ShopTab>('trips');
+  const [schedule, setSchedule] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
-        {lists.map((l) => (
-          <button key={l.id} className="chip" aria-pressed={l.id === list?.id} onClick={() => setListId(l.id)}>
-            {l.icon} {l.name} <span className="text-xs opacity-75">{l.items.filter((i) => !i.checked).length}</span>
-          </button>
-        ))}
-        <button className="chip" onClick={newList}>+ Nueva lista</button>
-      </div>
-
-      {!list ? (
-        <div className="card p-6 text-center muted">Crea tu primera lista: supermercado, farmacia…</div>
-      ) : (
-        <>
-          <ListEditor key={list.id} data={data} list={list} meId={meId} />
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn btn-ghost text-sm" onClick={() => setShowCatalog(true)}><Icon name="star" size={18} /> Habituales</button>
-            <button className="btn btn-ghost text-sm" onClick={() => ui.openEntry({ kind: 'task', listId: list.id, title: `Compra ${list.name.toLowerCase()}`, icon: list.icon })}><Icon name="calendar" size={18} /> Crear tarea</button>
-          </div>
-          <button className="text-sm underline muted self-center" onClick={() => setEditList(list)}>Cambiar nombre o borrar la lista</button>
-          <Sheet open={showCatalog} onClose={() => setShowCatalog(false)} title="Productos habituales">
-            {showCatalog && <Catalog data={data} list={list} meId={meId} />}
-          </Sheet>
-        </>
-      )}
-
-      <Sheet open={!!editList} onClose={() => setEditList(null)} title={editList?.name ? editList.name : 'Nueva lista'}>
-        {editList && <ListSettings data={data} list={editList} onDone={(id) => { setEditList(null); if (id) setListId(id); }} />}
-      </Sheet>
+      <Segmented value={tab} onChange={setTab} options={[{ value: 'trips', label: 'Compras' }, { value: 'lists', label: 'Listas' }, { value: 'products', label: 'Productos' }]} />
+      {tab === 'trips' && <Trips data={data} onSchedule={() => setSchedule(listId ?? data.lists[0]?.id ?? '')} />}
+      {tab === 'lists' && <Lists data={data} listId={listId} setListId={setListId} meId={meId} onSchedule={(id) => setSchedule(id)} />}
+      {tab === 'products' && <Products data={data} />}
+      <ScheduleSheet listId={schedule} onClose={() => setSchedule(null)} data={data} today={today} meId={meId} />
     </div>
   );
 }
 
-function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList; meId: string | null }) {
-  const [text, setText] = useState('');
-  const [qty, setQty] = useState('');
-  const [section, setSection] = useState('Otros');
-  const [remember, setRemember] = useState(true);
-  const q = text.trim().toLowerCase();
-  const matches = useMemo(() => (q ? data.products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6) : []), [q, data.products]);
-  const exact = data.products.find((p) => p.name.toLowerCase() === q);
+/* ---------- Compras ---------- */
 
-  const save = (items: ListItem[]) => upsert<ShoppingList>('lists', { ...list, items });
-  const addItem = (name: string, category: string) => {
-    const existing = list.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
-    if (existing) save(list.items.map((i) => (i.id === existing.id ? { ...i, checked: false, qty: qty || i.qty } : i)));
-    else save([...list.items, { id: uid('it'), name, category, qty: qty || undefined, checked: false, addedBy: meId ?? undefined }]);
-    setText('');
-    setQty('');
+function Trips({ data, onSchedule }: { data: HouseData; onSchedule: () => void }) {
+  const ui = useUi();
+  const { byId } = useMembers(data);
+  const planned = data.trips.filter((t) => t.status === 'planned').sort((a, b) => a.date.localeCompare(b.date));
+  const done = data.trips.filter((t) => t.status === 'done').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  const listIcon = (t: ShoppingTrip) => data.lists.find((l) => l.id === t.listId)?.icon ?? '🛒';
+  const who = (t: ShoppingTrip) => {
+    const task = t.taskId ? data.tasks.find((x) => x.id === t.taskId) : undefined;
+    return task?.assigneeId ? byId.get(task.assigneeId) : undefined;
   };
-  const addTyped = () => {
-    if (!text.trim()) return;
-    const cat = exact?.category ?? section;
-    if (!exact && remember) upsert<Product>('products', { id: uid('prd'), householdId: data.household.id, name: text.trim(), category: cat });
-    addItem(exact?.name ?? text.trim(), cat);
-  };
-
-  const pending = list.items.filter((i) => !i.checked);
-  const done = list.items.filter((i) => i.checked);
-  const toggle = (id: string) => save(list.items.map((i) => (i.id === id ? { ...i, checked: !i.checked } : i)));
-
   return (
     <>
-      <section className="card p-3">
-        <div className="flex gap-2">
-          <input id="shop-add" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTyped()} placeholder="Añadir: leche, pan…" />
-          <input id="shop-qty" className="field !w-20" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Cant." aria-label="Cantidad" />
-          <button className="btn btn-primary" onClick={addTyped} disabled={!text.trim()}>+</button>
+      <button className="btn btn-primary" disabled={data.lists.length === 0} onClick={onSchedule}><Icon name="plus" size={18} /> Programar una compra</button>
+      {data.lists.length === 0 && <p className="text-sm muted text-center">Primero crea una lista de tienda en «Listas».</p>}
+      {planned.length === 0 ? (
+        <div className="panel p-5 text-center">
+          <p className="display text-lg font-semibold mb-1">Nada programado</p>
+          <p className="text-sm muted">Elige una lista (el normal, Kiwi…) y un día. Luego marcas solo lo que haga falta esa vez.</p>
         </div>
-        {matches.length > 0 && !exact && (
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {matches.map((p) => <button key={p.id} className="chip text-sm" onClick={() => addItem(p.name, p.category)}>{p.name}</button>)}
-          </div>
-        )}
-        {text.trim() && !exact && (
-          <div className="mt-2">
-            <label className="text-xs font-semibold" htmlFor="shop-section">Sección</label>
-            <select id="shop-section" className="field mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
-              {SHOP_SECTIONS.map((s) => <option key={s}>{s}</option>)}
-            </select>
-            <Toggle checked={remember} onChange={setRemember} label="Guardar en habituales" />
-          </div>
-        )}
-      </section>
-
-      {pending.length === 0 && done.length === 0 && <p className="text-center muted py-4">Lista vacía. Añade cosas arriba o desde Habituales.</p>}
-      {groupBy(pending, (i) => i.category).map(([cat, items]) => (
-        <section key={cat}>
-          <h3 className="text-xs font-bold uppercase tracking-wide muted mb-1">{cat}</h3>
-          <ul className="card divide-y line">
-            {items.map((i) => (
-              <li key={i.id} className="line">
-                <label className="flex items-center gap-3 p-3 cursor-pointer min-h-12">
-                  <input type="checkbox" className="w-6 h-6 shrink-0" checked={false} onChange={() => toggle(i.id)} />
-                  <span className="flex-1 font-medium">{i.name}</span>
-                  {i.qty && <span className="text-sm muted">{i.qty}</span>}
-                </label>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {planned.map((t) => {
+            const inc = t.items.filter((i) => i.include);
+            const m = who(t);
+            return (
+              <li key={t.id}>
+                <button className="card w-full p-3.5 flex items-center gap-3 text-left" onClick={() => ui.openTrip(t.id)}>
+                  <span className="text-2xl w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-deep)' }}>{listIcon(t)}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold">{t.store}</span>
+                    <span className="block text-sm muted">{shortDate(t.date)} · {inc.length} {inc.length === 1 ? 'producto' : 'productos'}{inc.some((i) => i.bought) ? ` · ${inc.filter((i) => i.bought).length} en el carro` : ''}</span>
+                  </span>
+                  {m && <Avatar member={m} size={28} />}
+                  <Icon name="right" size={18} className="muted" />
+                </button>
               </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+            );
+          })}
+        </ul>
+      )}
       {done.length > 0 && (
         <section>
-          <h3 className="text-xs font-bold uppercase tracking-wide muted mb-1">En el carro ({done.length})</h3>
-          <ul className="card">
-            {done.map((i) => (
-              <li key={i.id}>
-                <label className="flex items-center gap-3 p-3 cursor-pointer">
-                  <input type="checkbox" className="w-6 h-6 shrink-0" checked onChange={() => toggle(i.id)} />
-                  <span className="flex-1 line-through muted">{i.name}</span>
-                </label>
+          <h3 className="eyebrow mb-1.5 mt-2">Hechas</h3>
+          <ul className="panel divide-y line">
+            {done.map((t) => (
+              <li key={t.id} className="line">
+                <button className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left" onClick={() => ui.openTrip(t.id)}>
+                  <span>{listIcon(t)} <b>{t.store}</b> <span className="text-sm muted">· {shortDate(t.date)}</span></span>
+                  <span className="mono text-sm">{fmtMoney(t.items.reduce((s, i) => s + (i.include && i.bought && i.price ? i.price : 0), 0))}</span>
+                </button>
               </li>
             ))}
           </ul>
-          <ConfirmButton className="btn btn-primary w-full mt-2" confirmLabel="¿Quitar lo comprado de la lista?" onConfirm={() => save(pending)}><Icon name="check" size={18} /> Compra hecha</ConfirmButton>
         </section>
       )}
     </>
   );
 }
 
-function Catalog({ data, list, meId }: { data: HouseData; list: ShoppingList; meId: string | null }) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [section, setSection] = useState(SHOP_SECTIONS[0]);
-  const live = data.lists.find((l) => l.id === list.id) ?? list;
-  const inList = new Set(live.items.filter((i) => !i.checked).map((i) => i.name.toLowerCase()));
-  const toggle = (p: Product) => {
-    const exists = live.items.find((i) => i.name.toLowerCase() === p.name.toLowerCase());
-    const items = inList.has(p.name.toLowerCase())
-      ? live.items.filter((i) => i.id !== exists!.id)
-      : exists
-        ? live.items.map((i) => (i.id === exists.id ? { ...i, checked: false } : i))
-        : [...live.items, { id: uid('it'), name: p.name, category: p.category, checked: false, addedBy: meId ?? undefined }];
-    upsert<ShoppingList>('lists', { ...live, items });
+function ScheduleSheet({ listId, onClose, data, today, meId }: { listId: string | null; onClose: () => void; data: HouseData; today: string; meId: string | null }) {
+  return (
+    <Sheet open={listId !== null} onClose={onClose} title="Programar una compra">
+      {listId !== null && <Schedule initialList={listId} data={data} today={today} meId={meId} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function Schedule({ initialList, data, today, meId, onClose }: { initialList: string; data: HouseData; today: string; meId: string | null; onClose: () => void }) {
+  const ui = useUi();
+  const { carers } = useMembers(data);
+  const [lid, setLid] = useState(initialList || data.lists[0]?.id);
+  const [date, setDate] = useState(today);
+  const [mode, setMode] = useState<'person' | 'auto' | 'none'>('person');
+  const [who, setWho] = useState<string | undefined>(meId ?? undefined);
+  const [dur, setDur] = useState(45);
+  const list = data.lists.find((l) => l.id === lid);
+  const create = () => {
+    if (!list) return;
+    const trip = newTrip(list, date, data.household.id, meId ?? undefined);
+    const task: Task = {
+      id: uid('tsk'), householdId: data.household.id, title: `Compra en ${list.name}`, icon: list.icon ?? '🛒', durationMin: dur, date,
+      windowStart: '08:00', windowEnd: '21:00', done: false, tripId: trip.id,
+      assigneeId: mode === 'person' ? who : undefined, autoAssign: mode === 'auto',
+    };
+    upsert<ShoppingTrip>('trips', { ...trip, taskId: task.id });
+    upsert<Task>('tasks', task);
+    onClose();
+    ui.openTrip(trip.id);
   };
   return (
     <div>
-      <p className="text-sm muted mb-3">Toca para añadir a «{live.name}». Toca otra vez para quitar.</p>
-      {groupBy(data.products, (p) => p.category).map(([cat, ps]) => (
-        <section key={cat} className="mb-3">
-          <h3 className="text-xs font-bold uppercase tracking-wide muted mb-1">{cat}</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {ps.map((p) => (
-              <span key={p.id} className="inline-flex">
-                <button className="chip text-sm" aria-pressed={inList.has(p.name.toLowerCase())} onClick={() => toggle(p)}>{inList.has(p.name.toLowerCase()) ? '✓ ' : ''}{p.name}</button>
-                {editing && <button className="ml-0.5 conflict px-1" aria-label={`Quitar ${p.name} de habituales`} onClick={() => remove('products', p.id)}>✕</button>}
-              </span>
-            ))}
+      <Field label="¿Qué lista?">
+        <div className="flex flex-wrap gap-2">
+          {data.lists.map((l) => <button key={l.id} className="chip" aria-pressed={l.id === lid} onClick={() => setLid(l.id)}>{l.icon} {l.name}</button>)}
+        </div>
+      </Field>
+      <Field label="¿Qué día?"><input id="trip-new-date" type="date" className="field" value={date} onChange={(e) => setDate(e.target.value || today)} /></Field>
+      <Field label="¿Quién va?">
+        <Segmented value={mode} onChange={setMode} options={[{ value: 'person', label: 'Elegir' }, { value: 'auto', label: 'Quien esté libre' }, { value: 'none', label: 'Sin asignar' }]} />
+        {mode === 'person' && <MemberPicker members={carers} value={who} onChange={setWho} />}
+      </Field>
+      <Field label="¿Cuánto se tarda?">
+        <div className="flex gap-2 flex-wrap">
+          {[30, 45, 60, 90].map((m) => <button key={m} className="chip" aria-pressed={dur === m} onClick={() => setDur(m)}>{m} min</button>)}
+        </div>
+      </Field>
+      <p className="text-xs muted mb-3">Saldrá en la agenda como tarea «Compra en {list?.name}». Después eliges qué comprar esta vez.</p>
+      <button className="btn btn-primary w-full" disabled={!list || (mode === 'person' && !who)} onClick={create}>Crear y elegir productos</button>
+    </div>
+  );
+}
+
+/* ---------- Listas de tienda ---------- */
+
+function Lists({ data, listId, setListId, meId, onSchedule }: { data: HouseData; listId: string | null; setListId: (id: string) => void; meId: string | null; onSchedule: (id: string) => void }) {
+  const lists = [...data.lists].sort((a, b) => a.order - b.order);
+  const list = lists.find((l) => l.id === listId) ?? lists[0];
+  const [edit, setEdit] = useState<ShoppingList | null>(null);
+  const newList = () => setEdit({ id: uid('lst'), householdId: data.household.id, name: '', icon: '🛒', items: [], order: lists.length });
+  return (
+    <>
+      <p className="text-sm muted">Una lista por tienda con lo que soléis comprar allí. Cada vez que vais, programas una compra y marcas solo lo necesario.</p>
+      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
+        {lists.map((l) => (
+          <button key={l.id} className="chip" aria-pressed={l.id === list?.id} onClick={() => setListId(l.id)}>{l.icon} {l.name} <span className="text-xs opacity-70">{l.items.length}</span></button>
+        ))}
+        <button className="chip" onClick={newList}>+ Nueva lista</button>
+      </div>
+      {list && (
+        <>
+          <ListEditor key={list.id} data={data} list={list} meId={meId} />
+          <button className="btn btn-primary" onClick={() => onSchedule(list.id)}><Icon name="calendar" size={18} /> Programar compra con esta lista</button>
+          <button className="text-sm underline muted self-center" onClick={() => setEdit(list)}>Cambiar nombre o borrar la lista</button>
+        </>
+      )}
+      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.name || 'Nueva lista'}>
+        {edit && <ListSettings data={data} list={edit} onDone={(id) => { setEdit(null); if (id) setListId(id); }} />}
+      </Sheet>
+    </>
+  );
+}
+
+function ListEditor({ data, list, meId }: { data: HouseData; list: ShoppingList; meId: string | null }) {
+  const [text, setText] = useState('');
+  const [amount, setAmount] = useState(1);
+  const [unit, setUnit] = useState<Unit>('ud');
+  const [section, setSection] = useState('Otros');
+  const q = text.trim().toLowerCase();
+  const matches = useMemo(() => (q ? data.products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6) : []), [q, data.products]);
+  const exact = data.products.find((p) => p.name.toLowerCase() === q);
+  const save = (items: ListItem[]) => upsert<ShoppingList>('lists', { ...list, items });
+  const add = (name: string, category: string, u: Unit = unit, a = amount) => {
+    if (!name.trim() || list.items.some((i) => i.name.toLowerCase() === name.trim().toLowerCase())) { setText(''); return; }
+    save([...list.items, { id: uid('it'), name: name.trim(), category, amount: a, unit: u, checked: false, addedBy: meId ?? undefined }]);
+    if (!data.products.some((p) => p.name.toLowerCase() === name.trim().toLowerCase())) {
+      upsert<Product>('products', { id: uid('prd'), householdId: data.household.id, name: name.trim(), category, unit: u });
+    }
+    setText('');
+    setAmount(1);
+  };
+  return (
+    <>
+      <section className="panel p-3">
+        <input id="list-add" className="field" value={text} onChange={(e) => { setText(e.target.value); const p = data.products.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase()); if (p?.unit) setUnit(p.unit); }}
+          onKeyDown={(e) => e.key === 'Enter' && add(exact?.name ?? text, exact?.category ?? section)} placeholder="Añadir producto: leche, pan…" />
+        {matches.length > 0 && !exact && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {matches.map((p) => <button key={p.id} className="chip text-sm" onClick={() => add(p.name, p.category, p.unit ?? 'ud', 1)}>{p.name}</button>)}
           </div>
+        )}
+        {text.trim() && (
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            <AmountInput compact amount={amount} unit={unit} onChange={(a, u) => { setAmount(a); setUnit(u); }} />
+            {!exact && (
+              <select id="list-section" className="field !w-auto !min-h-8 text-sm" value={section} onChange={(e) => setSection(e.target.value)} aria-label="Sección">
+                {SHOP_SECTIONS.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            )}
+            <button className="btn btn-primary !min-h-8 text-sm" onClick={() => add(exact?.name ?? text, exact?.category ?? section)}>Añadir</button>
+          </div>
+        )}
+      </section>
+      {list.items.length === 0 && <p className="text-center muted py-3">Lista vacía. Añade los productos que soléis comprar en {list.name}.</p>}
+      {groupBy(list.items, (i) => i.category).map(([cat, items]) => (
+        <section key={cat}>
+          <h3 className="eyebrow mb-1">{cat}</h3>
+          <ul className="card divide-y line">
+            {items.map((i) => {
+              const { amount: a, unit: u } = itemAmount(i);
+              const sum = productSummary(data.prices, i.name);
+              return (
+                <li key={i.id} className="flex items-center gap-2 p-2.5 line">
+                  <span className="flex-1 min-w-0">
+                    <span className="font-medium">{i.name}</span>
+                    {i.carry && <span className="ml-1.5 text-[10px] font-bold rounded-full px-1.5 py-0.5 warn-bg warn">pendiente</span>}
+                    {sum.best && <span className="block text-[12px] muted">Mejor: {fmtUnitPrice(sum.best.unitPrice, sum.best.baseUnit)} en {sum.best.store}</span>}
+                  </span>
+                  <AmountInput compact amount={a} unit={u} onChange={(amount, unit) => save(list.items.map((x) => (x.id === i.id ? { ...x, amount, unit, qty: undefined } : x)))} />
+                  <button className="muted px-1.5" aria-label={`Quitar ${i.name}`} onClick={() => save(list.items.filter((x) => x.id !== i.id))}>✕</button>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ))}
-      <button className="text-sm underline" onClick={() => setEditing(!editing)}>{editing ? 'Terminar de editar' : 'Editar habituales'}</button>
-      {editing && (
-        <div className="card p-3 mt-3">
-          <Field label="Nuevo producto habitual"><input id="prod-name" className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <select id="prod-section" className="field mb-2" value={section} onChange={(e) => setSection(e.target.value)} aria-label="Sección">
-            {SHOP_SECTIONS.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <button className="btn btn-primary w-full" disabled={!name.trim()} onClick={() => { upsert<Product>('products', { id: uid('prd'), householdId: data.household.id, name: name.trim(), category: section }); setName(''); }}>Añadir</button>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -201,7 +250,7 @@ function ListSettings({ data, list, onDone }: { data: HouseData; list: ShoppingL
   const exists = data.lists.some((x) => x.id === list.id);
   return (
     <div>
-      <Field label="Nombre"><input id="list-name" className="field" value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="Mercadona" /></Field>
+      <Field label="Nombre de la tienda" hint="Así se llamarán las compras y el historial de precios."><input id="list-name" className="field" value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="El normal, Kiwi…" /></Field>
       <Field label="Icono">
         <div className="flex flex-wrap gap-1.5">
           {LIST_ICONS.map((i) => <button key={i} className="chip !px-0 w-10 justify-center text-lg" aria-pressed={l.icon === i} onClick={() => setL({ ...l, icon: i })}>{i}</button>)}
@@ -212,5 +261,186 @@ function ListSettings({ data, list, onDone }: { data: HouseData; list: ShoppingL
         <button className="btn btn-primary flex-1" disabled={!l.name.trim()} onClick={() => { upsert<ShoppingList>('lists', { ...l, name: l.name.trim() }); onDone(l.id); }}>Guardar</button>
       </div>
     </div>
+  );
+}
+
+/* ---------- Productos ---------- */
+
+interface ProductRow { name: string; category: string; product?: Product }
+
+function allProducts(data: HouseData): ProductRow[] {
+  const m = new Map<string, ProductRow>();
+  for (const p of data.products) m.set(p.name.toLowerCase(), { name: p.name, category: p.category, product: p });
+  for (const l of data.lists) for (const i of l.items) if (!m.has(i.name.toLowerCase())) m.set(i.name.toLowerCase(), { name: i.name, category: i.category });
+  for (const r of data.prices) if (!m.has(r.product.toLowerCase())) m.set(r.product.toLowerCase(), { name: r.product, category: r.category });
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function Products({ data }: { data: HouseData }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<ProductRow | null>(null);
+  const [onlyPriced, setOnlyPriced] = useState(false);
+  const rows = allProducts(data).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()) && (!onlyPriced || productSummary(data.prices, r.name).count > 0));
+  return (
+    <>
+      <input id="prod-search" className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto…" />
+      <div className="flex gap-2">
+        <button className="chip text-sm" aria-pressed={!onlyPriced} onClick={() => setOnlyPriced(false)}>Todos</button>
+        <button className="chip text-sm" aria-pressed={onlyPriced} onClick={() => setOnlyPriced(true)}>Con precios</button>
+        <button className="chip text-sm ml-auto" onClick={() => setOpen({ name: '', category: 'Otros' })}>+ Nuevo</button>
+      </div>
+      {groupBy(rows, (r) => r.category).map(([cat, items]) => (
+        <section key={cat}>
+          <h3 className="eyebrow mb-1">{cat}</h3>
+          <ul className="card divide-y line">
+            {items.map((r) => {
+              const s = productSummary(data.prices, r.name);
+              return (
+                <li key={r.name} className="line">
+                  <button className="w-full flex items-center justify-between gap-2 p-3 text-left" onClick={() => setOpen(r)}>
+                    <span className="min-w-0">
+                      <span className="block font-medium">{r.name}</span>
+                      {s.best ? (
+                        <span className="block text-[12px] muted">Mejor: <b style={{ color: 'var(--brand)' }}>{fmtUnitPrice(s.best.unitPrice, s.best.baseUnit)}</b> en {s.best.store} · {s.count} {s.count === 1 ? 'compra' : 'compras'}</span>
+                      ) : (
+                        <span className="block text-[12px] muted">Sin precios todavía</span>
+                      )}
+                    </span>
+                    {s.last && <span className="text-right shrink-0"><span className="block mono text-sm">{fmtMoney(s.last.price)}</span><span className="block text-[11px] muted">{s.last.store}</span></span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {rows.length === 0 && <p className="text-center muted py-4">No hay productos{q ? ` con «${q}»` : ''}.</p>}
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.name || 'Nuevo producto'}>
+        {open && <ProductDetail key={open.name} row={open} data={data} onDone={() => setOpen(null)} />}
+      </Sheet>
+    </>
+  );
+}
+
+function ProductDetail({ row, data, onDone }: { row: ProductRow; data: HouseData; onDone: () => void }) {
+  const [name, setName] = useState(row.name);
+  const [category, setCategory] = useState(row.category);
+  const [unit, setUnit] = useState<Unit>(row.product?.unit ?? 'ud');
+  const hist = historyOf(data.prices, row.name);
+  const s = productSummary(data.prices, row.name);
+  const byStore = groupBy(hist.filter((h) => h.baseUnit === s.last?.baseUnit), (h) => h.store)
+    .map(([store, rs]) => ({ store, avg: rs.reduce((t, r) => t + r.unitPrice, 0) / rs.length, n: rs.length }))
+    .sort((a, b) => a.avg - b.avg);
+  const save = () => {
+    if (!name.trim()) return;
+    upsert<Product>('products', { id: row.product?.id ?? uid('prd'), householdId: data.household.id, name: name.trim(), category, unit });
+    onDone();
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      {s.best && (
+        <div className="rounded-2xl p-4" style={{ background: 'var(--brand-soft)' }}>
+          <div className="eyebrow" style={{ color: 'var(--brand)' }}>Donde mejor te ha salido</div>
+          <div className="display text-2xl font-bold mt-1">{fmtUnitPrice(s.best.unitPrice, s.best.baseUnit)}</div>
+          <div className="text-sm muted">{s.best.store} · {shortDate(s.best.date)} · {fmtMoney(s.best.price)} por {fmtAmount(s.best.amount, s.best.unit)}</div>
+        </div>
+      )}
+      {byStore.length > 1 && (
+        <section>
+          <h3 className="eyebrow mb-2">Precio medio por tienda</h3>
+          <div className="flex flex-col gap-1.5">
+            {byStore.map((b) => (
+              <div key={b.store} className="flex items-center gap-2 text-sm">
+                <span className="w-20 truncate">{b.store}</span>
+                <span className="flex-1 h-5 rounded-md overflow-hidden" style={{ background: 'var(--bg-deep)' }}>
+                  <span className="block h-full rounded-md" style={{ width: `${(b.avg / byStore[byStore.length - 1].avg) * 100}%`, background: storeColor(b.store) }} />
+                </span>
+                <span className="mono text-xs w-20 text-right">{fmtUnitPrice(b.avg, s.last!.baseUnit)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {hist.length > 1 && <PriceChart hist={hist.filter((h) => h.baseUnit === s.last?.baseUnit)} />}
+      <section>
+        <h3 className="eyebrow mb-1.5">Historial</h3>
+        {hist.length === 0 ? (
+          <p className="text-sm muted">Aún no hay precios. Se guardan cuando marcas el producto como comprado con su precio.</p>
+        ) : (
+          <div className="panel overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left muted text-xs"><th className="p-2 font-semibold">Fecha</th><th className="p-2 font-semibold">Tienda</th><th className="p-2 font-semibold text-right">Precio</th><th className="p-2 font-semibold text-right">Por unidad</th></tr></thead>
+              <tbody>
+                {hist.map((h) => (
+                  <tr key={h.id} className="border-t line">
+                    <td className="p-2 whitespace-nowrap">{shortDate(h.date)}</td>
+                    <td className="p-2"><span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: storeColor(h.store) }} />{h.store}</td>
+                    <td className="p-2 text-right mono whitespace-nowrap">{fmtMoney(h.price)}<span className="block text-[11px] muted">{fmtAmount(h.amount, h.unit)}</span></td>
+                    <td className="p-2 text-right mono whitespace-nowrap" style={{ color: h.id === s.best?.id ? 'var(--brand)' : undefined, fontWeight: h.id === s.best?.id ? 700 : 400 }}>{fmtUnitPrice(h.unitPrice, h.baseUnit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section className="panel p-3">
+        <h3 className="font-bold mb-2">Datos del producto</h3>
+        <Field label="Nombre"><input id="prod-name-edit" className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Sección">
+          <select id="prod-cat" className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {[...new Set([...SHOP_SECTIONS, category])].map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Unidad habitual">
+          <AmountInput compact amount={1} unit={unit} onChange={(_a, u) => setUnit(u)} />
+        </Field>
+        <div className="flex gap-2 mt-2">
+          {row.product && <ConfirmButton onConfirm={() => { remove('products', row.product!.id); onDone(); }} confirmLabel="¿Quitar del catálogo?"><Icon name="trash" size={18} /></ConfirmButton>}
+          <button className="btn btn-primary flex-1" disabled={!name.trim()} onClick={save}>Guardar</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Evolución del precio por unidad, una línea por tienda. */
+function PriceChart({ hist }: { hist: PriceRecord[] }) {
+  if (hist.length < 2) return null;
+  const W = 320, H = 150, P = { l: 44, r: 10, t: 10, b: 24 };
+  const pts = [...hist].sort((a, b) => a.date.localeCompare(b.date));
+  const t0 = Date.parse(pts[0].date), t1 = Date.parse(pts[pts.length - 1].date) || t0 + 1;
+  const vals = pts.map((p) => p.unitPrice);
+  const lo = Math.min(...vals) * 0.95, hi = Math.max(...vals) * 1.05 || 1;
+  const x = (d: string) => P.l + ((Date.parse(d) - t0) / Math.max(1, t1 - t0)) * (W - P.l - P.r);
+  const y = (v: number) => P.t + (1 - (v - lo) / Math.max(0.0001, hi - lo)) * (H - P.t - P.b);
+  const stores = groupBy(pts, (p) => p.store);
+  const base = pts[0].baseUnit;
+  return (
+    <section>
+      <h3 className="eyebrow mb-1.5">Cómo ha cambiado</h3>
+      <div className="panel p-2">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Evolución del precio por tienda">
+          {[lo, (lo + hi) / 2, hi].map((v) => (
+            <g key={v}>
+              <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="var(--line)" />
+              <text x={P.l - 4} y={y(v) + 3} textAnchor="end" fontSize="9" fill="var(--muted)">{v.toFixed(2)}</text>
+            </g>
+          ))}
+          <text x={P.l} y={H - 6} fontSize="9" fill="var(--muted)">{shortDate(pts[0].date)}</text>
+          <text x={W - P.r} y={H - 6} fontSize="9" fill="var(--muted)" textAnchor="end">{shortDate(pts[pts.length - 1].date)}</text>
+          {stores.map(([store, rs]) => (
+            <g key={store}>
+              <polyline fill="none" stroke={storeColor(store)} strokeWidth="2" points={rs.map((r) => `${x(r.date)},${y(r.unitPrice)}`).join(' ')} />
+              {rs.map((r) => <circle key={r.id} cx={x(r.date)} cy={y(r.unitPrice)} r="3" fill={storeColor(store)} />)}
+            </g>
+          ))}
+        </svg>
+        <div className="flex flex-wrap gap-3 px-1 pb-1 text-xs">
+          {stores.map(([store]) => <span key={store} className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full" style={{ background: storeColor(store) }} />{store}</span>)}
+          <span className="muted ml-auto">€/{base === 'paq' ? 'paq.' : base}</span>
+        </div>
+      </div>
+    </section>
   );
 }

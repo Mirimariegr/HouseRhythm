@@ -148,8 +148,9 @@ function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; da
   const [day, setDay] = useState<string>(task.date ?? '');
   const [who, setWho] = useState<string | undefined>();
   const when = day || date;
-  const available = carers.filter((c) => !isAway(c, when));
-  const away = carers.filter((c) => isAway(c, when));
+  const pool = task.candidates?.length ? carers.filter((c) => task.candidates!.includes(c.id)) : carers;
+  const available = pool.filter((c) => !isAway(c, when));
+  const away = pool.filter((c) => isAway(c, when));
   return (
     <div>
       <p className="text-sm font-semibold mb-2">¿Quién se encarga?</p>

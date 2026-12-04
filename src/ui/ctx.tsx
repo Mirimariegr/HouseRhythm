@@ -26,6 +26,7 @@ export interface Ui {
   openList: (listId: string) => void;
   /** Abre el organizador; con mensaje, lo envía directamente. */
   openOrganizer: (message?: string) => void;
+  openTrip: (tripId: string) => void;
   /** Abre la agenda filtrada por un miembro. */
   showMember: (id: string) => void;
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
 import { ACTIVITY_ICONS, CATEGORIES } from '../core/library';
-import { fmt, isValidTime, startOfWeek, toMin } from '../core/time';
+import { fmt, isValidTime, startOfWeek, toMin, weekday } from '../core/time';
 import { S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
@@ -37,6 +37,11 @@ interface Draft {
   templateId?: string;
   saveAsTemplate: boolean;
   listId?: string;
+  /** Horario fijo: una vez, cada semana (días) o todos los días. */
+  repeat: 'once' | 'weekly' | 'daily';
+  /** Tarea de la casa: para alguien, a quien esté libre o sin asignar. */
+  assignMode: 'person' | 'auto' | 'none';
+  candidates: string[];
 }
 
 function addMin(t: string, m: number) {
@@ -49,15 +54,19 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
     start: '09:00', end: '10:00', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
     weekdays: [], durationMin: 30, hasDate: false, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
+    repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
   };
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId };
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
+      repeat: !c.repeatWeekly ? 'once' : c.weekdays?.length === 7 ? 'daily' : 'weekly', weekdays: c.weekdays?.length ? c.weekdays : [weekday(c.date)] };
     const r = data.routines.find((x) => x.id === req.editId);
-    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId };
+    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId,
+      repeat: r.weekdays.length === 0 || r.weekdays.length === 7 ? 'daily' : 'weekly' };
     const t = data.tasks.find((x) => x.id === req.editId);
-    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId };
+    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId,
+      assignMode: t.autoAssign ? 'auto' : t.assigneeId ? 'person' : 'none', candidates: t.candidates ?? [] };
   }
   if (req.template) {
     const tp = req.template;
@@ -68,6 +77,7 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
       memberId: tp.memberId ?? req.memberId, travelBefore: tp.travelBefore, travelAfter: tp.travelAfter,
       listId: req.listId ?? (/compra/i.test(tp.name) ? data.lists[0]?.id : undefined),
       needsCare: tp.needsCare || pet(tp.memberId ?? req.memberId), withId: tp.needsCare || pet(tp.memberId ?? req.memberId) ? 'auto' : undefined, fallback: tp.kind === 'routine', durationMin: tp.durationMin ?? 30, templateId: tp.id,
+      repeat: tp.kind === 'routine' ? 'daily' : 'once',
     };
   }
   return { ...base, needsCare: pet(req.memberId), withId: pet(req.memberId) ? 'auto' : undefined };
@@ -135,9 +145,17 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
     if (!d.title.trim()) return setError('Ponle un nombre.');
     if (d.kind !== 'task' && !d.memberId) return setError('Elige para quién es.');
     if (d.kind !== 'task' && (!isValidTime(d.start) || !isValidTime(d.end))) return setError('Revisa las horas.');
-    if (d.kind === 'routine' && toMin(d.end) <= toMin(d.start)) return setError('La rutina tiene que terminar después de empezar.');
+    if (d.kind !== 'task' && d.repeat !== 'once' && toMin(d.end) <= toMin(d.start) && !byId.get(d.memberId ?? '')?.canCare) return setError('Tiene que terminar después de empezar.');
     if (d.kind === 'task' && (!(d.durationMin > 0) || toMin(d.windowEnd) <= toMin(d.windowStart))) return setError('Revisa la duración y la franja.');
 
+    if (d.kind !== 'task' && d.repeat === 'weekly' && d.weekdays.length === 0) return setError('Elige qué días se repite.');
+    // Horario fijo → por dentro: una vez o repetido por un adulto = compromiso; repetido de mascota o peque = rutina.
+    {
+      const own = byId.get(d.memberId ?? '');
+      const comp = d.withId && d.withId !== 'auto' ? byId.get(d.withId) : undefined;
+      const blockOwner = own?.canCare && comp && !comp.canCare ? comp : own;
+      if (d.kind !== 'task') d.kind = d.repeat !== 'once' && blockOwner && !blockOwner.canCare ? 'routine' : 'commitment';
+    }
     const id = req.editId ?? uid(d.kind.slice(0, 3));
     const title = d.title.trim();
     // Si se ha cambiado el tipo al editar, se borra el original.
@@ -160,20 +178,24 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       const old = data.commitments.find((x) => x.id === id);
       upsert<Commitment>('commitments', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
-        repeatWeekly: d.repeatWeekly, travelBefore: d.travelBefore, travelAfter: d.travelAfter,
+        repeatWeekly: d.repeat !== 'once', weekdays: d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : undefined,
+        travelBefore: d.travelBefore, travelAfter: d.travelAfter,
         needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId,
       });
     } else if (d.kind === 'routine') {
       const old = data.routines.find((x) => x.id === id);
       upsert<Routine>('routines', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, start: d.start, end: d.end,
-        weekdays: d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId,
+        weekdays: d.repeat === 'daily' ? [] : d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId,
       });
     } else {
       const old = data.tasks.find((x) => x.id === id);
       const recurring = d.repeatWeekdays.length > 0;
       upsert<Task>('tasks', {
-        done: false, ...old, id, householdId: hid, title, icon: d.icon, memberId: d.memberId, assigneeId: d.caregiverId,
+        done: false, ...old, id, householdId: hid, title, icon: d.icon, memberId: d.memberId,
+        assigneeId: !d.memberId && d.assignMode !== 'person' ? undefined : d.caregiverId,
+        autoAssign: !d.memberId && d.assignMode === 'auto',
+        candidates: !d.memberId && d.assignMode === 'auto' && d.candidates.length ? d.candidates : undefined,
         durationMin: d.durationMin, date: !recurring && d.hasDate ? d.date : undefined,
         weekOf: !recurring && !d.hasDate ? startOfWeek(d.date) : undefined,
         repeatWeekdays: recurring ? d.repeatWeekdays : undefined,
@@ -201,8 +223,9 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
   return (
     <div>
-      <Segmented value={d.kind} onChange={(kind) => set({ kind })} options={(['commitment', 'routine', 'task'] as const).map((k) => ({ value: k, label: S.kinds[k] }))} />
-      <p className="text-xs muted -mt-1 mb-3">{S.kindHelp[d.kind]}</p>
+      <Segmented value={d.kind === 'task' ? 'task' : 'fixed'} onChange={(k) => set({ kind: k === 'task' ? 'task' : 'commitment' })}
+        options={[{ value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tarea' }]} />
+      <p className="text-xs muted -mt-1 mb-3">{d.kind === 'task' ? 'No tiene hora: la app le busca hueco o espera a que alguien la asigne.' : 'Tiene hora: trabajo, gimnasio, Toastmasters, paseos, médico… Puede repetirse.'}</p>
 
       <Field label={d.kind === 'task' ? 'De quién es (opcional)' : '¿Para quién?'}>
         <MemberPicker members={sorted} value={d.memberId} allowNone={d.kind === 'task'} noneLabel="De la casa"
@@ -225,21 +248,21 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       )}
       {overnight && <p className="text-xs warn -mt-2 mb-3">Termina al día siguiente (turno de noche).</p>}
 
-      {d.kind === 'commitment' && (
+      {d.kind !== 'task' && (
         <>
-          <Field label="Día"><input type="date" className="field" value={d.date} onChange={(e) => set({ date: e.target.value })} /></Field>
-          <Toggle checked={d.repeatWeekly} onChange={(repeatWeekly) => set({ repeatWeekly })} label="Se repite cada semana" />
-          <div className="grid grid-cols-2 gap-2 mt-2">
+          <Field label="¿Se repite?">
+            <Segmented value={d.repeat} onChange={(repeat) => set({ repeat, weekdays: repeat === 'weekly' && d.weekdays.length === 0 ? [weekday(d.date)] : d.weekdays })}
+              options={[{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'daily', label: 'Todos los días' }]} />
+            {d.repeat === 'weekly' && <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />}
+          </Field>
+          {(d.repeat === 'once' || member?.canCare) && (
+            <Field label={d.repeat === 'once' ? 'Día' : 'Desde'}><input type="date" className="field" value={d.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+          )}
+          <div className="grid grid-cols-2 gap-2">
             <Field label="Ir (min)"><input type="number" min={0} step={5} className="field" value={d.travelBefore} onChange={(e) => set({ travelBefore: Number(e.target.value) || 0 })} /></Field>
             <Field label="Volver (min)"><input type="number" min={0} step={5} className="field" value={d.travelAfter} onChange={(e) => set({ travelAfter: Number(e.target.value) || 0 })} /></Field>
           </div>
         </>
-      )}
-
-      {d.kind === 'routine' && (
-        <Field label="Qué días" hint="Sin marcar ninguno = todos los días.">
-          <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />
-        </Field>
       )}
 
       {d.kind === 'task' && (
@@ -262,9 +285,33 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
             <Field label="No antes de"><input type="time" className="field" value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} /></Field>
             <Field label="No después de"><input type="time" className="field" value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} /></Field>
           </div>
-          <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : !d.memberId ? 'Si no eliges, queda en «Sin asignar» hasta que alguien la reparta (tú o el organizador).' : undefined}>
-            <MemberPicker members={isPet || !d.memberId ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet ? 'Quien esté libre' : !d.memberId ? 'Sin asignar' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
-          </Field>
+          {!d.memberId ? (
+            <Field label="¿Quién la hace?">
+              <Segmented value={d.assignMode} onChange={(assignMode) => set({ assignMode })}
+                options={[{ value: 'person', label: 'Elegir' }, { value: 'auto', label: 'Quien esté libre' }, { value: 'none', label: 'Sin asignar' }]} />
+              {d.assignMode === 'person' && <MemberPicker members={carers} value={d.caregiverId} onChange={(caregiverId) => set({ caregiverId })} />}
+              {d.assignMode === 'auto' && (
+                <>
+                  <p className="text-xs muted mb-2">Responsables (si no marcas ninguno, cualquier adulto). La app la pone en el hueco de quien tenga menos carga ese día.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {carers.map((c) => {
+                      const on = d.candidates.includes(c.id);
+                      return (
+                        <button type="button" key={c.id} className="chip !pl-1" aria-pressed={on} onClick={() => set({ candidates: on ? d.candidates.filter((x) => x !== c.id) : [...d.candidates, c.id] })}>
+                          <Avatar member={c} size={26} /> {c.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+              {d.assignMode === 'none' && <p className="text-xs muted">Queda en «Sin asignar» hasta que la repartas tú o el organizador.</p>}
+            </Field>
+          ) : (
+            <Field label="¿Quién la hace?" hint={isPet ? 'Si no eliges, la hace quien esté libre.' : undefined}>
+              <MemberPicker members={isPet ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet ? 'Quien esté libre' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
+            </Field>
+          )}
           <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
           <Field label="Primer paso (opcional)" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">
             <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder="Sacar la tabla y el cuchillo" />

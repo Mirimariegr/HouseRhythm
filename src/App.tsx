@@ -17,6 +17,7 @@ import { AuthView, ClaimView, Onboarding } from './ui/Onboarding';
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
+import { TripSheet } from './ui/TripSheet';
 
 export function App() {
   const app = useApp();
@@ -57,6 +58,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [orgOpen, setOrgOpen] = useState(false);
   const [orgInitial, setOrgInitial] = useState<string | undefined>();
   const [chooser, setChooser] = useState(false);
+  const [tripId, setTripId] = useState<string | null>(null);
   const openManual = () => {
     setChooser(false);
     if (data.members.length === 0) return setMemberSheet({ open: true });
@@ -78,6 +80,10 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setBlock(null);
       setListId(id);
       setTab('shop');
+    },
+    openTrip: (id) => {
+      setBlock(null);
+      setTripId(id);
     },
     openOrganizer: (message) => {
       setOrgInitial(message);
@@ -131,7 +137,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
-          {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} />}
+          {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
           {tab === 'family' && <FamilyView data={data} meId={meId} />}
           {tab === 'more' && (
             <>
@@ -195,6 +201,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </button>
         </div>
       </Sheet>
+      <TripSheet tripId={tripId} data={data} today={clock.date} meId={meId} onClose={() => setTripId(null)} />
       <OrganizerSheet open={orgOpen} initial={orgInitial} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); }} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>

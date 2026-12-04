@@ -1,5 +1,5 @@
 import type { Commitment, DateStr, ScheduledBlock } from '../model';
-import { addDays, daysBetween, DAY_MIN, toMin } from '../time';
+import { addDays, daysBetween, DAY_MIN, toMin, weekday } from '../time';
 import { overlaps } from '../intervals';
 import { assignCaregiver } from './assignCaregiver';
 import { memberName, occupy, type DayCtx, type PlanCtx } from './context';
@@ -9,6 +9,7 @@ export function commitmentOccursOn(c: Commitment, date: DateStr): boolean {
   if (c.date === date) return true;
   if (!c.repeatWeekly || date < c.date) return false;
   if (c.endDate && date > c.endDate) return false;
+  if (c.weekdays && c.weekdays.length > 0) return c.weekdays.includes(weekday(date));
   return daysBetween(c.date, date) % 7 === 0;
 }
 

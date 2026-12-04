@@ -52,6 +52,7 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     if (!t) return { ok: false, error: 'Esa tarea ya no existe' };
     if (!isUnassigned(t)) return { ok: false, error: 'Esa tarea ya está asignada' };
     if (owner.kind !== 'person' || !owner.canCare) return { ok: false, error: `${owner.name} no puede encargarse de tareas` };
+    if (t.candidates?.length && !t.candidates.includes(owner.id)) return { ok: false, error: `${owner.name} no está entre los responsables de esta tarea` };
     if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
     if (isAway(owner, p.date ?? today)) return { ok: false, error: `${owner.name} está fuera ese día` };
     const hasWindow = !!p.start && !!p.end && isValidTime(p.start) && isValidTime(p.end) && toMin(p.end) > toMin(p.start);
@@ -113,7 +114,9 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
   if (!p.date || !DATE.test(p.date)) return { ok: false, error: 'Falta el día' };
   const item: Commitment = {
     id: uid('cmt'), householdId: hid, memberId: care.memberId, title, icon, date: p.date, start: p.start, end: p.end,
-    repeatWeekly: !!p.repeatWeekly, travelBefore: Math.max(0, p.travelBefore | 0), travelAfter: Math.max(0, p.travelAfter | 0),
+    repeatWeekly: !!p.repeatWeekly,
+    weekdays: p.repeatWeekly && p.weekdays?.length ? [...new Set(p.weekdays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : undefined,
+    travelBefore: Math.max(0, p.travelBefore | 0), travelAfter: Math.max(0, p.travelAfter | 0),
     needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed || !!companion?.canCare,
     createdBy: by,
   };

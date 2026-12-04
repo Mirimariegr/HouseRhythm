@@ -5,7 +5,7 @@ import { remove, upsert } from '../store';
 import { Avatar, Toggle } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
-import { linkedList, notesFor, sourceOf } from './blockInfo';
+import { linkedList, linkedTrip, notesFor, sourceOf } from './blockInfo';
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -90,6 +90,29 @@ export function ChecklistPanel({ data, block }: { data: HouseData; block: Schedu
         <input id="check-text" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Llevar la cartilla…" />
         <button className="btn btn-ghost" onClick={add} disabled={!text.trim()}>+</button>
       </div>
+    </section>
+  );
+}
+
+/** Compra concreta vinculada a la tarea. */
+export function LinkedTripPanel({ data, block }: { data: HouseData; block: ScheduledBlock }) {
+  const ui = useUi();
+  const trip = linkedTrip(data, block);
+  if (!trip) return null;
+  const inc = trip.items.filter((i) => i.include);
+  const inCart = inc.filter((i) => i.bought).length;
+  return (
+    <section className="card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block font-bold">🛒 Compra en {trip.store}</span>
+          <span className="block text-sm muted">{trip.status === 'done' ? 'Terminada' : `${inc.length} productos${inCart ? ` · ${inCart} en el carro` : ''}`}</span>
+        </span>
+        <button className="btn btn-primary !min-h-10 text-sm" onClick={() => ui.openTrip(trip.id)}>{trip.status === 'done' ? 'Ver' : 'Abrir la lista'}</button>
+      </div>
+      {trip.status !== 'done' && inc.length > 0 && (
+        <p className="text-sm mt-2">{inc.slice(0, 6).map((i) => i.name).join(', ')}{inc.length > 6 ? '…' : ''}</p>
+      )}
     </section>
   );
 }

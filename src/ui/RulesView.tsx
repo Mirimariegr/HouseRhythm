@@ -9,19 +9,18 @@ import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Shee
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 
-type Tab = 'routine' | 'commitment' | 'task' | 'library';
+type Tab = 'fixed' | 'task' | 'library';
 
 export function RulesView({ data }: { data: HouseData }) {
   const ui = useUi();
   const { sorted, byId } = useMembers(data);
-  const [tab, setTab] = useState<Tab>('library');
+  const [tab, setTab] = useState<Tab>('fixed');
   const dayNames = (w: number[]) => (w.length === 0 || w.length === 7 ? 'Todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => w.includes(d)).map((d) => S.weekdaysShort[d]).join(' '));
 
   return (
     <div>
       <Segmented value={tab} onChange={setTab} options={[
-        { value: 'library', label: 'Biblioteca' }, { value: 'commitment', label: 'Hora fija' },
-        { value: 'routine', label: 'Rutinas' }, { value: 'task', label: 'Tareas' },
+        { value: 'library', label: 'Biblioteca' }, { value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tareas' },
       ]} />
 
       {tab === 'library' ? (
@@ -45,10 +44,11 @@ export function RulesView({ data }: { data: HouseData }) {
       ) : (
         <div className="flex flex-col gap-4">
           {[...sorted, undefined].map((m) => {
+            const routineItems = data.routines.filter((r) => r.memberId === m?.id).map((r) => ({ id: r.id, kind: 'routine' as const, sortKey: r.start, icon: r.icon, title: r.title, sub: `${r.start}–${r.end} · ${dayNames(r.weekdays)}${r.needsCare ? ` · con ${r.preferredCaregiverId ? byId.get(r.preferredCaregiverId)?.name : 'quien esté libre'}` : ''}` }));
+            const commitmentItems = data.commitments.filter((c) => c.memberId === m?.id).map((c) => ({ id: c.id, kind: 'commitment' as const, sortKey: c.start, icon: c.icon, title: c.title, sub: `${c.repeatWeekly ? (c.weekdays?.length ? dayNames(c.weekdays) : `Cada ${S.weekdaysLong[new Date(c.date).getUTCDay()]}`) + ` desde ${shortDate(c.date)}` : shortDate(c.date)} · ${c.start}–${c.end}` }));
             const items =
-              tab === 'routine' ? data.routines.filter((r) => r.memberId === m?.id).sort((a, b) => a.start.localeCompare(b.start)).map((r) => ({ id: r.id, icon: r.icon, title: r.title, sub: `${r.start}–${r.end} · ${dayNames(r.weekdays)}${r.needsCare ? ` · 🤝 ${r.preferredCaregiverId ? byId.get(r.preferredCaregiverId)?.name : 'quien esté libre'}` : ''}` }))
-              : tab === 'commitment' ? data.commitments.filter((c) => c.memberId === m?.id).sort((a, b) => b.date.localeCompare(a.date)).map((c) => ({ id: c.id, icon: c.icon, title: c.title, sub: `${c.repeatWeekly ? `Cada ${S.weekdaysLong[new Date(c.date).getUTCDay()]} desde ${shortDate(c.date)}` : shortDate(c.date)} · ${c.start}–${c.end}` }))
-              : data.tasks.filter((t) => t.memberId === m?.id).map((t) => ({ id: t.id, icon: t.icon, title: t.title, sub: `${t.durationMin} min · ${t.repeatWeekdays?.length ? dayNames(t.repeatWeekdays) : t.date ? shortDate(t.date) : 'esta semana'}${t.done ? ' · ✓ hecha' : ''}` }));
+              tab === 'fixed' ? [...commitmentItems, ...routineItems].sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+              : data.tasks.filter((t) => t.memberId === m?.id && !t.tripId).map((t) => ({ id: t.id, kind: 'task' as const, sortKey: '', icon: t.icon, title: t.title, sub: `${t.durationMin} min · ${t.repeatWeekdays?.length ? dayNames(t.repeatWeekdays) : t.date ? shortDate(t.date) : 'esta semana'}${t.done ? ' · ✓ hecha' : !t.memberId ? (t.assigneeId ? ` · ${byId.get(t.assigneeId)?.name}` : t.autoAssign ? ' · quien esté libre' : ' · sin asignar') : ''}` }));
             if (!items.length) return null;
             return (
               <section key={m?.id ?? 'house'}>
@@ -56,7 +56,7 @@ export function RulesView({ data }: { data: HouseData }) {
                 <ul className="flex flex-col gap-2">
                   {items.map((it) => (
                     <li key={it.id}>
-                      <button className="card w-full p-3 text-left flex items-center gap-3" onClick={() => ui.openEntry({ kind: tab, editId: it.id })}>
+                      <button className="card w-full p-3 text-left flex items-center gap-3" onClick={() => ui.openEntry({ kind: it.kind, editId: it.id })}>
                         <span className="text-xl">{it.icon ?? '•'}</span>
                         <span className="min-w-0"><span className="block font-semibold">{it.title}</span><span className="block text-xs muted">{it.sub}</span></span>
                       </button>
@@ -66,7 +66,7 @@ export function RulesView({ data }: { data: HouseData }) {
               </section>
             );
           })}
-          <button className="btn btn-primary" onClick={() => ui.openEntry({ kind: tab })}>+ {S.add} {S.kinds[tab].toLowerCase()}</button>
+          <button className="btn btn-primary" onClick={() => ui.openEntry({ kind: tab === 'task' ? 'task' : 'commitment' })}>+ {tab === 'task' ? 'Añadir tarea' : 'Añadir horario fijo'}</button>
         </div>
       )}
     </div>
@@ -103,7 +103,8 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
 
   return (
     <div>
-      <Segmented value={t.kind} onChange={(kind) => set({ kind })} options={(['commitment', 'routine', 'task'] as const).map((k) => ({ value: k, label: S.kinds[k] }))} />
+      <Segmented value={t.kind === 'task' ? 'task' : 'fixed'} onChange={(k) => set({ kind: k === 'task' ? 'task' : t.kind === 'routine' ? 'routine' : 'commitment' })}
+        options={[{ value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tarea' }]} />
       <Field label="Categoría">
         <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((c) => (

@@ -8,7 +8,7 @@ import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
-import { ChecklistPanel, LinkedListPanel, NotesPanel } from './NotesPanel';
+import { ChecklistPanel, LinkedListPanel, LinkedTripPanel, NotesPanel } from './NotesPanel';
 import { sourceOf } from './blockInfo';
 
 function creatorLine(data: HouseData, b: ScheduledBlock) {
@@ -62,6 +62,7 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
         <div className={`card p-3 text-sm font-semibold ${b.severity === 'conflict' ? 'conflict conflict-bg' : 'warn warn-bg'}`}>⚠️ {b.warning}</div>
       )}
 
+      <LinkedTripPanel data={data} block={b} />
       <LinkedListPanel data={data} block={b} />
       <NotesPanel data={data} block={b} meId={meId} />
       <ChecklistPanel data={data} block={b} />

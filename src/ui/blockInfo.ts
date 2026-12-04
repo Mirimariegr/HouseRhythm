@@ -22,6 +22,12 @@ export function linkedList(data: HouseData, b: ScheduledBlock): ShoppingList | u
   return src?.listId ? data.lists.find((l) => l.id === src.listId) : undefined;
 }
 
+export function linkedTrip(data: HouseData, b: ScheduledBlock) {
+  if (b.sourceType !== 'task') return undefined;
+  const t = data.tasks.find((x) => x.id === b.sourceId);
+  return t?.tripId ? data.trips.find((x) => x.id === t.tripId) : undefined;
+}
+
 export interface Badges {
   notes: number;
   openNotes: number;
@@ -33,10 +39,13 @@ export function badgesFor(data: HouseData, b: ScheduledBlock): Badges {
   const n = notesFor(data, b);
   const c = checklistOf(data, b);
   const l = linkedList(data, b);
+  const trip = linkedTrip(data, b);
   return {
     notes: n.length,
     openNotes: n.filter((x) => !x.resolved).length,
     check: c.length ? [c.filter((x) => x.done).length, c.length] : undefined,
-    list: l ? { icon: l.icon, pending: l.items.filter((i) => !i.checked).length } : undefined,
+    list: trip
+      ? { icon: '🛒', pending: trip.items.filter((i) => i.include && !i.bought).length }
+      : l ? { icon: l.icon, pending: l.items.filter((i) => !i.checked).length } : undefined,
   };
 }

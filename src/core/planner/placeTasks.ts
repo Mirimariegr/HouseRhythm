@@ -78,7 +78,8 @@ function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, m
   } else if (owner?.kind === 'person') {
     doers = isAway(owner, day.date) ? [] : [owner];
   } else {
-    doers = [...carersOn(plan, day.date)].sort(
+    const pool = task.candidates?.length ? carersOn(plan, day.date).filter((c) => task.candidates!.includes(c.id)) : carersOn(plan, day.date);
+    doers = [...pool].sort(
       (a, b) => (day.load.get(a.id) ?? 0) - (day.load.get(b.id) ?? 0) || a.order - b.order,
     );
   }

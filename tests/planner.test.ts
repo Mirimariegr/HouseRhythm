@@ -265,3 +265,25 @@ describe('inactivos, viajes y tareas sin asignar', () => {
     expect(plan.unplacedTasks.map((u) => u.task.id)).toEqual(['recados']);
   });
 });
+
+describe('horario fijo repetido y tareas automáticas', () => {
+  it('un horario fijo puede repetirse varios días de la semana', () => {
+    const plan = buildWeek(input({
+      members: [A],
+      commitments: [commitment('gym', 'ana', '2026-11-30', '18:00', '19:00', { repeatWeekly: true, weekdays: [1, 3, 5] })],
+    }));
+    const days = plan.days.filter((d) => d.blocks.some((b) => b.sourceId === 'gym')).map((d) => d.date);
+    expect(days).toEqual(['2026-11-30', '2026-12-02', '2026-12-04']);
+  });
+
+  it('una tarea automática va a quien esté libre, solo entre los responsables', () => {
+    const C = person('carla', 2);
+    const plan = buildWeek(input({
+      members: [A, B, C],
+      commitments: [commitment('turno', 'beto', '2026-12-01', '06:00', '22:00')],
+      tasks: [task('baño', 30, { date: '2026-12-01', autoAssign: true, candidates: ['beto', 'carla'] })],
+    }));
+    expect(plan.pendingTasks).toHaveLength(0);
+    expect(block(plan, '2026-12-01', 'baño').memberId).toBe('carla');
+  });
+});

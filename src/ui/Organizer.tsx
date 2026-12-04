@@ -32,7 +32,7 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
       id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority,
       inactive: !!m.inactive, away: (m.absences ?? []).map((a) => `${a.from}..${a.to}${a.note ? ` (${a.note})` : ''}`),
     })),
-    pending_tasks: plan.pendingTasks.map((t) => ({ id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null })),
+    pending_tasks: plan.pendingTasks.map((t) => ({ id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null, responsables: t.candidates?.map((c) => name(c)) ?? 'cualquier adulto' })),
     library: data.templates.map((t) => ({ name: t.name, kind: t.kind, start: t.start, end: t.end, durationMin: t.durationMin, member: name(t.memberId) })),
     week: plan.days.map((d) => ({
       date: d.date,

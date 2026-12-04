@@ -53,8 +53,8 @@ export function isAway(m: Pick<Member, 'inactive' | 'absences'> | undefined, dat
 }
 
 /** Tarea de la casa sin dueño ni responsable: espera a que alguien la asigne. */
-export function isUnassigned(t: Pick<Task, 'memberId' | 'assigneeId'>): boolean {
-  return !t.memberId && !t.assigneeId;
+export function isUnassigned(t: Pick<Task, 'memberId' | 'assigneeId' | 'autoAssign'>): boolean {
+  return !t.memberId && !t.assigneeId && !t.autoAssign;
 }
 
 export type TemplateKind = 'commitment' | 'routine' | 'task';
@@ -139,6 +139,8 @@ export interface Commitment extends Authored {
   start: Time;
   end: Time;
   repeatWeekly: boolean;
+  /** Días que se repite (0=domingo…6). Vacío o sin definir: el mismo día de la semana que `date`. */
+  weekdays?: number[];
   /** Última fecha en que se repite (incluida). */
   endDate?: DateStr;
   /** Fechas concretas en que no se hace (para compromisos semanales). */
@@ -185,6 +187,12 @@ export interface Task extends Authored {
   checklist?: CheckItem[];
   /** Lista de la compra (u otra) vinculada a la tarea. */
   listId?: Id;
+  /** Compra concreta vinculada a la tarea. */
+  tripId?: Id;
+  /** Sin responsable fijo: la app la da a quien esté libre (entre los candidatos). */
+  autoAssign?: boolean;
+  /** Quiénes pueden encargarse (vacío = cualquier adulto). */
+  candidates?: Id[];
 }
 
 export type NoteTarget = 'commitment' | 'routine' | 'task';
@@ -203,16 +211,24 @@ export interface Note {
   resolved: boolean;
 }
 
+export type Unit = 'ud' | 'kg' | 'g' | 'l' | 'ml' | 'paq';
+
 export interface ListItem {
   id: Id;
   name: string;
   category: string;
+  /** Texto libre antiguo («2», «1 kg»). Se mantiene para datos anteriores. */
   qty?: string;
+  /** Cantidad habitual y su unidad. */
+  amount?: number;
+  unit?: Unit;
   checked: boolean;
   addedBy?: Id;
+  /** No se compró la última vez: se propone en la próxima compra. */
+  carry?: boolean;
 }
 
-/** Lista compartida: la compra del súper, farmacia… */
+/** Lista de una tienda («la del normal», Kiwi…): los productos que soléis comprar allí. */
 export interface ShoppingList {
   id: Id;
   householdId: Id;
@@ -228,6 +244,60 @@ export interface Product {
   householdId: Id;
   name: string;
   category: string;
+  /** Unidad en la que suele comprarse. */
+  unit?: Unit;
+}
+
+/** Producto de una compra concreta. */
+export interface TripItem {
+  id: Id;
+  name: string;
+  category: string;
+  amount: number;
+  unit: Unit;
+  /** Se compra esta vez. */
+  include: boolean;
+  bought: boolean;
+  /** Precio pagado por la cantidad indicada (€). */
+  price?: number;
+  /** Viene de la compra anterior (no se compró). */
+  carried?: boolean;
+}
+
+/** Una compra concreta: una lista de tienda en un día, editable solo para esa vez. */
+export interface ShoppingTrip {
+  id: Id;
+  householdId: Id;
+  /** Lista de tienda de la que sale. */
+  listId: Id;
+  store: string;
+  date: DateStr;
+  status: 'planned' | 'done';
+  items: TripItem[];
+  /** Tarea de la agenda vinculada («Compra en Kiwi»). */
+  taskId?: Id;
+  createdBy?: string;
+  finishedAt?: string;
+  finishedBy?: string;
+}
+
+/** Un precio pagado: producto, tienda, fecha y precio por kg / l / unidad. */
+export interface PriceRecord {
+  id: Id;
+  householdId: Id;
+  product: string;
+  category: string;
+  store: string;
+  date: DateStr;
+  /** Precio pagado (€) por amount + unit. */
+  price: number;
+  amount: number;
+  unit: Unit;
+  /** Precio por unidad base (€/kg, €/l, €/ud o €/paquete). */
+  unitPrice: number;
+  baseUnit: 'kg' | 'l' | 'ud' | 'paq';
+  tripId?: Id;
+  by?: string;
 }
 
 export type Level = 'fixed' | 'priorityRoutine' | 'routine' | 'flexible' | 'travel';
@@ -285,8 +355,10 @@ export interface HouseData {
   notes: Note[];
   lists: ShoppingList[];
   products: Product[];
+  trips: ShoppingTrip[];
+  prices: PriceRecord[];
 }
 
 export type CollectionName =
   | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
-  | 'notes' | 'lists' | 'products';
+  | 'notes' | 'lists' | 'products' | 'trips' | 'prices';

@@ -18,7 +18,7 @@ export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
       if (!h) return null;
       const out: HouseData = {
         household: { id: h.id, name: h.name, timezone: h.timezone, weekStartsOn: h.week_starts_on, bufferMin: h.buffer_min },
-        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [],
+        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [],
       };
       const results = await Promise.all(COLLECTIONS.map((c) => db.from(c).select('data').eq('household_id', householdId)));
       results.forEach((r, i) => {

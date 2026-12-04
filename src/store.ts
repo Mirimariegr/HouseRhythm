@@ -160,7 +160,7 @@ export async function createHouse(input: NewHouse) {
 export function emptyHouse(h: Household): HouseData {
   return {
     household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [],
-    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id),
+    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [],
   };
 }
 
@@ -189,6 +189,8 @@ export async function replaceAll(incoming: HouseData) {
     notes: fix(incoming.notes),
     lists: fix(incoming.lists),
     products: fix(incoming.products),
+    trips: fix(incoming.trips),
+    prices: fix(incoming.prices),
   };
   await track(repo!.replaceAll(data));
   await attach(repo!);

@@ -404,20 +404,6 @@
    "done": false,
    "doneDates": [],
    "createdBy": "m-miranda"
-  },
-  {
-   "id": "k-compra",
-   "householdId": "h-ejemplo",
-   "title": "Hacer la compra",
-   "icon": "🛒",
-   "assigneeId": "m-cristian",
-   "durationMin": 45,
-   "date": "2026-12-03",
-   "windowStart": "08:00",
-   "windowEnd": "12:30",
-   "done": false,
-   "listId": "l-super",
-   "createdBy": "m-miranda"
   }
  ],
  "notes": [
@@ -444,38 +430,90 @@
      "id": "i1",
      "name": "Leche",
      "category": "Lácteos y huevos",
-     "qty": "2",
-     "checked": false,
-     "addedBy": "m-miranda"
+     "amount": 2,
+     "unit": "l",
+     "checked": false
     },
     {
      "id": "i2",
      "name": "Plátanos",
      "category": "Fruta y verdura",
-     "checked": false,
-     "addedBy": "m-miranda"
+     "amount": 1,
+     "unit": "kg",
+     "checked": false
     },
     {
      "id": "i3",
      "name": "Pollo",
      "category": "Carne y pescado",
-     "qty": "1 kg",
-     "checked": false,
-     "addedBy": "m-cristian"
+     "amount": 1,
+     "unit": "kg",
+     "checked": false
     },
     {
      "id": "i4",
      "name": "Pienso perro",
      "category": "Mascotas",
-     "checked": false,
-     "addedBy": "m-miranda"
+     "amount": 1,
+     "unit": "paq",
+     "checked": false
     },
     {
      "id": "i5",
      "name": "Papel higiénico",
      "category": "Limpieza",
-     "checked": false,
-     "addedBy": "m-cristian"
+     "amount": 1,
+     "unit": "paq",
+     "checked": false
+    },
+    {
+     "id": "i7",
+     "name": "Huevos",
+     "category": "Lácteos y huevos",
+     "amount": 12,
+     "unit": "ud",
+     "checked": false
+    },
+    {
+     "id": "i8",
+     "name": "Pan",
+     "category": "Panadería",
+     "amount": 1,
+     "unit": "ud",
+     "checked": false
+    }
+   ]
+  },
+  {
+   "id": "l-kiwi",
+   "householdId": "h-ejemplo",
+   "name": "Kiwi",
+   "icon": "🥝",
+   "order": 1,
+   "items": [
+    {
+     "id": "k1",
+     "name": "Leche",
+     "category": "Lácteos y huevos",
+     "amount": 2,
+     "unit": "l",
+     "checked": false
+    },
+    {
+     "id": "k2",
+     "name": "Plátanos",
+     "category": "Fruta y verdura",
+     "amount": 1,
+     "unit": "kg",
+     "checked": false
+    },
+    {
+     "id": "k3",
+     "name": "Café",
+     "category": "Despensa",
+     "amount": 500,
+     "unit": "g",
+     "checked": false
     }
    ]
   },
@@ -484,17 +522,112 @@
    "householdId": "h-ejemplo",
    "name": "Farmacia",
    "icon": "💊",
-   "order": 1,
+   "order": 2,
    "items": [
     {
      "id": "i6",
      "name": "Ibuprofeno",
      "category": "Farmacia",
-     "checked": false,
-     "addedBy": "m-miranda"
+     "amount": 1,
+     "unit": "paq",
+     "checked": false
     }
    ]
   }
  ],
- "products": []
+ "products": [],
+ "prices": [
+  {
+   "id": "p1",
+   "householdId": "h-ejemplo",
+   "product": "Leche",
+   "category": "Lácteos y huevos",
+   "store": "Supermercado",
+   "date": "2026-11-08",
+   "price": 2.3,
+   "amount": 2,
+   "unit": "l",
+   "unitPrice": 1.15,
+   "baseUnit": "l"
+  },
+  {
+   "id": "p2",
+   "householdId": "h-ejemplo",
+   "product": "Leche",
+   "category": "Lácteos y huevos",
+   "store": "Kiwi",
+   "date": "2026-11-14",
+   "price": 1.98,
+   "amount": 2,
+   "unit": "l",
+   "unitPrice": 0.99,
+   "baseUnit": "l"
+  },
+  {
+   "id": "p3",
+   "householdId": "h-ejemplo",
+   "product": "Leche",
+   "category": "Lácteos y huevos",
+   "store": "Supermercado",
+   "date": "2026-11-22",
+   "price": 2.4,
+   "amount": 2,
+   "unit": "l",
+   "unitPrice": 1.2,
+   "baseUnit": "l"
+  },
+  {
+   "id": "p4",
+   "householdId": "h-ejemplo",
+   "product": "Leche",
+   "category": "Lácteos y huevos",
+   "store": "Kiwi",
+   "date": "2026-11-28",
+   "price": 2.1,
+   "amount": 2,
+   "unit": "l",
+   "unitPrice": 1.05,
+   "baseUnit": "l"
+  },
+  {
+   "id": "p5",
+   "householdId": "h-ejemplo",
+   "product": "Plátanos",
+   "category": "Fruta y verdura",
+   "store": "Supermercado",
+   "date": "2026-11-22",
+   "price": 1.89,
+   "amount": 1,
+   "unit": "kg",
+   "unitPrice": 1.89,
+   "baseUnit": "kg"
+  },
+  {
+   "id": "p6",
+   "householdId": "h-ejemplo",
+   "product": "Plátanos",
+   "category": "Fruta y verdura",
+   "store": "Kiwi",
+   "date": "2026-11-28",
+   "price": 1.49,
+   "amount": 1,
+   "unit": "kg",
+   "unitPrice": 1.49,
+   "baseUnit": "kg"
+  },
+  {
+   "id": "p7",
+   "householdId": "h-ejemplo",
+   "product": "Pollo",
+   "category": "Carne y pescado",
+   "store": "Supermercado",
+   "date": "2026-11-22",
+   "price": 6.5,
+   "amount": 1,
+   "unit": "kg",
+   "unitPrice": 6.5,
+   "baseUnit": "kg"
+  }
+ ],
+ "trips": []
 }

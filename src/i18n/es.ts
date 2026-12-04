@@ -6,7 +6,7 @@ export const es = {
   weekdaysLong: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   levels: { fixed: 'Fijo', priorityRoutine: 'Rutina', routine: 'Rutina', flexible: 'Flexible', travel: 'Trayecto' },
-  kinds: { commitment: 'Hora fija', routine: 'Se repite', task: 'Cuando haya hueco' },
+  kinds: { commitment: 'Horario fijo', routine: 'Horario fijo', task: 'Tarea' },
   kindHelp: {
     commitment: 'Tiene día y hora: trabajo, reunión, cita, clase. Puede repetirse cada semana.',
     routine: 'Pasa a la misma hora casi todos los días: paseos, comidas…',
