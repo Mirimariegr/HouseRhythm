@@ -4,6 +4,7 @@ import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
 import { ConfirmButton, Field, MemberPicker } from './controls';
 import { replayTour } from './Tour';
+import { SetPasswordView } from './Onboarding';
 import { useMembers } from './ctx';
 
 export async function loadExample() {
@@ -79,6 +80,10 @@ export function SettingsView({ data }: { data: HouseData }) {
             <button className="btn btn-ghost w-full mb-2" onClick={linkMe}>Vincular mi cuenta a mi miembro</button>
           )}
           <p className="text-sm muted">Para invitar a alguien, ve a la pestaña Familia.</p>
+          <details className="mt-3">
+            <summary className="btn btn-ghost w-full cursor-pointer list-none">Cambiar la contraseña</summary>
+            <div className="pt-3"><SetPasswordView email={app.userEmail} inline /></div>
+          </details>
           <button className="btn btn-ghost w-full mt-3" onClick={() => void signOut()}>Cerrar sesión</button>
         </section>
       ) : (

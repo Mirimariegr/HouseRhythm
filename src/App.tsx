@@ -13,7 +13,7 @@ import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
 import { NewsSheet, newsFor } from './ui/News';
 import { NowView } from './ui/NowView';
-import { AuthView, ClaimView, Onboarding } from './ui/Onboarding';
+import { AuthView, ClaimView, Onboarding, SetPasswordView } from './ui/Onboarding';
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
@@ -25,6 +25,7 @@ export function App() {
   if (app.status === 'loading') return <Center>Cargando…</Center>;
   if (app.status === 'error') return <Center><p className="conflict font-semibold">{app.error}</p><button className="btn btn-ghost mt-4" onClick={() => location.reload()}>Reintentar</button></Center>;
   if (app.status === 'auth') return <AuthView />;
+  if (app.status === 'setPassword') return <SetPasswordView email={app.userEmail} recovering={app.recovering} />;
   if (app.status === 'claim' && app.data) return <ClaimView data={app.data} />;
   if (app.status === 'onboarding' || !app.data) return <Onboarding />;
   return <Main data={app.data} meId={app.meId} saving={app.saving > 0} />;

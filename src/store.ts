@@ -6,7 +6,7 @@ import { clearLocal, localRepo } from './data/localRepo';
 import { hasSupabase, supabase } from './data/supabaseClient';
 import { createHousehold, findHousehold, supabaseRepo } from './data/supabaseRepo';
 
-export type Status = 'loading' | 'auth' | 'onboarding' | 'claim' | 'ready' | 'error';
+export type Status = 'loading' | 'auth' | 'setPassword' | 'onboarding' | 'claim' | 'ready' | 'error';
 
 export interface AppState {
   status: Status;
@@ -18,6 +18,8 @@ export interface AppState {
   /** Miembro que usa este dispositivo. */
   meId: string | null;
   saving: number;
+  /** Cambiando la contraseña desde el enlace de recuperación. */
+  recovering?: boolean;
 }
 
 const ME_KEY = 'houserhythm:me';
@@ -97,23 +99,44 @@ export async function init() {
       await attach(localRepo());
       return;
     }
-    const { data } = await supabase.auth.getSession();
+    const resetting = new URLSearchParams(location.search).has('reset');
     supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && state.status === 'auth' && session) void afterLogin(session.user.id, session.user.email);
+      // Enlace de «he olvidado la contraseña»: pedir una nueva.
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        set({ status: 'setPassword', userId: session.user.id, userEmail: session.user.email, recovering: true });
+        return;
+      }
+      if (event === 'SIGNED_IN' && state.status === 'auth' && session) void afterLogin(session.user.id, session.user.email, hasPassword(session.user));
       if (event === 'SIGNED_OUT') set({ status: 'auth', data: null, userId: undefined, userEmail: undefined });
     });
+    const { data } = await supabase.auth.getSession();
     if (!data.session) {
       set({ status: 'auth' });
       return;
     }
-    await afterLogin(data.session.user.id, data.session.user.email);
+    // Viene del enlace de «he olvidado la contraseña»: pedir una nueva.
+    if (resetting || location.hash.includes('type=recovery') || state.status === 'setPassword') {
+      set({ status: 'setPassword', userId: data.session.user.id, userEmail: data.session.user.email, recovering: true });
+      return;
+    }
+    await afterLogin(data.session.user.id, data.session.user.email, hasPassword(data.session.user));
   } catch (e) {
     set({ status: 'error', error: (e as Error).message });
   }
 }
 
-async function afterLogin(userId: string, email?: string) {
+/** ¿Esta cuenta ya tiene contraseña? (lo guardamos en los metadatos al crearla o al entrar con ella) */
+function hasPassword(user: { user_metadata?: Record<string, unknown> }): boolean {
+  return user.user_metadata?.has_password === true;
+}
+
+async function afterLogin(userId: string, email?: string, withPassword = true) {
   set({ userId, userEmail: email, status: 'loading' });
+  // Quien entró sin contraseña (enlace por correo o invitación) crea una antes de seguir.
+  if (!withPassword) {
+    set({ status: 'setPassword', recovering: false });
+    return;
+  }
   try {
     const params = new URLSearchParams(location.search);
     const invite = params.get('invite');
@@ -279,4 +302,46 @@ export function dismiss(meId: string, ids: string[]) {
   ids.forEach((i) => all.add(i));
   safeSet(`houserhythm:dismissed:${meId}`, JSON.stringify([...all].slice(-500)));
   set({});
+}
+
+/* ---------- Cuenta con contraseña ---------- */
+
+export async function signInWithPassword(email: string, password: string) {
+  const { data, error } = await supabase!.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message.includes('Invalid login') ? 'Email o contraseña incorrectos.' : error.message.includes('not confirmed') ? 'Confirma primero tu email: te enviamos un correo al crear la cuenta.' : error.message);
+  if (!hasPassword(data.user)) await supabase!.auth.updateUser({ data: { has_password: true } });
+  await afterLogin(data.user.id, data.user.email, true);
+}
+
+/** Crea la cuenta. Devuelve true si hay que confirmar el email antes de entrar. */
+export async function signUp(email: string, password: string): Promise<boolean> {
+  const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { has_password: true }, emailRedirectTo: location.href } });
+  if (error) throw new Error(error.message.includes('already registered') ? 'Ya hay una cuenta con ese email. Entra con tu contraseña o pide un enlace.' : error.message);
+  if (data.session) {
+    await afterLogin(data.session.user.id, data.session.user.email, true);
+    return false;
+  }
+  return true;
+}
+
+export async function sendResetLink(email: string) {
+  const { error } = await supabase!.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${location.pathname}?reset=1` });
+  if (error) throw new Error(error.message);
+}
+
+export async function sendMagicLink(email: string) {
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
+  if (error) throw new Error(error.message);
+}
+
+/** Guarda la contraseña y sigue entrando en la app. */
+export async function setPassword(password: string) {
+  const { data, error } = await supabase!.auth.updateUser({ password, data: { has_password: true } });
+  if (error) throw new Error(error.message.includes('different from the old') ? 'La nueva contraseña tiene que ser distinta de la anterior.' : error.message);
+  if (location.hash.includes('type=recovery') || location.search.includes('reset=1')) {
+    const params = new URLSearchParams(location.search);
+    params.delete('reset');
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+  }
+  if (state.status === 'setPassword') await afterLogin(data.user.id, data.user.email, true);
 }

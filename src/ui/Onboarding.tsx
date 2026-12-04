@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { supabase } from '../data/supabaseClient';
-import { claimMember, createHouse, useApp } from '../store';
+import { claimMember, createHouse, sendMagicLink, sendResetLink, setPassword, signInWithPassword, signUp, useApp } from '../store';
 import { Avatar } from './controls';
 import { MemberFields, newMemberDraft, type MemberDraft } from './FamilyView';
 import { loadExample } from './SettingsView';
@@ -197,31 +197,149 @@ function SignOutLink() {
   );
 }
 
+type AuthMode = 'login' | 'signup' | 'forgot' | 'magic';
+
+/** Entrar con email y contraseña (o crear cuenta, recuperar contraseña o pedir un enlace). */
 export function AuthView() {
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [err, setErr] = useState('');
   const invited = new URLSearchParams(location.search).has('invite');
-  const send = async () => {
+  const [mode, setMode] = useState<AuthMode>(invited ? 'signup' : 'login');
+  const [email, setEmail] = useState('');
+  const [password, setPw] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [sent, setSent] = useState('');
+  const go = async (fn: () => Promise<unknown>) => {
     setErr('');
-    const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
-    if (error) setErr(error.message);
-    else setSent(true);
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
+  const emailOk = /.+@.+\..+/.test(email.trim());
+  const pwOk = password.length >= 6;
+  const titles: Record<AuthMode, string> = {
+    login: invited ? 'Te han invitado a una familia' : 'Entra en HouseRhythm',
+    signup: invited ? 'Crea tu cuenta para unirte' : 'Crea tu cuenta',
+    forgot: 'Recuperar la contraseña',
+    magic: 'Entrar con un enlace',
+  };
+
+  if (sent) {
+    return (
+      <Shell>
+        <div className="mb-4"><Logo size={44} /></div>
+        <h1 className="text-2xl font-bold mb-2">Revisa tu correo</h1>
+        <p className="muted mb-6">{sent}</p>
+        <p className="text-sm muted mb-4">Si no lo ves en un par de minutos, mira en spam.</p>
+        <button className="btn btn-ghost w-full" onClick={() => { setSent(''); setMode('login'); }}>Volver</button>
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
       <div className="mb-4"><Logo size={44} /></div>
-      <h1 className="text-2xl font-bold mb-1">{invited ? 'Te han invitado a una familia' : 'HouseRhythm'}</h1>
-      <p className="muted mb-6">Entra con tu email. Te mandamos un enlace: lo pulsas y ya estás dentro, sin contraseñas.</p>
-      {sent ? (
-        <div className="panel p-4">Revisa tu correo y abre el enlace en este mismo móvil.</div>
-      ) : (
-        <>
-          <input id="email" type="email" className="field mb-3" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" autoComplete="email" />
-          <button className="btn btn-primary w-full" disabled={!email.includes('@')} onClick={send}>Enviarme el enlace</button>
-          {err && <p className="conflict text-sm mt-2">{err}</p>}
-        </>
-      )}
+      <h1 className="text-2xl font-bold mb-1">{titles[mode]}</h1>
+      <p className="muted mb-6">
+        {mode === 'login' && 'Con tu email y tu contraseña.'}
+        {mode === 'signup' && 'Solo necesitas un email y una contraseña de al menos 6 caracteres.'}
+        {mode === 'forgot' && 'Te mandamos un enlace para que pongas una contraseña nueva.'}
+        {mode === 'magic' && 'Te mandamos un enlace: lo abres y entras. Después te pediremos crear una contraseña.'}
+      </p>
+      <form className="flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        if (mode === 'login') void go(() => signInWithPassword(email.trim(), password));
+        if (mode === 'signup') void go(async () => { if (await signUp(email.trim(), password)) setSent(`Te hemos enviado un correo a ${email.trim()} para confirmar la cuenta. Ábrelo en este móvil y entrarás directamente.`); });
+        if (mode === 'forgot') void go(async () => { await sendResetLink(email.trim()); setSent(`Te hemos enviado un enlace a ${email.trim()} para poner una contraseña nueva.`); });
+        if (mode === 'magic') void go(async () => { await sendMagicLink(email.trim()); setSent(`Te hemos enviado un enlace a ${email.trim()}. Ábrelo en este móvil.`); });
+      }}>
+        <label className="text-sm font-semibold">Email
+          <input id="email" type="email" className="field mt-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" autoComplete="email" inputMode="email" autoCapitalize="none" />
+        </label>
+        {(mode === 'login' || mode === 'signup') && (
+          <label className="text-sm font-semibold">Contraseña
+            <span className="relative block mt-1">
+              <input id="password" type={show ? 'text' : 'password'} className="field pr-20" value={password} onChange={(e) => setPw(e.target.value)}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder={mode === 'signup' ? 'Mínimo 6 caracteres' : ''} />
+              <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-sm font-semibold px-2 py-1" style={{ color: 'var(--brand)' }} onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Ver'}</button>
+            </span>
+          </label>
+        )}
+        {err && <p className="conflict text-sm font-semibold">{err}</p>}
+        <button type="submit" className="btn btn-primary w-full mt-1" disabled={busy || !emailOk || ((mode === 'login' || mode === 'signup') && !pwOk)}>
+          {busy ? 'Un momento…' : mode === 'login' ? 'Entrar' : mode === 'signup' ? 'Crear cuenta' : 'Enviarme el enlace'}
+        </button>
+      </form>
+      <div className="flex flex-col items-center gap-2 mt-6 text-sm">
+        {mode === 'login' && (
+          <>
+            <button className="underline" onClick={() => setMode('forgot')}>He olvidado la contraseña</button>
+            <button className="underline" onClick={() => setMode('signup')}>No tengo cuenta: crear una</button>
+            <button className="underline muted" onClick={() => setMode('magic')}>Aún no tengo contraseña: entrar con un enlace</button>
+          </>
+        )}
+        {mode !== 'login' && <button className="underline" onClick={() => setMode('login')}>Ya tengo cuenta: entrar</button>}
+      </div>
+    </Shell>
+  );
+}
+
+/** Crear (o cambiar) la contraseña. Aparece a quien entró sin ella o desde el enlace de recuperación. */
+export function SetPasswordView({ email, recovering, inline }: { email?: string; recovering?: boolean; inline?: boolean }) {
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState(false);
+  const valid = pw.length >= 6 && pw === pw2;
+  const body = (
+    <form className="flex flex-col gap-3" onSubmit={async (e) => {
+      e.preventDefault();
+      if (!valid) return;
+      setBusy(true);
+      setErr('');
+      try {
+        await setPassword(pw);
+        setOk(true);
+        setPw('');
+        setPw2('');
+      } catch (er) {
+        setErr((er as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    }}>
+      <input type="email" autoComplete="username" value={email ?? ''} readOnly hidden />
+      <label className="text-sm font-semibold">{recovering ? 'Contraseña nueva' : 'Contraseña'}
+        <input id="new-password" type={show ? 'text' : 'password'} className="field mt-1" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="Mínimo 6 caracteres" />
+      </label>
+      <label className="text-sm font-semibold">Repítela
+        <input id="new-password-2" type={show ? 'text' : 'password'} className="field mt-1" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
+      </label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar</label>
+      {pw2 && pw !== pw2 && <p className="text-sm warn font-semibold">No coinciden.</p>}
+      {pw && pw.length < 6 && <p className="text-sm muted">Necesita al menos 6 caracteres.</p>}
+      {err && <p className="conflict text-sm font-semibold">{err}</p>}
+      {ok && <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>Contraseña guardada.</p>}
+      <button type="submit" className="btn btn-primary w-full" disabled={!valid || busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</button>
+    </form>
+  );
+  if (inline) return body;
+  return (
+    <Shell>
+      <div className="mb-4"><Logo size={44} /></div>
+      <h1 className="text-2xl font-bold mb-1">{recovering ? 'Pon una contraseña nueva' : 'Crea tu contraseña'}</h1>
+      <p className="muted mb-6">{recovering ? 'Elige una contraseña nueva para tu cuenta.' : 'Así la próxima vez entrarás con tu email y tu contraseña, sin esperar correos.'}{email ? ` Cuenta: ${email}.` : ''}</p>
+      {body}
+      <p className="text-xs muted mt-6 text-center">
+        <button className="underline" onClick={() => void supabase!.auth.signOut()}>Cerrar sesión</button>
+      </p>
     </Shell>
   );
 }
