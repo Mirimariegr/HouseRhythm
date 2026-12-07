@@ -1,4 +1,5 @@
-import type { Member, ScheduledBlock } from '../core/model';
+import type { ActivityLog, Member, ScheduledBlock } from '../core/model';
+import { logLabel } from './logs';
 import { fmt } from '../core/time';
 import { S } from '../i18n';
 import { Avatar } from './controls';
@@ -20,10 +21,12 @@ interface Props {
   onToggleDone?: () => void;
   /** Aceptar la hora sugerida (tareas). */
   onAccept?: () => void;
+  /** Cómo fue (si ya se registró). */
+  log?: ActivityLog;
 }
 
 /** Una fila de la agenda: hora en mono, punto del miembro en la línea de tiempo y la tarjeta. */
-export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, onOpen, onToggleDone, onAccept }: Props) {
+export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, onOpen, onToggleDone, onAccept, log }: Props) {
   const member = byId.get(b.memberId);
   const carer = b.caregiverId ? byId.get(b.caregiverId) : undefined;
   const iCare = !!viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
@@ -52,6 +55,12 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
           )}
         </div>
         <div className="min-w-0 flex-1">
+          {log && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 mb-1 mr-1"
+              style={{ background: log.status === 'skipped' ? 'var(--conflict-bg)' : 'var(--brand-soft)', color: log.status === 'skipped' ? 'var(--conflict)' : 'var(--brand)' }}>
+              {log.status === 'skipped' ? '✕' : '✓'} {logLabel(log)}
+            </span>
+          )}
           {b.suggested && (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 mb-1 mr-1" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>Sugerencia</span>
           )}

@@ -22,6 +22,8 @@ export interface ProposedBlock {
   reason: string;
   /** Si viene, la propuesta ASIGNA esta tarea pendiente (sin asignar) a memberId en vez de crear una nueva. */
   taskId?: string | null;
+  /** Si viene, la propuesta CAMBIA el horario de este elemento existente (horario fijo, rutina o tarea). */
+  changeId?: string | null;
 }
 
 export interface OrganizerReply {
@@ -46,6 +48,8 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
   const members = new Map<string, Member>(data.members.map((m) => [m.id, m]));
   const owner = members.get(p.memberId);
   if (!owner) return { ok: false, error: 'No conozco a ese miembro' };
+
+  if (p.changeId) return changeExisting(p, data);
 
   if (p.taskId) {
     const t = data.tasks.find((x) => x.id === p.taskId);
@@ -121,4 +125,39 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     createdBy: by,
   };
   return { ok: true, coll: 'commitments', item };
+}
+
+const validWeekdays = (w?: number[]) => [...new Set((w ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+
+/** Cambio de horario de algo que ya existe (nunca borra; la persona lo confirma). */
+function changeExisting(p: ProposedBlock, data: HouseData): Converted {
+  const times = !!p.start && !!p.end;
+  if (times && (!isValidTime(p.start!) || !isValidTime(p.end!) || toMin(p.end!) <= toMin(p.start!))) return { ok: false, error: 'Horas no válidas' };
+  if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+  const c = data.commitments.find((x) => x.id === p.changeId);
+  if (c) {
+    const wd = validWeekdays(p.weekdays);
+    return { ok: true, coll: 'commitments', item: { ...c, start: times ? p.start! : c.start, end: times ? p.end! : c.end, weekdays: c.repeatWeekly && wd.length ? wd : c.weekdays, date: !c.repeatWeekly && p.date ? p.date : c.date } };
+  }
+  const r = data.routines.find((x) => x.id === p.changeId);
+  if (r) {
+    const wd = validWeekdays(p.weekdays);
+    return { ok: true, coll: 'routines', item: { ...r, start: times ? p.start! : r.start, end: times ? p.end! : r.end, weekdays: wd.length ? wd : r.weekdays } };
+  }
+  const t = data.tasks.find((x) => x.id === p.changeId);
+  if (t) {
+    return { ok: true, coll: 'tasks', item: { ...t, windowStart: times ? p.start! : t.windowStart, windowEnd: times ? p.end! : t.windowEnd, date: p.date ?? t.date, weekOf: p.date ? undefined : t.weekOf, accepted: false } };
+  }
+  return { ok: false, error: 'Ya no existe' };
+}
+
+/** Texto «antes → después» de un cambio propuesto. */
+export function describeChange(p: ProposedBlock, data: HouseData): string | undefined {
+  if (!p.changeId) return undefined;
+  const c = data.commitments.find((x) => x.id === p.changeId);
+  const r = data.routines.find((x) => x.id === p.changeId);
+  const t = data.tasks.find((x) => x.id === p.changeId);
+  const before = c ? `${c.start}–${c.end}` : r ? `${r.start}–${r.end}` : t ? `franja ${t.windowStart}–${t.windowEnd}` : '';
+  const after = p.start && p.end ? (t ? `franja ${p.start}–${p.end}` : `${p.start}–${p.end}`) : before;
+  return `${before} → ${after}`;
 }

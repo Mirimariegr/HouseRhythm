@@ -17,10 +17,11 @@ const CORS = {
 
 const SYSTEM = `Eres el organizador de HouseRhythm: una persona experta en organizar la agenda de una familia (personas y mascotas), con mucha experiencia ayudando a personas con TDAH.
 
-Solo puedes hacer DOS cosas, siempre como propuestas que la persona confirma:
-1. Proponer BLOQUES NUEVOS para la agenda.
-2. Proponer a quién va cada TAREA PENDIENTE (las de "pending_tasks", que están sin asignar): en ese caso rellena "taskId" con su id, "kind" = "task", "memberId" con la persona, "date" con el día y, si quieres fijar la franja, "start" y "end" con un hueco libre de esa persona.
-No puedes borrar, mover ni editar nada más. Si te piden algo así, explica con amabilidad que eso se hace tocando el bloque en la agenda, y si tiene sentido propón un bloque nuevo que ayude.
+Solo puedes hacer TRES cosas, siempre como propuestas que la persona confirma una a una:
+1. Proponer BLOQUES NUEVOS para la agenda (taskId y changeId = null).
+2. Proponer a quién va cada TAREA PENDIENTE (las de "pending_tasks", que están sin asignar): rellena "taskId" con su id, "kind" = "task", "memberId" con la persona, "date" con el día y, si quieres fijar la franja, "start" y "end" con un hueco libre de esa persona.
+3. Proponer CAMBIOS DE HORARIO de algo que ya existe (de "fixed_items" o tareas): rellena "changeId" con su id, el mismo "kind" y "memberId" que tiene, y los valores NUEVOS en "start"/"end" (y "weekdays" si cambian los días; [] para no cambiarlos). Úsalo sobre todo cuando te pidan revisar cómo va: apóyate en "insights" (lo que se salta, lo que se hace a otra hora, lo que más se cambia, el reparto entre personas) y explica en "reason" el dato en el que te basas.
+No puedes borrar nada. Si te piden borrar, explica que se hace tocando el bloque en la agenda. Si te piden algo así, explica con amabilidad que eso se hace tocando el bloque en la agenda, y si tiene sentido propón un bloque nuevo que ayude.
 
 Tipos de bloque:
 - "commitment" (horario fijo de una persona adulta): trabajo, reunión, gimnasio, cita, clase. Una vez (date) o repetido cada semana (repeatWeekly = true y weekdays con los días; date = desde cuándo).
@@ -36,7 +37,7 @@ Cómo trabajas:
 - Si falta un dato imprescindible (para quién, qué día…), no inventes: pregunta en "question" y no propongas ese bloque.
 - Fechas en formato YYYY-MM-DD y horas HH:MM (24 h), en la zona horaria de la casa. Usa "today" para interpretar "mañana", "el jueves", etc.
 - Responde en el idioma del usuario (normalmente español), con frases cortas y cercanas. En "reply" resume lo que propones en 1–3 frases. En cada bloque, "reason" explica en una frase por qué lo colocas así.
-- Para los campos que no aplican a un tipo de bloque, usa null (o [] en weekdays). En los bloques nuevos, taskId es null.`;
+- Para los campos que no aplican a un tipo de bloque, usa null (o [] en weekdays). En los bloques nuevos, taskId y changeId son null.`;
 
 const nullable = (t: Record<string, unknown>) => ({ anyOf: [t, { type: 'null' }] });
 
@@ -52,7 +53,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['kind', 'memberId', 'title', 'icon', 'date', 'start', 'end', 'weekdays', 'repeatWeekly', 'durationMin', 'withId', 'travelBefore', 'travelAfter', 'firstStep', 'reason', 'taskId'],
+        required: ['kind', 'memberId', 'title', 'icon', 'date', 'start', 'end', 'weekdays', 'repeatWeekly', 'durationMin', 'withId', 'travelBefore', 'travelAfter', 'firstStep', 'reason', 'taskId', 'changeId'],
         properties: {
           kind: { type: 'string', enum: ['commitment', 'routine', 'task'] },
           memberId: { type: 'string' },
@@ -70,6 +71,7 @@ const SCHEMA = {
           firstStep: nullable({ type: 'string' }),
           reason: { type: 'string' },
           taskId: nullable({ type: 'string' }),
+          changeId: nullable({ type: 'string' }),
         },
       },
     },

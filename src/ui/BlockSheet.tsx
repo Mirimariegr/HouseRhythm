@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Commitment, HouseData, RoutineException, ScheduledBlock } from '../core/model';
 import { uid } from '../core/ids';
 import { canMove } from '../core/moveBlock';
-import { fmt, isValidTime, toMin } from '../core/time';
+import { fmt, isValidTime, nowIn, toMin } from '../core/time';
 import { dayLabel, S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
@@ -10,6 +10,7 @@ import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
+import { HowItWent } from './HowItWent';
 import { ChecklistPanel, LinkedListPanel, LinkedTripPanel, NotesPanel } from './NotesPanel';
 import { sourceOf } from './blockInfo';
 
@@ -68,6 +69,9 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
         <div className={`card p-3 text-sm font-semibold ${b.severity === 'conflict' ? 'conflict conflict-bg' : 'warn warn-bg'}`}>⚠️ {b.warning}</div>
       )}
 
+      {b.level !== 'travel' && !(b.sourceType === 'task') && (b.date < nowIn(data.household.timezone).date || (b.date === nowIn(data.household.timezone).date && b.start <= nowIn(data.household.timezone).min)) && (
+        <HowItWent data={data} b={b} />
+      )}
       <LinkedTripPanel data={data} block={b} />
       <LinkedListPanel data={data} block={b} />
       <NotesPanel data={data} block={b} meId={meId} />

@@ -6,7 +6,7 @@ import { H, person, pet } from './helpers';
 const data: HouseData = {
   household: { id: H, name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
   members: [person('mir', 0), person('cris', 1), pet('sansa', 2)],
-  templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [],
+  templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
 };
 const base: ProposedBlock = {
   kind: 'commitment', memberId: 'mir', title: 'Médico', icon: null, date: '2026-12-03', start: '10:00', end: '11:00',
@@ -64,5 +64,26 @@ describe('asignar tareas pendientes', () => {
     expect(proposalToItem({ ...assign, memberId: 'sansa' }, withPending, '2026-12-02').ok).toBe(false);
     expect(proposalToItem({ ...assign, memberId: 'peque' }, withPending, '2026-12-02').ok).toBe(false);
     expect(proposalToItem({ ...assign, memberId: 'cris', date: '2026-12-05' }, withPending, '2026-12-02').ok).toBe(false);
+  });
+});
+
+describe('cambiar horarios existentes', () => {
+  const withFixed: HouseData = {
+    ...data,
+    routines: [{ id: 'r1', householdId: H, memberId: 'sansa', title: 'Paseo', start: '12:00', end: '12:30', weekdays: [], needsCare: true }],
+    commitments: [{ id: 'c1', householdId: H, memberId: 'mir', title: 'Inglés', date: '2026-11-30', start: '10:30', end: '11:30', repeatWeekly: true, weekdays: [1, 5], travelBefore: 0, travelAfter: 0 }],
+  };
+  it('mueve la hora de una rutina sin tocar nada más', () => {
+    const r = proposalToItem({ ...base, kind: 'routine', changeId: 'r1', memberId: 'sansa', start: '12:30', end: '13:00', date: null }, withFixed, '2026-12-07');
+    if (!r.ok || r.coll !== 'routines') throw new Error('esperaba rutina');
+    expect(r.item).toMatchObject({ id: 'r1', start: '12:30', end: '13:00', weekdays: [], needsCare: true });
+  });
+  it('cambia los días de un horario fijo semanal', () => {
+    const r = proposalToItem({ ...base, changeId: 'c1', start: null, end: null, weekdays: [1, 4], date: null }, withFixed, '2026-12-07');
+    if (!r.ok || r.coll !== 'commitments') throw new Error('esperaba compromiso');
+    expect(r.item).toMatchObject({ id: 'c1', start: '10:30', weekdays: [1, 4] });
+  });
+  it('rechaza cambios a cosas que no existen', () => {
+    expect(proposalToItem({ ...base, changeId: 'nada' }, withFixed, '2026-12-07').ok).toBe(false);
   });
 });

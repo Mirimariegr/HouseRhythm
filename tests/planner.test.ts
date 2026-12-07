@@ -296,7 +296,7 @@ describe('sugerencias de tareas', () => {
       household: { id: 'h', name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
       members: [A, B], templates: [], routines: [], exceptions: [], commitments: [],
       tasks: [task('baño', 30, { date: '2026-12-02', autoAssign: true })],
-      notes: [], lists: [], products: [], trips: [], prices: [],
+      notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
     };
     const plan = buildWeek({ ...data, weekStart: '2026-11-30', today: '2026-12-01' });
     const b = block(plan, '2026-12-02', 'baño');

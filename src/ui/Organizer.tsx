@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HouseData, WeekPlan } from '../core/model';
-import { proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
+import { describeChange, proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
+import { computeInsights } from '../core/insights';
 import { fmt } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { supabase } from '../data/supabaseClient';
@@ -12,6 +13,7 @@ import { Icon } from './icons';
 type Msg = { role: 'user' | 'assistant'; text: string; reply?: OrganizerReply };
 
 const IDEAS = [
+  'Revisa cómo va y propón ajustes de horario',
   'Toca asignar las tareas pendientes',
   'Organízame mañana con huecos para descansar',
   'Añade 6 horas de trabajo esta semana en bloques cortos',
@@ -32,6 +34,14 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
       id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority,
       inactive: !!m.inactive, away: (m.absences ?? []).map((a) => `${a.from}..${a.to}${a.note ? ` (${a.note})` : ''}`),
     })),
+    fixed_items: [
+      ...data.commitments.map((c) => ({ id: c.id, kind: 'commitment', title: c.title, memberId: c.memberId, start: c.start, end: c.end, repeats: c.repeatWeekly ? (c.weekdays?.length ? c.weekdays : 'mismo día cada semana') : c.date })),
+      ...data.routines.map((r) => ({ id: r.id, kind: 'routine', title: r.title, memberId: r.memberId, start: r.start, end: r.end, weekdays: r.weekdays.length ? r.weekdays : 'todos los días' })),
+    ],
+    insights: (() => {
+      const ins = computeInsights(data, today, 28);
+      return { highlights: ins.highlights, activities: ins.activities.slice(0, 20), people: ins.people, most_changed: ins.moved.slice(0, 10), logged: ins.logged };
+    })(),
     pending_tasks: plan.pendingTasks.map((t) => ({ id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null, responsables: t.candidates?.map((c) => name(c)) ?? 'cualquier adulto' })),
     library: data.templates.map((t) => ({ name: t.name, kind: t.kind, start: t.start, end: t.end, durationMin: t.durationMin, member: name(t.memberId) })),
     week: plan.days.map((d) => ({
@@ -44,6 +54,7 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
 
 function describe(p: ProposedBlock, name: (id?: string | null) => string | undefined): string {
   const who = p.withId && p.withId !== 'auto' ? ` · con ${name(p.withId)}` : p.withId === 'auto' ? ' · con quien esté libre' : '';
+  if (p.changeId) return `para ${name(p.memberId)}`;
   if (p.taskId) return `para ${name(p.memberId)} · ${p.date ? shortDate(p.date) : 'esta semana'}${p.start && p.end ? ` · ${p.start}–${p.end}` : ''}`;
   if (p.kind === 'task') return `${p.durationMin ?? '?'} min · ${p.date ? shortDate(p.date) : 'esta semana'}${who}`;
   if (p.kind === 'routine') {
@@ -169,7 +180,7 @@ function Answer({ reply, data, today, meId, name, byId }: {
   const [sel, setSel] = useState<Set<number>>(() => new Set(checks.flatMap((c, i) => (c.ok ? [i] : []))));
   const [added, setAdded] = useState(false);
 
-  const nAssign = reply.blocks.filter((b, i) => b.taskId && sel.has(i)).length;
+  const nAssign = reply.blocks.filter((b, i) => (b.taskId || b.changeId) && sel.has(i)).length;
   const add = () => {
     checks.forEach((c, i) => {
       if (c.ok && sel.has(i)) upsert(c.coll, c.item);
@@ -196,8 +207,8 @@ function Answer({ reply, data, today, meId, name, byId }: {
                       onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
                     {m && <Avatar member={m} size={30} />}
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{b.taskId && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>Asignar</span>}{b.icon} {b.title}</span>
-                      <span className="block text-xs muted">{S.kinds[b.kind]} · {name(b.memberId)} · {describe(b, name)}</span>
+                      <span className="block font-semibold">{(b.taskId || b.changeId) && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.changeId ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.changeId ? 'var(--warn)' : 'var(--brand)' }}>{b.changeId ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
+                      <span className="block text-xs muted">{S.kinds[b.kind]} · {b.changeId ? describeChange(b, data) : `${name(b.memberId)} · ${describe(b, name)}`}</span>
                       {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
                       {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
                       {!c.ok && <span className="block text-xs conflict font-semibold mt-1">No se puede añadir: {c.error}</span>}
@@ -211,7 +222,7 @@ function Answer({ reply, data, today, meId, name, byId }: {
             <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>Añadido a la agenda. Puedes revisarlo o cambiarlo tocando cada bloque.</p>
           ) : (
             <button className="btn btn-primary" disabled={sel.size === 0} onClick={add}>
-              <Icon name="plus" size={18} /> {nAssign === sel.size ? `Asignar ${sel.size} ${sel.size === 1 ? 'tarea' : 'tareas'}` : `Añadir ${sel.size} a la agenda`}
+              <Icon name="plus" size={18} /> {nAssign === sel.size ? `Aplicar ${sel.size} ${sel.size === 1 ? 'cambio' : 'cambios'}` : `Añadir ${sel.size} a la agenda`}
             </button>
           )}
         </>

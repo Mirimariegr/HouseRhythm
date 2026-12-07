@@ -362,6 +362,27 @@ export interface WeekPlan {
   pendingTasks: Task[];
 }
 
+/** Qué pasó de verdad con algo de la agenda (para ajustar horarios). */
+export interface ActivityLog {
+  id: Id;
+  householdId: Id;
+  sourceType: SourceType;
+  sourceId: Id;
+  /** Día al que correspondía. */
+  occurrence: DateStr;
+  title: string;
+  /** De quién era el bloque y quién lo hizo. */
+  memberId: Id;
+  doerId?: Id;
+  plannedStart: Time;
+  plannedEnd: Time;
+  status: 'done' | 'skipped' | 'other_time';
+  /** Hora real (si se hizo a otra hora, o cuándo se marcó como hecho). */
+  actualStart?: Time;
+  at: string;
+  by?: string;
+}
+
 export interface HouseData {
   household: Household;
   members: Member[];
@@ -375,8 +396,9 @@ export interface HouseData {
   products: Product[];
   trips: ShoppingTrip[];
   prices: PriceRecord[];
+  logs: ActivityLog[];
 }
 
 export type CollectionName =
   | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
-  | 'notes' | 'lists' | 'products' | 'trips' | 'prices';
+  | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs';

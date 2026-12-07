@@ -11,6 +11,7 @@ import { Columns } from './Columns';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
+import { logOf } from './logs';
 import { Icon } from './icons';
 
 interface Props {
@@ -32,6 +33,13 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
   const ui = useUi();
   const { sorted, byId, people } = useMembers(data);
   const [mode, setMode] = useState<'day' | 'week' | 'month'>('day');
+  const [dayView, setDayView] = useState<'grid' | 'list'>(() => {
+    try { return (localStorage.getItem('houserhythm:dayview') as 'grid' | 'list') ?? 'grid'; } catch { return 'grid'; }
+  });
+  const changeDayView = (v: 'grid' | 'list') => {
+    setDayView(v);
+    try { localStorage.setItem('houserhythm:dayview', v); } catch { /* sin almacenamiento */ }
+  };
   const [month, setMonth] = useState(date.slice(0, 7));
   const pickDay = (d: string) => { setDate(d); setWeekStart(startOf(d)); setMode('day'); };
   const [tool, setTool] = useState<'copy' | 'work' | null>(null);
@@ -113,13 +121,18 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         </div>
       </div>
 
-      {mode === 'day' && <h3 className="text-xl font-bold first-letter:uppercase mt-1">{dayLabel(day.date)}</h3>}
+      {mode === 'day' && (
+        <div className="flex items-end justify-between gap-2 mt-1">
+          <h3 className="text-xl font-bold first-letter:uppercase">{dayLabel(day.date)}</h3>
+          <div className="w-36 shrink-0"><Segmented value={dayView} onChange={changeDayView} options={[{ value: 'grid', label: 'Horas' }, { value: 'list', label: 'Lista' }]} /></div>
+        </div>
+      )}
 
       {mode === 'week' ? (
         <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} />
       ) : mode === 'month' ? (
         <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
-      ) : filter.length >= 2 ? (
+      ) : dayView === 'grid' ? (
         <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
@@ -141,6 +154,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               past={b.date < today || (b.date === today && b.end <= nowMin)}
               live={b.date === today && b.start <= nowMin && nowMin < b.end}
               badges={badgesFor(data, b)}
+              log={logOf(data, b)}
               onOpen={() => ui.openBlock(b)}
               onToggleDone={b.sourceType === 'task' ? () => toggleTaskDone(data, b) : undefined}
               onAccept={b.suggested ? () => acceptBlock(data, b) : undefined}

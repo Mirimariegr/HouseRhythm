@@ -21,6 +21,7 @@ import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
 import { TasksView } from './ui/TasksView';
+import { InsightsView } from './ui/InsightsView';
 import { TripSheet } from './ui/TripSheet';
 
 export function App() {
@@ -57,7 +58,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [memberSheet, setMemberSheet] = useState<{ open: boolean; member?: Member }>({ open: false });
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
   const [listId, setListId] = useState<string | null>(null);
-  const [more, setMore] = useState<'plans' | 'family' | 'settings'>('plans');
+  const [more, setMore] = useState<'insights' | 'plans' | 'family' | 'settings'>('insights');
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
@@ -162,8 +163,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (
             <>
-              <Segmented value={more} onChange={setMore} options={[{ value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} />
-              {more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
+              <Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} />
+              {more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
             </>
           )}
         </main>

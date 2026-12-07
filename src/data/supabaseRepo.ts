@@ -6,7 +6,7 @@ import { COLLECTIONS, type AnyItem, type Repo } from './repo';
  * Cada colección es una tabla con (household_id, id, data jsonb).
  * La seguridad la pone Postgres (RLS): solo ves las casas de las que eres miembro.
  */
-const OPTIONAL = new Set<string>(['trips', 'prices']);
+const OPTIONAL = new Set<string>(['trips', 'prices', 'logs']);
 
 export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
   const fail = (e: { message: string } | null) => {
@@ -20,13 +20,13 @@ export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
       if (!h) return null;
       const out: HouseData = {
         household: { id: h.id, name: h.name, timezone: h.timezone, weekStartsOn: h.week_starts_on, bufferMin: h.buffer_min },
-        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [],
+        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
       };
       const results = await Promise.all(COLLECTIONS.map((c) => db.from(c).select('data').eq('household_id', householdId)));
       results.forEach((r, i) => {
         // Tablas añadidas después (compras y precios): si aún no existen, la app abre igual.
         if (r.error && OPTIONAL.has(COLLECTIONS[i])) {
-          console.warn(`Falta la tabla ${COLLECTIONS[i]}: ejecuta supabase/migrations/0003_compras.sql`);
+          console.warn(`Falta la tabla ${COLLECTIONS[i]}: ejecuta las migraciones de supabase/migrations`);
           return;
         }
         fail(r.error);

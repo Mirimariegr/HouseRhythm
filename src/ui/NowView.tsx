@@ -9,6 +9,8 @@ import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
 import { Icon } from './icons';
+import { HowItWent } from './HowItWent';
+import { logOf } from './logs';
 import { NewsList, type NewsItem } from './News';
 
 function greeting(min: number) {
@@ -58,6 +60,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
   const upcoming = mine.filter((b) => b.start > nowMin && !b.done);
   const next = upcoming[0];
   const conflicts = day.blocks.filter((b) => b.severity === 'conflict' && b.end > nowMin);
+  const review = mine.filter((b) => b.end <= nowMin && b.level !== 'travel' && b.sourceType !== 'task' && !logOf(data, b)).slice(-4);
   const doneCount = mine.filter((b) => b.end <= nowMin || b.done).length;
 
   return (
@@ -86,6 +89,24 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
           <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>
           <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
           {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
+        </section>
+      )}
+
+      {review.length > 0 && (
+        <section className="card p-4">
+          <h3 className="font-bold mb-1">¿Cómo ha ido hoy?</h3>
+          <p className="text-xs muted mb-3">Un toque por cosa. Con esto la app (y el organizador) aprenden a ajustar vuestros horarios.</p>
+          <ul className="flex flex-col gap-2.5">
+            {review.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2">
+                <button className="min-w-0 text-left" onClick={() => ui.openBlock(b)}>
+                  <span className="block text-sm font-semibold truncate">{b.icon} {b.title}</span>
+                  <span className="block text-xs muted mono">{fmt(b.start)}–{fmt(b.end)}{b.caregiverId === me.id && b.memberId !== me.id ? ` · con ${byId.get(b.memberId)?.name}` : ''}</span>
+                </button>
+                <HowItWent data={data} b={b} compact />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
