@@ -4,6 +4,8 @@
 // La respuesta está limitada por un esquema JSON: no existe forma de que borre o edite nada.
 // La app enseña las propuestas y la persona decide cuáles añadir.
 //
+// Comprueba él mismo que quien llama ha entrado en la app (no depende de «Verify JWT»).
+//
 // Secretos (Supabase → Edge Functions → Secrets):
 //   ANTHROPIC_API_KEY  (obligatorio)
 //   CLAUDE_MODEL       (opcional, por defecto claude-opus-5-5)
@@ -84,6 +86,13 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+  // Solo para quien ha entrado en la app: se comprueba la sesión con Supabase Auth.
+  const auth = req.headers.get('Authorization') ?? '';
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  if (!auth.startsWith('Bearer ') || !supabaseUrl) return json({ error: 'Tienes que entrar en la app para usar el organizador.' }, 401);
+  const who = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { Authorization: auth, apikey: req.headers.get('apikey') ?? '' } });
+  if (!who.ok) return json({ error: 'Tu sesión ha caducado. Vuelve a entrar en la app.' }, 401);
 
   try {
     const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
