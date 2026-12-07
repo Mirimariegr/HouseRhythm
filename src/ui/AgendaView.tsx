@@ -6,7 +6,7 @@ import { badgesFor } from './blockInfo';
 import { AssignSheet, CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
 import { Avatar, Segmented } from './controls';
 import { BlockRow } from './BlockRow';
-import { Ribbon } from './Ribbon';
+import { WeekView, MonthView } from './CalendarViews';
 import { Columns } from './Columns';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
@@ -31,7 +31,9 @@ interface Props {
 export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate, today, nowMin, filter, setFilter, meId }: Props) {
   const ui = useUi();
   const { sorted, byId, people } = useMembers(data);
-  const [mode, setMode] = useState<'list' | 'ribbon'>('list');
+  const [mode, setMode] = useState<'day' | 'week' | 'month'>('day');
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const pickDay = (d: string) => { setDate(d); setWeekStart(startOf(d)); setMode('day'); };
   const [tool, setTool] = useState<'copy' | 'work' | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
   const day = plan.days.find((d) => d.date === date) ?? plan.days[0];
@@ -65,7 +67,9 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         </div>
       </div>
 
-      <div className="grid grid-cols-7 gap-1" role="tablist" data-tour="days">
+      <Segmented value={mode} onChange={(m) => { setMode(m); if (m === 'month') setMonth(date.slice(0, 7)); }} options={[{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} />
+
+      {mode === 'day' && <div className="grid grid-cols-7 gap-1" role="tablist" data-tour="days">
         {plan.days.map((d) => {
           const isSel = d.date === date;
           const isToday = d.date === today;
@@ -87,7 +91,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="flex flex-col gap-2" data-tour="filters">
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
@@ -109,15 +113,14 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         </div>
       </div>
 
-      <div className="flex items-end justify-between gap-2 mt-1">
-        <h3 className="text-xl font-bold first-letter:uppercase">{dayLabel(day.date)}</h3>
-        <div className="w-36"><Segmented value={mode} onChange={setMode} options={[{ value: 'list', label: filter.length >= 2 ? 'Columnas' : S.list }, { value: 'ribbon', label: S.ribbon }]} /></div>
-      </div>
+      {mode === 'day' && <h3 className="text-xl font-bold first-letter:uppercase mt-1">{dayLabel(day.date)}</h3>}
 
-      {mode === 'ribbon' ? (
-        <Ribbon day={day} members={ribbonMembers} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} />
+      {mode === 'week' ? (
+        <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} />
+      ) : mode === 'month' ? (
+        <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
       ) : filter.length >= 2 ? (
-        <Columns day={day} members={ribbonMembers} byId={byId} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} />
+        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>

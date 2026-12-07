@@ -65,9 +65,13 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
 export function ChecklistPanel({ data, block }: { data: HouseData; block: ScheduledBlock }) {
   const src = sourceOf(data, block) as Commitment | Task | undefined;
   const [text, setText] = useState('');
+  const [openList, setOpenList] = useState(false);
   if (!src || block.sourceType === 'routine') return null;
   const coll = block.sourceType === 'commitment' ? 'commitments' : 'tasks';
   const items = src.checklist ?? [];
+  if (items.length === 0 && !openList) {
+    return <button className="text-sm underline self-start muted" onClick={() => setOpenList(true)}>+ Añadir puntos para marcar (llevar la cartilla…)</button>;
+  }
   const save = (checklist: CheckItem[]) => upsert(coll, { ...src, checklist });
   const add = () => {
     if (!text.trim()) return;

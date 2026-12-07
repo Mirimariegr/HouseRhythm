@@ -13,27 +13,40 @@ export function routineActiveOn(r: Routine, date: DateStr): boolean {
 
 /** Paso 2: rutinas del día. Primero las de miembros prioritarios; dentro de cada grupo, por hora. */
 export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], exceptions: RoutineException[]) {
-  const todays = routines
+  const movedAway = (ex?: RoutineException) => ex?.action === 'move' && !!ex.newDate && ex.newDate !== ex.date;
+  const base = routines
     .filter((r) => plan.members.has(r.memberId) && routineActiveOn(r, day.date) && !isAway(plan.members.get(r.memberId), day.date))
     .map((r) => {
       const ex = exceptions.find((e) => e.routineId === r.id && e.date === day.date);
-      if (ex?.action === 'skip') return null;
+      if (ex?.action === 'skip' || movedAway(ex)) return null;
       const startT = ex?.action === 'move' && ex.newStart ? ex.newStart : r.start;
       const endT = ex?.action === 'move' && ex.newEnd ? ex.newEnd : r.end;
       const start = toMin(startT);
       let end = toMin(endT);
       if (end <= start) end = DAY_MIN;
-      return { r, start, end, forcedId: ex?.action === 'reassign' ? ex.caregiverId : r.caregiverFixed ? r.preferredCaregiverId : undefined };
+      return { r, start, end, occurrence: day.date, forcedId: ex?.action === 'reassign' ? ex.caregiverId : r.caregiverFixed ? r.preferredCaregiverId : undefined };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
+  // Veces de otros días movidas a hoy.
+  const movedIn = exceptions
+    .filter((ex) => movedAway(ex) && ex.newDate === day.date)
+    .flatMap((ex) => {
+      const r = routines.find((x) => x.id === ex.routineId);
+      if (!r || !plan.members.has(r.memberId) || !routineActiveOn(r, ex.date) || isAway(plan.members.get(r.memberId), day.date)) return [];
+      const start = toMin(ex.newStart ?? r.start);
+      let end = toMin(ex.newEnd ?? r.end);
+      if (end <= start) end = DAY_MIN;
+      return [{ r, start, end, occurrence: ex.date, forcedId: r.caregiverFixed ? r.preferredCaregiverId : undefined }];
+    });
+  const todays = [...base, ...movedIn];
 
   const prio = (id: string) => (plan.members.get(id)?.isPriority ? 0 : 1);
   todays.sort((a, b) => prio(a.r.memberId) - prio(b.r.memberId) || a.start - b.start || a.end - b.end);
 
-  for (const { r, start, end, forcedId } of todays) {
+  for (const { r, start, end, forcedId, occurrence } of todays) {
     const member = plan.members.get(r.memberId)!;
     const block: ScheduledBlock = {
-      id: `routine:${r.id}:${day.date}`,
+      id: `routine:${r.id}:${occurrence}:${day.date}`,
       date: day.date,
       start,
       end,
@@ -44,6 +57,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       needsCare: r.needsCare,
       sourceType: 'routine',
       sourceId: r.id,
+      occurrence,
     };
     const clash = firstOverlap(busyOf(day, r.memberId), block);
     if (clash) markWarning(block, `Choca con «${clash.label ?? 'otra cosa'}»`);

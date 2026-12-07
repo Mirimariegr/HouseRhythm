@@ -25,15 +25,25 @@ interface Segment {
 export function segmentsOn(c: Commitment, date: DateStr): Segment[] {
   const s = toMin(c.start);
   const e = toMin(c.end);
+  const moves = c.moves ?? [];
+  const occurs = (d: DateStr) => commitmentOccursOn(c, d) && !moves.some((m) => m.from === d);
   const segs: Segment[] = [];
+  // Veces movidas a este día (cambios de un solo día).
+  for (const m of moves) {
+    if (m.to !== date || !commitmentOccursOn(c, m.from)) continue;
+    const ms = toMin(m.start);
+    let me = toMin(m.end);
+    if (me <= ms) me = DAY_MIN;
+    segs.push({ start: ms, end: me, first: true, last: true, occurrence: m.from });
+  }
   if (e > s) {
-    if (commitmentOccursOn(c, date)) segs.push({ start: s, end: e, first: true, last: true, occurrence: date });
+    if (occurs(date)) segs.push({ start: s, end: e, first: true, last: true, occurrence: date });
     return segs;
   }
   // Cruza la medianoche.
-  if (commitmentOccursOn(c, date)) segs.push({ start: s, end: DAY_MIN, first: true, last: e === 0, occurrence: date });
+  if (occurs(date)) segs.push({ start: s, end: DAY_MIN, first: true, last: e === 0, occurrence: date });
   const prev = addDays(date, -1);
-  if (e > 0 && commitmentOccursOn(c, prev)) segs.push({ start: 0, end: e, first: false, last: true, occurrence: prev });
+  if (e > 0 && occurs(prev)) segs.push({ start: 0, end: e, first: false, last: true, occurrence: prev });
   return segs;
 }
 
@@ -52,9 +62,10 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
         needsCare: !!c.needsCare,
         sourceType: 'commitment' as const,
         sourceId: c.id,
+        occurrence: seg.occurrence,
         icon: c.icon,
       };
-      const id = `commitment:${c.id}:${day.date}:${seg.start}`;
+      const id = `commitment:${c.id}:${seg.occurrence}:${day.date}:${seg.start}`;
       if (seg.first && c.travelBefore > 0) {
         group.push({ ...base, id: `${id}:before`, start: Math.max(0, seg.start - c.travelBefore), end: seg.start, title: `Ir a ${c.title}`, level: 'travel', icon: '🚶' });
       }

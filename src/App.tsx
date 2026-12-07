@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { isRepeating, moveBlock, type Scope } from './core/moveBlock';
+import { fmt } from './core/time';
+import { dayLabel } from './i18n';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { dismiss, dismissedFor, setMe, useApp } from './store';
+import { dismiss, dismissedFor, setMe, upsert, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { Avatar, Segmented, Sheet } from './ui/controls';
@@ -61,6 +64,12 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [orgInitial, setOrgInitial] = useState<string | undefined>();
   const [chooser, setChooser] = useState(false);
   const [tripId, setTripId] = useState<string | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number } | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const applyMove = (b: ScheduledBlock, date: string, start: number, scope: Scope, end?: number) => {
+    for (const c of moveBlock(dataRef.current, b, date, start, scope, end)) upsert(c.coll, c.item);
+  };
   const openManual = () => {
     setChooser(false);
     if (data.members.length === 0) return setMemberSheet({ open: true });
@@ -83,6 +92,10 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setBlock(null);
       setListId(id);
       setTab('shop');
+    },
+    requestMove: (b, date, start, end) => {
+      if (isRepeating(dataRef.current, b)) setPendingMove({ b, date, start, end });
+      else applyMove(b, date, start, 'one', end);
     },
     openTrip: (id) => {
       setBlock(null);
@@ -208,6 +221,18 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             </span>
           </button>
         </div>
+      </Sheet>
+      <Sheet open={!!pendingMove} onClose={() => setPendingMove(null)} title="¿Cambiar solo este día?">
+        {pendingMove && (
+          <div className="flex flex-col gap-3">
+            <p className="text-[15px]">
+              <b>{pendingMove.b.icon} {pendingMove.b.title}</b> se repite. Lo pasas de <b className="first-letter:uppercase">{dayLabel(pendingMove.b.date)} {fmt(pendingMove.b.start)}</b> a <b>{dayLabel(pendingMove.date)} {fmt(pendingMove.start)}</b>.
+            </p>
+            <button className="btn btn-primary" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'one', pendingMove.end); setPendingMove(null); }}>Solo este día</button>
+            <button className="btn btn-ghost" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'all', pendingMove.end); setPendingMove(null); }}>Todos los días (cambiar el horario fijo)</button>
+            <button className="text-sm underline muted" onClick={() => setPendingMove(null)}>Cancelar</button>
+          </div>
+        )}
       </Sheet>
       <TripSheet tripId={tripId} data={data} today={clock.date} meId={meId} onClose={() => setTripId(null)} />
       <OrganizerSheet open={orgOpen} initial={orgInitial} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); }} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />

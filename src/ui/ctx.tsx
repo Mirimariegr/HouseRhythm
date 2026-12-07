@@ -29,6 +29,8 @@ export interface Ui {
   /** Abre el organizador; con mensaje, lo envía directamente. */
   openOrganizer: (message?: string) => void;
   openTrip: (tripId: string) => void;
+  /** Cambiar un bloque de día u hora (pregunta «solo este día o todos» si se repite). */
+  requestMove: (b: ScheduledBlock, date: string, start: number, end?: number) => void;
   /** Abre la agenda filtrada por un miembro. */
   showMember: (id: string) => void;
 }

@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Member, ScheduledBlock } from '../core/model';
+import { fmt } from '../core/time';
+
+const PX = 1.1; // píxeles por minuto
+const MIN_H = 20;
+const SNAP = 15;
+const HOLD_MS = 350;
+
+export interface GridItem {
+  b: ScheduledBlock;
+  color: string;
+  caring?: boolean;
+  /** Texto pequeño bajo el título («con Sansa»). */
+  sub?: string;
+  draggable?: boolean;
+}
+export interface GridColumn {
+  key: string;
+  date: string;
+  header: ReactNode;
+  items: GridItem[];
+}
+
+interface Placed extends GridItem { lane: number; lanes: number }
+
+function lay(items: GridItem[]): Placed[] {
+  const sorted = [...items].sort((x, y) => x.b.start - y.b.start || y.b.end - x.b.end);
+  const out: Placed[] = [];
+  let group: Placed[] = [];
+  let groupEnd = -1;
+  const visEnd = (b: ScheduledBlock) => Math.max(b.end, b.start + MIN_H / PX);
+  const flush = () => {
+    const lanes = Math.max(1, ...group.map((g) => g.lane + 1));
+    group.forEach((g) => (g.lanes = lanes));
+    out.push(...group);
+    group = [];
+  };
+  for (const it of sorted) {
+    if (it.b.start >= groupEnd && group.length) flush();
+    const ends: number[] = [];
+    group.forEach((g) => (ends[g.lane] = Math.max(ends[g.lane] ?? -1, visEnd(g.b))));
+    let lane = ends.findIndex((e) => e <= it.b.start);
+    if (lane < 0) lane = ends.length;
+    group.push({ ...it, lane, lanes: 1 });
+    groupEnd = Math.max(groupEnd, visEnd(it.b));
+  }
+  if (group.length) flush();
+  return out;
+}
+
+interface Drag {
+  item: GridItem;
+  col: number;
+  minute: number;
+  grabOffset: number; // minutos entre el inicio del bloque y donde se agarró
+}
+
+/**
+ * Rejilla de horas con columnas (personas o días). Mantén pulsado un bloque para arrastrarlo
+ * a otra hora (u otro día, si las columnas son días).
+ */
+export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint }: {
+  columns: GridColumn[];
+  nowLine?: { date: string; min: number };
+  onOpen: (b: ScheduledBlock) => void;
+  onDrop?: (b: ScheduledBlock, date: string, start: number) => void;
+  minColWidth?: number;
+  hint?: string;
+}) {
+  const all = columns.flatMap((c) => c.items.map((i) => i.b));
+  const from = Math.min(6 * 60, ...all.map((b) => Math.floor(b.start / 60) * 60));
+  const to = Math.max(22 * 60, ...all.map((b) => Math.ceil(b.end / 60) * 60));
+  const height = (to - from) * PX;
+  const y = (min: number) => (min - from) * PX;
+  const hours: number[] = [];
+  for (let h = from; h <= to; h += 60) hours.push(h);
+
+  const scroller = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const justDropped = useRef(false);
+  const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; started: boolean; moved: boolean } | null>(null);
+  const firstStart = all.length ? Math.min(...all.map((b) => b.start)) : from;
+  const focus = nowLine && columns.some((c) => c.date === nowLine.date) && nowLine.min >= from && nowLine.min <= to ? nowLine.min - 45 : firstStart - 15;
+  const colKeys = columns.map((c) => c.key).join(',');
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = Math.max(0, y(focus));
+  }, [colKeys]);
+
+  const posToSlot = (clientX: number, clientY: number, grab: number) => {
+    const r = body.current!.getBoundingClientRect();
+    const colW = (r.width - 40) / columns.length;
+    const col = Math.min(columns.length - 1, Math.max(0, Math.floor((clientX - r.left - 40) / colW)));
+    const raw = from + (clientY - r.top) / PX - grab;
+    const minute = Math.min(to - SNAP, Math.max(from, Math.round(raw / SNAP) * SNAP));
+    return { col, minute };
+  };
+
+  const blockTouchMove = (e: TouchEvent) => e.preventDefault();
+  const endDrag = () => {
+    document.removeEventListener('touchmove', blockTouchMove);
+    dragRef.current = null;
+    setDrag(null);
+  };
+
+  const begin = (item: GridItem, col: number, _clientX: number, clientY: number) => {
+    const r = body.current!.getBoundingClientRect();
+    const grab = Math.max(0, from + (clientY - r.top) / PX - item.b.start);
+    const d: Drag = { item, col, minute: item.b.start, grabOffset: grab };
+    dragRef.current = d;
+    setDrag(d);
+    document.addEventListener('touchmove', blockTouchMove, { passive: false });
+    if ('vibrate' in navigator) navigator.vibrate?.(12);
+  };
+
+  const autoScroll = (clientY: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (clientY < r.top + 40) el.scrollTop -= 12;
+    else if (clientY > r.bottom - 40) el.scrollTop += 12;
+  };
+
+  return (
+    <div className="card overflow-hidden select-none">
+      <div ref={scroller} className="overflow-auto overscroll-contain" style={{ maxHeight: 'min(68dvh, 620px)' }}>
+        <div style={{ minWidth: 40 + columns.length * minColWidth }}>
+          <div className="sticky top-0 z-20 flex border-b line" style={{ background: 'var(--card)' }}>
+            <div className="w-10 shrink-0" />
+            {columns.map((c) => (
+              <div key={c.key} className="flex-1 min-w-0 px-1 py-1.5 border-l line">{c.header}</div>
+            ))}
+          </div>
+          <div ref={body} className="relative flex" style={{ height }}>
+            <div className="w-10 shrink-0 relative">
+              {hours.map((h) => (
+                <span key={h} className="absolute right-1.5 mono text-[10px] muted -translate-y-1/2" style={{ top: y(h) }}>{fmt(h).slice(0, 2)}</span>
+              ))}
+            </div>
+            {hours.map((h) => <span key={h} className="absolute left-10 right-0 h-px" style={{ top: y(h), background: 'var(--line)' }} />)}
+            {columns.map((c, ci) => (
+              <div key={c.key} className="relative flex-1 min-w-0 border-l line">
+                {lay(c.items).map((it) => {
+                  const { b, color, caring, lane, lanes } = it;
+                  const h = Math.max(MIN_H, (b.end - b.start) * PX - 2);
+                  const tiny = h < 36;
+                  const conflict = b.severity === 'conflict';
+                  const dragging = drag?.item.b.id === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      className={`absolute rounded-lg px-1.5 text-left overflow-hidden flex flex-col justify-start ${caring ? 'care-stripes' : ''}`}
+                      style={{
+                        top: y(b.start) + 1, height: h,
+                        left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)`,
+                        background: `color-mix(in srgb, ${color} ${caring ? 14 : 24}%, var(--card))`,
+                        boxShadow: conflict ? 'inset 0 0 0 2px var(--conflict)' : b.suggested ? 'none' : `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+                        outline: b.suggested && !conflict ? `1.5px dashed color-mix(in srgb, ${color} 70%, transparent)` : undefined,
+                        outlineOffset: -1.5,
+                        opacity: dragging ? 0.35 : b.level === 'travel' ? 0.7 : 1,
+                        WebkitTouchCallout: 'none',
+                      }}
+                      title={`${fmt(b.start)}–${fmt(b.end)} ${b.title}${it.draggable ? ' · mantén pulsado para mover' : ''}`}
+                      onContextMenu={(e) => it.draggable && e.preventDefault()}
+                      onPointerDown={(e) => {
+                        if (!it.draggable || !onDrop) return;
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        const p = { x: e.clientX, y: e.clientY, started: false, moved: false } as NonNullable<typeof press.current>;
+                        press.current = p;
+                        if (e.pointerType !== 'mouse') {
+                          p.timer = setTimeout(() => {
+                            if (press.current === p && !p.moved) { p.started = true; begin(it, ci, p.x, p.y); }
+                          }, HOLD_MS);
+                        }
+                      }}
+                      onPointerMove={(e) => {
+                        const p = press.current;
+                        if (!p) return;
+                        const dist = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+                        if (!p.started) {
+                          if (e.pointerType === 'mouse' && dist > 5) { p.started = true; begin(it, ci, p.x, p.y); }
+                          else if (dist > 8) { p.moved = true; clearTimeout(p.timer); }
+                          return;
+                        }
+                        const d = dragRef.current;
+                        if (!d) return;
+                        const slot = posToSlot(e.clientX, e.clientY, d.grabOffset);
+                        const nd = { ...d, ...slot };
+                        dragRef.current = nd;
+                        setDrag(nd);
+                        autoScroll(e.clientY);
+                      }}
+                      onPointerUp={() => {
+                        const p = press.current;
+                        press.current = null;
+                        clearTimeout(p?.timer);
+                        const d = dragRef.current;
+                        if (p?.started && d) {
+                          justDropped.current = true;
+                          setTimeout(() => (justDropped.current = false), 400);
+                          endDrag();
+                          if (d.minute !== b.start || columns[d.col].date !== b.date) onDrop?.(b, columns[d.col].date, d.minute);
+                        }
+                      }}
+                      onPointerCancel={() => { clearTimeout(press.current?.timer); press.current = null; endDrag(); }}
+                      onClick={(e) => {
+                        if (dragRef.current || press.current?.started || justDropped.current) { e.preventDefault(); return; }
+                        onOpen(b);
+                      }}
+                    >
+                      <span className={`block leading-tight ${tiny ? 'text-[11px] truncate pt-0.5' : 'text-xs pt-1'}`}>
+                        <span className="mono muted">{fmt(b.start)}</span>{' '}
+                        <span className={`font-semibold ${b.done ? 'line-through' : ''}`}>{b.icon} {b.title}</span>
+                      </span>
+                      {!tiny && it.sub && <span className="block text-[11px] muted truncate">{it.sub}</span>}
+                    </button>
+                  );
+                })}
+                {nowLine && nowLine.date === c.date && nowLine.min >= from && nowLine.min <= to && (
+                  <span className="absolute left-0 right-0 h-0.5 z-[5] pointer-events-none" style={{ top: y(nowLine.min), background: 'var(--sun)' }} aria-label="ahora" />
+                )}
+              </div>
+            ))}
+            {drag && (
+              <div className="absolute z-30 rounded-lg px-1.5 pointer-events-none" style={{
+                top: y(drag.minute) + 1,
+                height: Math.max(MIN_H, (drag.item.b.end - drag.item.b.start) * PX - 2),
+                left: `calc(40px + ${drag.col} * ((100% - 40px) / ${columns.length}) + 2px)`,
+                width: `calc((100% - 40px) / ${columns.length} - 4px)`,
+                background: `color-mix(in srgb, ${drag.item.color} 40%, var(--card))`,
+                boxShadow: '0 8px 20px rgba(0,0,0,.2), inset 0 0 0 2px var(--ink)',
+              }}>
+                <span className="block text-xs font-bold pt-1 mono">{fmt(drag.minute)}–{fmt(drag.minute + drag.item.b.end - drag.item.b.start)}</span>
+                <span className="block text-[11px] truncate">{drag.item.b.title}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <p className="text-xs muted px-3 py-2 border-t line">{hint ?? 'Mantén pulsado un bloque para moverlo. Toca para ver detalles.'}</p>
+    </div>
+  );
+}
+
+export function memberHeader(m: Member, away: boolean, avatar: ReactNode) {
+  return (
+    <span className="flex items-center gap-1.5 min-w-0">
+      {avatar}
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold truncate leading-tight">{m.name}</span>
+        {away && <span className="block text-[10px] font-bold warn leading-tight">{m.inactive ? 'Inactivo' : 'Fuera'}</span>}
+      </span>
+    </span>
+  );
+}

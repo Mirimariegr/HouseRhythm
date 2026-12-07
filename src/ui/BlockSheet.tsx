@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Commitment, HouseData, RoutineException, ScheduledBlock } from '../core/model';
 import { uid } from '../core/ids';
-import { fmt } from '../core/time';
+import { canMove } from '../core/moveBlock';
+import { fmt, isValidTime, toMin } from '../core/time';
 import { dayLabel, S } from '../i18n';
 import { remove, upsert } from '../store';
 import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
@@ -35,16 +36,20 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
   const [mode, setMode] = useState<'none' | 'reassign' | 'move'>('none');
   const [ns, setNs] = useState(fmt(b.start));
   const [ne, setNe] = useState(fmt(b.end));
+  const [nd, setNd] = useState(b.date);
+  const occurrence = b.occurrence ?? b.date;
+  const movable = canMove(data, b);
   const member = byId.get(b.memberId);
   const carer = b.caregiverId ? byId.get(b.caregiverId) : undefined;
 
   const routine = b.sourceType === 'routine' ? data.routines.find((r) => r.id === b.sourceId) : undefined;
   const commitment = b.sourceType === 'commitment' ? data.commitments.find((c) => c.id === b.sourceId) : undefined;
-  const exception = routine ? data.exceptions.find((e) => e.routineId === routine.id && e.date === b.date) : undefined;
+  const exception = routine ? data.exceptions.find((e) => e.routineId === routine.id && e.date === occurrence) : undefined;
+  const commitmentMove = commitment?.moves?.find((m) => m.from === occurrence);
 
   const addException = (e: Omit<RoutineException, 'id' | 'householdId' | 'routineId' | 'date'>) => {
     if (exception) remove('exceptions', exception.id);
-    upsert<RoutineException>('exceptions', { id: uid('ex'), householdId: data.household.id, routineId: routine!.id, date: b.date, ...e });
+    upsert<RoutineException>('exceptions', { id: uid('ex'), householdId: data.household.id, routineId: routine!.id, date: occurrence, ...e });
     onClose();
   };
 
@@ -68,10 +73,30 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
       <NotesPanel data={data} block={b} meId={meId} />
       <ChecklistPanel data={data} block={b} />
 
+      {movable && (
+        <>
+          <button className="btn btn-ghost" onClick={() => setMode(mode === 'move' ? 'none' : 'move')}><Icon name="clock" size={18} /> Cambiar día u hora</button>
+          {mode === 'move' && (
+            <div className="panel p-3 flex flex-col gap-2">
+              <label className="text-xs font-semibold">Día<input type="date" className="field mt-1" value={nd} onChange={(e) => setNd(e.target.value || b.date)} /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs font-semibold min-w-0">Empieza<input type="time" className="field mt-1 mono" value={ns}
+                  onChange={(e) => { const v = e.target.value; setNs(v); if (isValidTime(v)) setNe(fmt(Math.min(1440, toMin(v) + (b.end - b.start)))); }} /></label>
+                <label className="text-xs font-semibold min-w-0">Termina<input type="time" className="field mt-1 mono" value={ne} onChange={(e) => setNe(e.target.value)} /></label>
+              </div>
+              <button className="btn btn-primary" disabled={!isValidTime(ns) || !isValidTime(ne) || toMin(ne) <= toMin(ns)}
+                onClick={() => { ui.requestMove(b, nd, toMin(ns), toMin(ne)); onClose(); }}>Guardar el cambio</button>
+              {(routine || commitment?.repeatWeekly) && <p className="text-xs muted">Se repite: te preguntaré si es solo este día o todos.</p>}
+            </div>
+          )}
+          <p className="text-xs muted -mt-1">También puedes mantener pulsado el bloque en la vista Semana o en columnas y arrastrarlo.</p>
+        </>
+      )}
+
       {routine && (
         <>
           {exception && (
-            <button className="btn btn-ghost" onClick={() => { remove('exceptions', exception.id); onClose(); }}><Icon name="undo" size={18} /> Deshacer el cambio de hoy</button>
+            <button className="btn btn-ghost" onClick={() => { remove('exceptions', exception.id); onClose(); }}><Icon name="undo" size={18} /> Deshacer el cambio de este día</button>
           )}
           <button className="btn btn-ghost" onClick={() => addException({ action: 'skip' })}><Icon name="skip" size={18} /> Hoy no se hace</button>
           {routine.needsCare && (
@@ -82,24 +107,21 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
               <MemberPicker members={carers} value={undefined} onChange={(id) => id && addException({ action: 'reassign', caregiverId: id })} />
             </div>
           )}
-          <button className="btn btn-ghost" onClick={() => setMode(mode === 'move' ? 'none' : 'move')}><Icon name="clock" size={18} /> Cambiar la hora solo hoy</button>
-          {mode === 'move' && (
-            <div className="card p-3 flex items-end gap-2">
-              <label className="flex-1 text-sm">Desde<input type="time" className="field" value={ns} onChange={(e) => setNs(e.target.value)} /></label>
-              <label className="flex-1 text-sm">Hasta<input type="time" className="field" value={ne} onChange={(e) => setNe(e.target.value)} /></label>
-              <button className="btn btn-primary" onClick={() => addException({ action: 'move', newStart: ns, newEnd: ne })}>OK</button>
-            </div>
-          )}
           <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'routine', editId: routine.id }); }}><Icon name="edit" size={18} /> Editar la rutina (todos los días)</button>
         </>
       )}
 
       {commitment && (
         <>
-          <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'commitment', editId: commitment.id }); }}><Icon name="edit" size={18} /> {S.edit}</button>
+          {commitmentMove && (
+            <button className="btn btn-ghost" onClick={() => { upsert<Commitment>('commitments', { ...commitment, moves: commitment.moves!.filter((m) => m.from !== occurrence) }); onClose(); }}>
+              <Icon name="undo" size={18} /> Deshacer el cambio de este día
+            </button>
+          )}
+          <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'commitment', editId: commitment.id }); }}><Icon name="edit" size={18} /> {commitment.repeatWeekly ? 'Editar el horario fijo (todos los días)' : S.edit}</button>
           {commitment.repeatWeekly && (
             <button className="btn btn-ghost" onClick={() => {
-              upsert<Commitment>('commitments', { ...commitment, skipDates: [...(commitment.skipDates ?? []), b.date] });
+              upsert<Commitment>('commitments', { ...commitment, skipDates: [...(commitment.skipDates ?? []), occurrence], moves: commitment.moves?.filter((m) => m.from !== occurrence) });
               onClose();
             }}><Icon name="skip" size={18} /> Quitar solo este día</button>
           )}

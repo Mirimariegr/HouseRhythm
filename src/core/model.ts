@@ -126,6 +126,8 @@ export interface RoutineException {
   action: ExceptionAction;
   newStart?: Time;
   newEnd?: Time;
+  /** Mover a otro día (si falta, el mismo día). */
+  newDate?: DateStr;
   caregiverId?: Id;
 }
 
@@ -145,6 +147,8 @@ export interface Commitment extends Authored {
   endDate?: DateStr;
   /** Fechas concretas en que no se hace (para compromisos semanales). */
   skipDates?: DateStr[];
+  /** Cambios de un solo día: la vez del día `from` pasa al día `to` a otra hora. */
+  moves?: OccurrenceMove[];
   templateId?: Id;
   travelBefore: number;
   travelAfter: number;
@@ -157,6 +161,14 @@ export interface Commitment extends Authored {
   checklist?: CheckItem[];
   /** Lista vinculada (la compra, farmacia…). */
   listId?: Id;
+}
+
+/** Cambio de una sola vez de algo que se repite. */
+export interface OccurrenceMove {
+  from: DateStr;
+  to: DateStr;
+  start: Time;
+  end: Time;
 }
 
 export interface Task extends Authored {
@@ -323,6 +335,8 @@ export interface ScheduledBlock {
   warning?: string;
   sourceType: SourceType;
   sourceId: Id;
+  /** Día al que corresponde esta vez (si se ha movido, el día original). */
+  occurrence?: DateStr;
   done?: boolean;
   /** Tarea colocada por la app que aún no se ha aceptado. */
   suggested?: boolean;
