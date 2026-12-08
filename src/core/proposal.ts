@@ -108,10 +108,16 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: 'Duración no válida' };
     if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
     const doer = swap ? owner.id : companion?.canCare ? companion.id : undefined;
+    // Si propone una hora concreta, se respeta: franja exacta = hora fija; más amplia = margen.
+    const at = p.date && p.start && isValidTime(p.start) ? toMin(p.start) : undefined;
+    const until = at !== undefined && p.end && isValidTime(p.end) && toMin(p.end) > at ? toMin(p.end) : undefined;
+    const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const win = at !== undefined ? { windowStart: hm(at), windowEnd: hm(Math.min(24 * 60 - 1, Math.max(until ?? 0, at + dur))) } : { windowStart: '08:00', windowEnd: '21:00' };
+    const pinned = at !== undefined && (until === undefined || until - at <= dur);
     const item: Task = {
       id: uid('tsk'), householdId: hid, title, icon, memberId: care.memberId, assigneeId: doer,
       durationMin: dur, date: p.date ?? undefined, weekOf: p.date ? undefined : startOfWeek(today),
-      windowStart: '08:00', windowEnd: '21:00', splittable: dur > 90, firstStep: p.firstStep ?? undefined,
+      ...win, splittable: !pinned && dur > 90, accepted: pinned || undefined, firstStep: p.firstStep ?? undefined,
       done: false, createdBy: by,
     };
     return { ok: true, coll: 'tasks', item };
@@ -196,4 +202,27 @@ export function describeChange(p: ProposedBlock, data: HouseData): string | unde
     return `solo el ${d}${after !== before ? ` · ${before} → ${after}` : ''}${who ? ` · va ${who}` : ''}`;
   }
   return `${before} → ${after}`;
+}
+
+const STOP = new Set(['para', 'todo', 'toda', 'todos', 'todas', 'con', 'del', 'las', 'los', 'una', 'uno', 'incluido', 'incluida']);
+const words = (s: string) => new Set(
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]/g, ' ')
+    .split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w)),
+);
+
+/** Tarea abierta (no repetida) que parece la misma que una propuesta nueva: «Comprar para la cena» ≈ «Comprar todo para la cena (hummus)». */
+export function similarTask(data: HouseData, title: string, today: string): Task | undefined {
+  const a = words(title);
+  if (a.size === 0) return undefined;
+  let best: { t: Task; score: number } | undefined;
+  for (const t of data.tasks) {
+    if (t.done || t.repeatWeekdays?.length) continue;
+    if (t.date && t.date < today) continue;
+    const b = words(t.title);
+    if (b.size === 0) continue;
+    const common = [...a].filter((w) => b.has(w)).length;
+    const score = common / Math.min(a.size, b.size);
+    if (score >= 0.75 && common >= 2 && (!best || score > best.score)) best = { t, score };
+  }
+  return best?.t;
 }

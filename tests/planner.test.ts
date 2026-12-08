@@ -365,6 +365,13 @@ describe('trabajo interrumpible', () => {
     expect(b.severity).toBe('warning');
     expect(b.warning).toContain('Tlab');
   });
+  it('interrumpible solo los días de teletrabajo', () => {
+    // 2026-12-01 martes (oficina), 2026-12-02 miércoles (casa).
+    const c = commitment('tlab', 'mir', '2026-11-30', '09:00', '17:00', { title: 'Tlab', repeatWeekly: true, weekdays: [1, 2, 3, 4, 5], interruptible: true, interruptibleDays: [3] });
+    const plan = buildWeek(input({ members: pets, commitments: [c], routines: [walk] }));
+    expect(block(plan, '2026-12-02', 'paseo').caregiverId).toBe('mir');
+    expect(block(plan, '2026-12-01', 'paseo').severity).toBe('conflict');
+  });
   it('interrumpible no sirve para ratos largos ni para tareas', () => {
     const long = routine('largo', 'sansa', '12:00', '13:30');
     const plan = buildWeek(input({ members: pets, commitments: [work({ interruptible: true })], routines: [long], tasks: [task('t', 30, { assigneeId: 'mir', date: '2026-12-02', windowStart: '09:00', windowEnd: '17:00' })] }));

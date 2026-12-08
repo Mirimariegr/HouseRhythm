@@ -24,6 +24,7 @@ interface Draft {
   travelBefore: number;
   travelAfter: number;
   interruptible: boolean;
+  interruptibleDays: number[];
   /** Hasta cuándo se repite (cursos, clases que terminan). */
   endDate: string;
   needsCare: boolean;
@@ -59,7 +60,7 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, endDate: '', checklist: [], checklistMode: 'reset', needsCare: false,
+    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, interruptibleDays: [], endDate: '', checklist: [], checklistMode: 'reset', needsCare: false,
     weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId && !req.weekOnly, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
@@ -67,7 +68,7 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, endDate: c.endDate ?? '', needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId, checklist: c.checklist ?? [], checklistMode: c.checklistMode ?? 'reset',
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, interruptibleDays: c.interruptibleDays ?? [], endDate: c.endDate ?? '', needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId, checklist: c.checklist ?? [], checklistMode: c.checklistMode ?? 'reset',
       repeat: !c.repeatWeekly ? 'once' : c.weekdays?.length === 7 ? 'daily' : 'weekly', weekdays: c.weekdays?.length ? c.weekdays : [weekday(c.date)] };
     const r = data.routines.find((x) => x.id === req.editId);
     if (r) return { ...base, endDate: r.validTo ?? '', kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId, checklist: r.checklist ?? [], checklistMode: r.checklistMode ?? 'reset',
@@ -187,6 +188,12 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         repeatWeekly: d.repeat !== 'once', weekdays: d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : undefined,
         endDate: d.repeat !== 'once' && d.endDate ? d.endDate : undefined,
         travelBefore: d.travelBefore, travelAfter: d.travelAfter, interruptible: d.interruptible && member?.kind === 'person' && member.canCare ? true : undefined,
+        interruptibleDays: (() => {
+          if (!d.interruptible || d.repeat === 'once') return undefined;
+          const all = d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.weekdays;
+          const days = d.interruptibleDays.filter((x) => all.includes(x));
+          return days.length && days.length < all.length ? days : undefined;
+        })(),
         needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId, checklist: d.checklist.length ? d.checklist : undefined, checklistMode: d.checklist.length ? d.checklistMode : undefined,
       });
     } else if (d.kind === 'routine') {
@@ -335,6 +342,28 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
             <div className="mt-3">
               <Toggle checked={d.interruptible} onChange={(interruptible) => set({ interruptible })} label="Interrumpible (trabajo en casa)"
                 hint="Si nadie más puede, la app mete aquí pausas cortas (hasta 30 min) para un paseo o acompañar a alguien." />
+              {d.interruptible && d.repeat !== 'once' && (() => {
+                const all = d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0].filter((x) => d.weekdays.includes(x));
+                if (all.length < 2) return null;
+                const sel = d.interruptibleDays.filter((x) => all.includes(x));
+                const toggle = (w: number) => {
+                  const cur = sel.length ? sel : all;
+                  const next = cur.includes(w) ? cur.filter((x) => x !== w) : [...cur, w];
+                  if (next.length === 0) return set({ interruptible: false, interruptibleDays: [] });
+                  set({ interruptibleDays: next.length === all.length ? [] : next });
+                };
+                return (
+                  <div className="mt-2">
+                    <div className="text-xs font-semibold mb-1.5">¿Qué días es en casa?</div>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {all.map((w) => (
+                        <button type="button" key={w} className="chip text-sm !min-h-8 !px-2.5" aria-pressed={!sel.length || sel.includes(w)} aria-label={S.weekdaysLong[w]} onClick={() => toggle(w)}>{S.weekdaysShort[w]}</button>
+                      ))}
+                    </div>
+                    <p className="text-xs muted mt-1">{sel.length ? `Solo ${sel.map((w) => S.weekdaysLong[w]).join(', ')}. Los demás días no se interrumpe.` : 'Todos los días que se repite. Toca los días que vas a la oficina para quitarlos.'}</p>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </section>

@@ -179,6 +179,8 @@ export interface Commitment extends Authored {
   caregiverFixed?: boolean;
   /** Trabajo en casa: la app puede meter pausas cortas (p. ej. un paseo de 10 min) para acompañar. */
   interruptible?: boolean;
+  /** Días (0=domingo…6) en que es interrumpible (teletrabajo). Vacío o sin definir: todos. */
+  interruptibleDays?: number[];
   checklist?: CheckItem[];
   checklistMode?: ChecklistMode;
   /** Lista vinculada (la compra, farmacia…). */

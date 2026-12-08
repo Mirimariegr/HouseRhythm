@@ -82,7 +82,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
       for (const b of group) {
         day.blocks.push(b);
         fixed.push(b);
-        occupy(day, plan, c.memberId, b.start, b.end, b.title, !!c.interruptible && b.level === 'fixed');
+        occupy(day, plan, c.memberId, b.start, b.end, b.title, b.level === 'fixed' && interruptibleOn(c, day.date));
       }
       if (c.needsCare) careGroups.push({ blocks: group, pref: c.caregiverId, fixed: c.caregiverFixed });
     }
@@ -129,4 +129,10 @@ export function markConflict(b: ScheduledBlock, msg: string) {
 export function markWarning(b: ScheduledBlock, msg: string) {
   if (b.severity !== 'conflict') b.severity = 'warning';
   b.warning = b.warning ? `${b.warning}. ${msg}` : msg;
+}
+
+/** Trabajo en casa ese día: interrumpible y (si se eligieron días) uno de ellos. */
+export function interruptibleOn(c: Commitment, date: DateStr): boolean {
+  if (!c.interruptible) return false;
+  return !c.interruptibleDays?.length || c.interruptibleDays.includes(weekday(date));
 }

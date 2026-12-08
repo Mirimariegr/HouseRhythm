@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MicButton } from './Voice';
 import { awaitingAccount } from '../core/pending';
 import type { HouseData, WeekPlan } from '../core/model';
-import { describeChange, proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
+import { describeChange, proposalToItem, similarTask, type OrganizerReply, type ProposedBlock } from '../core/proposal';
 import { computeInsights } from '../core/insights';
 import { addDays, fmt } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { supabase } from '../data/supabaseClient';
-import { upsert } from '../store';
+import { hideToast, remove, showToast, upsert } from '../store';
+import type { CollectionName } from '../core/model';
 import { Avatar, Sheet } from './controls';
 import { useMembers, useUi } from './ctx';
 import { Icon } from './icons';
@@ -53,6 +54,12 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
       const ins = computeInsights(data, today, 28);
       return { highlights: ins.highlights, activities: ins.activities.slice(0, 20), people: ins.people, most_changed: ins.moved.slice(0, 10), logged: ins.logged };
     })(),
+    // Tareas abiertas con su id: para cambiarlas (changeId) en vez de crear otra igual.
+    open_tasks_rule: 'Para mover o cambiar una de open_tasks (p. ej. pasar la compra a otro día), devuelve un bloque con changeId = su id, kind task, date nueva y start/end nuevos. No crees otra tarea igual.',
+    open_tasks: data.tasks.filter((t) => !t.done && !(t.date && t.date < today)).slice(0, 60).map((t) => ({
+      id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null, week_of: t.weekOf ?? null,
+      repeats: t.repeatWeekdays?.length ? t.repeatWeekdays : null, who: name(t.assigneeId ?? t.memberId) ?? 'sin asignar',
+    })),
     pending_tasks: plan.pendingTasks.map((t) => ({ id: t.id, title: t.title, durationMin: t.durationMin, date: t.date ?? null, responsables: t.candidates?.map((c) => name(c)) ?? 'cualquier adulto' })),
     library: data.templates.map((t) => ({ name: t.name, kind: t.kind, start: t.start, end: t.end, durationMin: t.durationMin, member: name(t.memberId) })),
     week: plan.days.map((d) => ({
@@ -102,12 +109,12 @@ export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId,
           <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.openAbsence(); }}>✈️ Marcar ausencia</button>
         </div>
       )}
-      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} initialLabel={initialLabel} />}
+      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} initialLabel={initialLabel} onClose={onClose} />}
     </Sheet>
   );
 }
 
-export function Organizer({ data, plan, today, nowMin, meId, initial, initialLabel, stage }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; initialLabel?: string; stage?: OrganizerStage }) {
+export function Organizer({ data, plan, today, nowMin, meId, initial, initialLabel, stage, onClose }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; initialLabel?: string; stage?: OrganizerStage; onClose?: () => void }) {
   const { byId } = useMembers(data);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -191,7 +198,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
         m.role === 'user' ? (
           <div key={k} className="self-end max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-[15px]" style={{ background: 'var(--ink)', color: 'var(--bg)' }}>{m.text}</div>
         ) : (
-          <Answer key={k} reply={m.reply!} data={data} today={today} meId={meId} name={name} byId={byId} />
+          <Answer key={k} reply={m.reply!} data={data} today={today} meId={meId} name={name} byId={byId} onClose={onClose} />
         ),
       )}
 
@@ -214,20 +221,39 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
   );
 }
 
-function Answer({ reply, data, today, meId, name, byId }: {
+function Answer({ reply, data, today, meId, name, byId, onClose }: {
   reply: OrganizerReply; data: HouseData; today: string; meId: string | null;
   name: (id?: string | null) => string | undefined; byId: Map<string, import('../core/model').Member>;
+  onClose?: () => void;
 }) {
+  const ui = useUi();
   const checks = useMemo(() => reply.blocks.map((b) => proposalToItem(b, data, today, meId ?? undefined)), [reply, data, today, meId]);
+  // Propuestas nuevas que parecen una tarea que ya existe: se ofrece cambiar esa en vez de crear otra.
+  const [twins] = useState(() => reply.blocks.map((b, i) => (b.kind === 'task' && !b.taskId && !b.changeId && checks[i].ok ? similarTask(data, b.title, today) : undefined)));
+  const [replace, setReplace] = useState<Set<number>>(() => new Set(twins.flatMap((t, i) => (t ? [i] : []))));
   const [sel, setSel] = useState<Set<number>>(() => new Set(checks.flatMap((c, i) => (c.ok ? [i] : []))));
-  const [added, setAdded] = useState(false);
+  const [done, setDone] = useState<{ undo: () => void; date?: string; n: number; changed: number } | null>(null);
 
-  const nAssign = reply.blocks.filter((b, i) => (b.taskId || b.changeId) && sel.has(i)).length;
+  const nAssign = reply.blocks.filter((b, i) => (b.taskId || b.changeId || replace.has(i)) && sel.has(i)).length;
   const add = () => {
+    const undo: (() => void)[] = [];
+    let first: string | undefined;
+    let changed = 0;
     checks.forEach((c, i) => {
-      if (c.ok && sel.has(i)) upsert(c.coll, c.item);
+      if (!c.ok || !sel.has(i)) return;
+      const twin = replace.has(i) ? twins[i] : undefined;
+      const item = twin ? { ...c.item, id: twin.id, createdBy: twin.createdBy } : c.item;
+      const coll = c.coll as CollectionName;
+      const prev = (data[coll] as { id: string }[]).find((x) => x.id === item.id);
+      upsert(coll, item);
+      if (prev) { changed++; undo.push(() => upsert(coll, prev)); } else undo.push(() => remove(coll, item.id));
+      const d = 'date' in item ? (item as { date?: string }).date : undefined;
+      if (d && (!first || d < first)) first = d;
     });
-    setAdded(true);
+    const n = undo.length;
+    const run = () => { undo.forEach((f) => f()); hideToast(); setDone(null); };
+    setDone({ undo: run, date: first, n, changed });
+    showToast(changed === n ? `${n === 1 ? 'Cambio aplicado' : `${n} cambios aplicados`}` : `${n === 1 ? 'Añadido' : `${n} añadidos`} a la agenda`, run);
   };
 
   return (
@@ -242,29 +268,53 @@ function Answer({ reply, data, today, meId, name, byId }: {
             {reply.blocks.map((b, i) => {
               const c = checks[i];
               const m = byId.get(b.memberId);
+              const twin = twins[i];
+              const isChange = !!(b.taskId || b.changeId || (twin && replace.has(i)));
+              const applied = !!done && sel.has(i) && c.ok;
               return (
                 <li key={i}>
-                  <label className="card p-3 flex gap-3 cursor-pointer" style={{ opacity: c.ok ? 1 : 0.55 }}>
-                    <input type="checkbox" className="w-5 h-5 mt-1 shrink-0" disabled={!c.ok || added} checked={sel.has(i)}
-                      onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                  <label className="card p-3 flex gap-3 cursor-pointer" style={{ opacity: c.ok && (!done || applied) ? 1 : 0.55, boxShadow: applied ? 'inset 0 0 0 2px var(--brand)' : undefined }}>
+                    {applied ? (
+                      <span className="w-6 h-6 mt-0.5 rounded-full flex items-center justify-center shrink-0" style={{ background: 'var(--brand)', color: 'white' }}><Icon name="check" size={15} strokeWidth={3} /></span>
+                    ) : (
+                      <input type="checkbox" className="w-5 h-5 mt-1 shrink-0" disabled={!c.ok || !!done} checked={sel.has(i)}
+                        onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                    )}
                     {m && <Avatar member={m} size={30} />}
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{(b.taskId || b.changeId) && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.changeId ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.changeId ? 'var(--warn)' : 'var(--brand)' }}>{b.changeId ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
+                      <span className="block font-semibold">{isChange && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.changeId || twin ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.changeId || twin ? 'var(--warn)' : 'var(--brand)' }}>{b.changeId || twin ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
                       <span className="block text-xs muted">{S.kinds[b.kind]} · {b.changeId ? describeChange(b, data) : `${name(b.memberId)} · ${describe(b, name)}`}</span>
                       {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
                       {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
+                      {applied && <span className="block text-xs font-semibold mt-1" style={{ color: 'var(--brand)' }}>{isChange ? '✓ Cambiado' : '✓ Añadido'}</span>}
                       {!c.ok && <span className="block text-xs conflict font-semibold mt-1">No se puede añadir: {c.error}</span>}
                     </span>
                   </label>
+                      {twin && !done && (
+                        <label className="flex items-start gap-2 mt-1 ml-8 rounded-xl p-2 text-[13px]" style={{ background: 'var(--sun-soft)' }}>
+                          <input type="checkbox" className="w-4 h-4 mt-0.5 shrink-0" checked={replace.has(i)}
+                            onChange={() => setReplace((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                          <span>Ya tienes «{twin.title}»{twin.date ? ` (${shortDate(twin.date)})` : ''}. {replace.has(i) ? 'La cambio en vez de crear otra.' : 'Se creará otra aparte.'}</span>
+                        </label>
+                      )}
                 </li>
               );
             })}
           </ul>
-          {added ? (
-            <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>Añadido a la agenda. Puedes revisarlo o cambiarlo tocando cada bloque.</p>
+          {done ? (
+            <div className="rounded-2xl p-3 flex flex-col gap-2" style={{ background: 'var(--brand-soft)' }} role="status">
+              <p className="font-semibold flex items-center gap-2" style={{ color: 'var(--brand)' }}>
+                <Icon name="check" size={18} strokeWidth={2.6} />
+                {done.changed === done.n ? (done.n === 1 ? 'Cambio aplicado.' : `${done.n} cambios aplicados.`) : `${done.n === 1 ? 'Añadido' : `${done.n} añadidos`} a la agenda${done.changed ? ` (${done.changed} cambiado${done.changed > 1 ? 's' : ''})` : ''}.`}
+              </p>
+              <div className="flex gap-2">
+                {onClose && <button className="btn btn-primary flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.goto('agenda', done.date); }}>Ver en la agenda</button>}
+                <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={done.undo}><Icon name="undo" size={16} /> Deshacer</button>
+              </div>
+            </div>
           ) : (
             <button className="btn btn-primary" disabled={sel.size === 0} onClick={add}>
-              <Icon name="plus" size={18} /> {nAssign === sel.size ? `Aplicar ${sel.size} ${sel.size === 1 ? 'cambio' : 'cambios'}` : `Añadir ${sel.size} a la agenda`}
+              <Icon name={nAssign === sel.size ? 'check' : 'plus'} size={18} /> {nAssign === sel.size ? `Aplicar ${sel.size} ${sel.size === 1 ? 'cambio' : 'cambios'}` : `Añadir ${sel.size} a la agenda`}
             </button>
           )}
         </>

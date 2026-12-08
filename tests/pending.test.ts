@@ -44,3 +44,28 @@ describe('cubrir un día concreto', () => {
     expect(c.ok && c.coll === 'exceptions' && c.item.action === 'move' && c.item.caregiverId === 'mir' && c.item.newStart === '13:00').toBe(true);
   });
 });
+
+import { similarTask } from '../src/core/proposal';
+describe('similarTask', () => {
+  const base = { householdId: 'h', durationMin: 45, windowStart: '08:00', windowEnd: '20:00', done: false };
+  const data = { tasks: [
+    { ...base, id: 'a', title: 'Comprar todo para la cena', date: '2026-12-13' },
+    { ...base, id: 'b', title: 'Limpiar el baño' },
+  ] } as unknown as import('../src/core/model').HouseData;
+  it('reconoce la misma tarea con otras palabras', () => {
+    expect(similarTask(data, '🛒 Comprar todo para la cena (hummus incluido)', '2026-12-08')?.id).toBe('a');
+    expect(similarTask(data, 'Comprar pan', '2026-12-08')).toBeUndefined();
+    expect(similarTask(data, 'Limpiar la cocina', '2026-12-08')).toBeUndefined();
+  });
+});
+
+describe('tarea nueva del organizador con hora', () => {
+  it('respeta la hora propuesta', () => {
+    const data = { household: { id: 'h' }, members: [{ id: 'mi', householdId: 'h', name: 'Mi', kind: 'person', canCare: true, color: '#000', isPriority: false, order: 0 }], tasks: [], commitments: [], routines: [] } as unknown as import('../src/core/model').HouseData;
+    const base = { kind: 'task' as const, memberId: 'mi', title: 'Compra', icon: null, weekdays: [], repeatWeekly: false, withId: null, travelBefore: 0, travelAfter: 0, firstStep: null, taskId: null, changeId: null, reason: '' };
+    const r = proposalToItem({ ...base, date: '2026-12-12', start: '14:00', end: '14:45', durationMin: 45 }, data, '2026-12-08');
+    expect(r.ok && r.item).toMatchObject({ windowStart: '14:00', windowEnd: '14:45', accepted: true, date: '2026-12-12' });
+    const r2 = proposalToItem({ ...base, date: null, start: null, end: null, durationMin: 45 }, data, '2026-12-08');
+    expect(r2.ok && r2.item).toMatchObject({ windowStart: '08:00', windowEnd: '21:00' });
+  });
+});
