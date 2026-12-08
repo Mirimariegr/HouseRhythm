@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import type { CheckItem, Commitment, HouseData, Note, ScheduledBlock, ShoppingList, Task } from '../core/model';
+import type { CheckItem, Commitment, HouseData, Note, Routine, ScheduledBlock, ShoppingList, Task } from '../core/model';
 import { uid } from '../core/ids';
+import { itemsFor, modeOf, newItem, toggleItem } from '../core/checklist';
 import { upsert, removeMany } from '../store';
 import { Avatar, Toggle } from './controls';
 import { Icon } from './icons';
@@ -61,37 +62,51 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
   );
 }
 
-/** Puntos para marcar dentro de una cita o tarea («llevar la cartilla»). */
-export function ChecklistPanel({ data, block }: { data: HouseData; block: ScheduledBlock }) {
-  const src = sourceOf(data, block) as Commitment | Task | undefined;
+/** Checklist del bloque: según el plan, pasos que se reinician o pendientes que pasan a la siguiente vez. */
+export function ChecklistPanel({ data, block, onEdit }: { data: HouseData; block: ScheduledBlock; onEdit?: () => void }) {
+  const ui = useUi();
+  const src = sourceOf(data, block) as Commitment | Routine | Task | undefined;
   const [text, setText] = useState('');
   const [openList, setOpenList] = useState(false);
-  if (!src || block.sourceType === 'routine') return null;
-  const coll = block.sourceType === 'commitment' ? 'commitments' : 'tasks';
-  const items = src.checklist ?? [];
-  if (items.length === 0 && !openList) {
-    return <button className="text-sm underline self-start muted" onClick={() => setOpenList(true)}>+ Añadir puntos para marcar (llevar la cartilla…)</button>;
+  if (!src) return null;
+  const coll = block.sourceType === 'commitment' ? 'commitments' : block.sourceType === 'routine' ? 'routines' : 'tasks';
+  const date = block.occurrence ?? block.date;
+  const mode = modeOf(src);
+  const shown = itemsFor(src, date);
+  if ((src.checklist ?? []).length === 0 && !openList) {
+    return <button className="text-sm underline self-start muted" onClick={() => setOpenList(true)}>✅ Añadir checklist</button>;
   }
   const save = (checklist: CheckItem[]) => upsert(coll, { ...src, checklist });
   const add = () => {
     if (!text.trim()) return;
-    save([...items, { id: uid('chk'), text: text.trim(), done: false }]);
+    save([...(src.checklist ?? []), newItem(src, uid('chk'), text.trim(), date)]);
     setText('');
   };
+  const done = shown.filter((x) => x.done).length;
   return (
     <section className="card p-3">
-      <h3 className="flex items-center gap-2 font-bold mb-2"><Icon name="list" size={18} /> Lista para marcar</h3>
+      <div className="flex items-baseline justify-between gap-2 mb-1">
+        <h3 className="flex items-center gap-2 font-bold"><Icon name="list" size={18} /> Checklist</h3>
+        {shown.length > 0 && <span className="mono text-sm font-semibold" style={{ color: 'var(--brand)' }}>{done}/{shown.length}</span>}
+      </div>
+      {mode !== 'once' && (
+        <p className="text-xs muted mb-2">
+          {mode === 'reset' ? 'Se reinicia cada vez.' : 'Lo que no taches pasa a la siguiente vez.'}{' '}
+          <button className="underline" onClick={() => { onEdit?.(); ui.openEntry({ kind: block.sourceType, editId: block.sourceId }); }}>Cambiar en el plan</button>
+        </p>
+      )}
       <ul className="flex flex-col gap-1 mb-2">
-        {items.map((it) => (
+        {shown.map(({ item: it, done: isDone, carried }) => (
           <li key={it.id} className="flex items-center gap-2">
-            <input type="checkbox" className="w-5 h-5" checked={it.done} onChange={() => save(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)))} aria-label={it.text} />
-            <span className={`flex-1 ${it.done ? 'line-through muted' : ''}`}>{it.text}</span>
-            <button className="muted px-2" aria-label={`Quitar ${it.text}`} onClick={() => save(items.filter((x) => x.id !== it.id))}>✕</button>
+            <input type="checkbox" className="w-5 h-5" checked={isDone} onChange={() => save(toggleItem(src, it.id, date))} aria-label={it.text} />
+            <span className={`flex-1 ${isDone ? 'line-through muted' : ''}`}>{it.text}{carried && <span className="text-[11px] font-semibold ml-1.5" style={{ color: 'var(--warn)' }}>de antes</span>}</span>
+            <button className="muted px-2" aria-label={`Quitar ${it.text}`} onClick={() => save((src.checklist ?? []).filter((x) => x.id !== it.id))}>✕</button>
           </li>
         ))}
+        {shown.length === 0 && <li className="text-sm muted">Nada pendiente. 🎉</li>}
       </ul>
       <div className="flex gap-2">
-        <input id="check-text" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Llevar la cartilla…" />
+        <input id="check-text" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={mode === 'carry' ? 'Nuevo pendiente…' : 'Llevar la cartilla…'} />
         <button className="btn btn-ghost" onClick={add} disabled={!text.trim()}>+</button>
       </div>
     </section>

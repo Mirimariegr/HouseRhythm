@@ -189,6 +189,7 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
   const left = b.end - nowMin;
   const task = b.sourceType === 'task' ? data.tasks.find((t) => t.id === b.sourceId) : undefined;
   const pct = Math.max(0, Math.min(100, ((total - left) / total) * 100));
+  const check = badgesFor(data, b).check;
   return (
     <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--sun-soft)', boxShadow: 'inset 0 0 0 2px var(--sun)' }}>
       <div className="flex items-center justify-between">
@@ -220,7 +221,9 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
         {b.sourceType === 'task' && (
           <button className="btn btn-primary flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Hecho</button>
         )}
-        <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>Ver detalles</button>
+        <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>
+          {check ? <span className="whitespace-nowrap">✅ <span className="mono">{check[0]}/{check[1]}</span> · Ver</span> : 'Ver detalles'}
+        </button>
       </div>
     </section>
   );

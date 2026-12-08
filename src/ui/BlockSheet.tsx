@@ -75,7 +75,7 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
       <LinkedTripPanel data={data} block={b} />
       <LinkedListPanel data={data} block={b} />
       <NotesPanel data={data} block={b} meId={meId} />
-      <ChecklistPanel data={data} block={b} />
+      <ChecklistPanel data={data} block={b} onEdit={onClose} />
 
       {movable && (
         <>

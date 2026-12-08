@@ -1,5 +1,6 @@
-import type { CheckItem, HouseData, Note, ScheduledBlock, ShoppingList } from '../core/model';
+import type { HouseData, Note, ScheduledBlock, ShoppingList } from '../core/model';
 import { awaitingAccount } from '../core/pending';
+import { progressFor } from '../core/checklist';
 
 export function sourceOf(data: HouseData, b: Pick<ScheduledBlock, 'sourceType' | 'sourceId'>) {
   if (b.sourceType === 'commitment') return data.commitments.find((x) => x.id === b.sourceId);
@@ -12,10 +13,6 @@ export function notesFor(data: HouseData, b: ScheduledBlock): Note[] {
   return data.notes
     .filter((n) => n.targetType === b.sourceType && n.targetId === b.sourceId && (!n.date || n.date === b.date))
     .sort((x, y) => x.createdAt.localeCompare(y.createdAt));
-}
-
-export function checklistOf(data: HouseData, b: ScheduledBlock): CheckItem[] {
-  return sourceOf(data, b)?.checklist ?? [];
 }
 
 export function linkedList(data: HouseData, b: ScheduledBlock): ShoppingList | undefined {
@@ -40,13 +37,13 @@ export interface Badges {
 
 export function badgesFor(data: HouseData, b: ScheduledBlock): Badges {
   const n = notesFor(data, b);
-  const c = checklistOf(data, b);
+  const src = sourceOf(data, b);
   const l = linkedList(data, b);
   const trip = linkedTrip(data, b);
   return {
     notes: n.length,
     openNotes: n.filter((x) => !x.resolved).length,
-    check: c.length ? [c.filter((x) => x.done).length, c.length] : undefined,
+    check: src ? progressFor(src, b.occurrence ?? b.date) : undefined,
     list: trip
       ? { icon: '🛒', pending: trip.items.filter((i) => i.include && !i.bought).length }
       : l ? { icon: l.icon, pending: l.items.filter((i) => !i.checked).length } : undefined,

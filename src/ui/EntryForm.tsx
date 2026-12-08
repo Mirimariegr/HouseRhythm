@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
+import type { CheckItem, ChecklistMode, Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
 import { ACTIVITY_ICONS, defaultIcon } from '../core/library';
 import { firstOnOrAfter, fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
@@ -43,6 +43,8 @@ interface Draft {
   templateId?: string;
   saveAsTemplate: boolean;
   listId?: string;
+  checklist: CheckItem[];
+  checklistMode: ChecklistMode;
   /** Horario fijo: una vez, cada semana (días) o todos los días. */
   repeat: 'once' | 'weekly' | 'daily';
   /** Tarea de la casa: para alguien, a quien esté libre o sin asignar. */
@@ -57,7 +59,7 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, endDate: '', needsCare: false,
+    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, endDate: '', checklist: [], checklistMode: 'reset', needsCare: false,
     weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId && !req.weekOnly, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
@@ -65,13 +67,13 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, endDate: c.endDate ?? '', needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, endDate: c.endDate ?? '', needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId, checklist: c.checklist ?? [], checklistMode: c.checklistMode ?? 'reset',
       repeat: !c.repeatWeekly ? 'once' : c.weekdays?.length === 7 ? 'daily' : 'weekly', weekdays: c.weekdays?.length ? c.weekdays : [weekday(c.date)] };
     const r = data.routines.find((x) => x.id === req.editId);
-    if (r) return { ...base, endDate: r.validTo ?? '', kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId,
+    if (r) return { ...base, endDate: r.validTo ?? '', kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId, checklist: r.checklist ?? [], checklistMode: r.checklistMode ?? 'reset',
       repeat: r.weekdays.length === 0 || r.weekdays.length === 7 ? 'daily' : 'weekly' };
     const t = data.tasks.find((x) => x.id === req.editId);
-    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId,
+    if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId, checklist: t.checklist ?? [], checklistMode: t.checklistMode ?? 'reset',
       assignMode: t.autoAssign ? 'auto' : t.assigneeId ? 'person' : 'none', candidates: t.candidates ?? [] };
   }
   if (req.template) {
@@ -185,14 +187,14 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         repeatWeekly: d.repeat !== 'once', weekdays: d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : undefined,
         endDate: d.repeat !== 'once' && d.endDate ? d.endDate : undefined,
         travelBefore: d.travelBefore, travelAfter: d.travelAfter, interruptible: d.interruptible && member?.kind === 'person' && member.canCare ? true : undefined,
-        needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId,
+        needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId, checklist: d.checklist.length ? d.checklist : undefined, checklistMode: d.checklist.length ? d.checklistMode : undefined,
       });
     } else if (d.kind === 'routine') {
       const old = data.routines.find((x) => x.id === id);
       upsert<Routine>('routines', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, start: d.start, end: d.end,
         validTo: d.endDate || undefined,
-        weekdays: d.repeat === 'daily' ? [] : d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId,
+        weekdays: d.repeat === 'daily' ? [] : d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId, checklist: d.checklist.length ? d.checklist : undefined, checklistMode: d.checklist.length ? d.checklistMode : undefined,
       });
     } else {
       const old = data.tasks.find((x) => x.id === id);
@@ -206,7 +208,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         weekOf: !recurring && !d.hasDate ? startOfWeek(d.date) : undefined,
         repeatWeekdays: recurring ? d.repeatWeekdays : undefined,
         windowStart: d.windowStart, windowEnd: d.windowEnd, splittable: d.splittable, firstStep: d.firstStep || undefined,
-        listId: d.listId,
+        listId: d.listId, checklist: d.checklist.length ? d.checklist : undefined, checklistMode: d.checklist.length ? d.checklistMode : undefined,
         ...(pin && !recurring && !d.splittable
           ? { accepted: true, date: pin.date, weekOf: undefined, windowStart: pin.start, windowEnd: pin.end, assigneeId: d.memberId === pin.doer ? (d.caregiverId || undefined) : pin.doer, autoAssign: false }
           : { accepted: old?.accepted }),
@@ -400,6 +402,9 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         <TaskSuggestion data={data} draft={d} editId={req.editId} pin={pin} setPin={setPin} />
       )}
 
+      <ChecklistEditor items={d.checklist} mode={d.checklistMode} repeating={isTask ? d.repeatWeekdays.length > 0 : d.repeat !== 'once'}
+        onChange={(checklist, checklistMode) => set({ checklist, checklistMode })} />
+
       {/* 4. Más opciones */}
       <details className="panel px-3 py-2 mb-3">
         <summary className="cursor-pointer font-semibold py-1.5 text-sm">Más opciones</summary>
@@ -511,10 +516,12 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
     };
     const weekStart = startOfWeek(!recurring && d.hasDate ? d.date : today);
     const plan = buildWeek({ ...data, tasks: [...data.tasks.filter((x) => x.id !== id), t], weekStart, today, nowMin });
-    const block = plan.days.flatMap((x) => x.blocks).find((b) => b.sourceId === id);
+    const mine = plan.days.flatMap((x) => x.blocks).filter((b) => b.sourceId === id);
+    // En las que se repiten, enseñar la próxima vez, no un día que ya pasó.
+    const block = mine.find((b) => b.date > today || (b.date === today && b.end > now.min)) ?? mine[0];
     const pending = plan.pendingTasks.some((x) => x.id === id);
     return { block, pending };
-  }, [data, d, editId, today, nowMin]);
+  }, [data, d, editId, today, nowMin, now.min]);
 
   if (sug.pending) return <p className="text-sm muted my-3">Quedará en «Sin asignar» hasta que alguien la reparta.</p>;
   const sb = sug.block;
@@ -588,4 +595,46 @@ function findDuplicate(data: HouseData, d: Draft): string | undefined {
   if (c) return `${c.title}${c.repeatWeekly ? '' : ` (${dayLabel(c.date)})`}`;
   const r = data.routines.find((x) => same(x) && (x.weekdays.length === 0 || x.weekdays.some((w) => days.includes(w))));
   return r ? r.title : undefined;
+}
+
+/** Checklist del plan: pasos fijos que se reinician o pendientes que pasan a la siguiente vez. */
+function ChecklistEditor({ items, mode, repeating, onChange }: {
+  items: CheckItem[]; mode: ChecklistMode; repeating: boolean; onChange: (items: CheckItem[], mode: ChecklistMode) => void;
+}) {
+  const [open, setOpen] = useState(items.length > 0);
+  const [text, setText] = useState('');
+  const add = () => {
+    const t = text.trim();
+    if (!t) return;
+    onChange([...items, { id: uid('chk'), text: t, done: false }], mode);
+    setText('');
+  };
+  if (!open) return <button type="button" className="text-sm underline self-start mb-3" onClick={() => setOpen(true)}>✅ Añadir checklist</button>;
+  return (
+    <section className="panel p-3 mb-3">
+      <div className="text-xs font-semibold mb-1.5">✅ Checklist</div>
+      {repeating && (
+        <>
+          <Segmented value={mode} onChange={(m) => onChange(items, m)} options={[{ value: 'reset', label: 'Se reinicia cada vez' }, { value: 'carry', label: 'Pendientes que pasan' }]} />
+          <p className="text-xs muted -mt-1 mb-2">{mode === 'reset' ? 'Pasos fijos: cada vez empiezan sin marcar.' : 'Lo que no taches pasa a la siguiente vez de este plan (lo del lunes sale el martes).'}</p>
+        </>
+      )}
+      {items.length > 0 && (
+        <ul className="flex flex-col gap-1 mb-2">
+          {items.map((it) => (
+            <li key={it.id} className="flex items-center gap-2">
+              <span className="muted">•</span>
+              <input className="field !min-h-9 !py-1" value={it.text} aria-label="Punto de la lista"
+                onChange={(e) => onChange(items.map((x) => (x.id === it.id ? { ...x, text: e.target.value } : x)), mode)} />
+              <button type="button" className="muted px-2" aria-label={`Quitar ${it.text}`} onClick={() => onChange(items.filter((x) => x.id !== it.id), mode)}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <input id="check-new" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder={mode === 'carry' && repeating ? 'Contestar correos, enviar informe…' : 'Llevar la cartilla…'} />
+        <button type="button" className="btn btn-ghost" onClick={add} disabled={!text.trim()} aria-label="Añadir punto">+</button>
+      </div>
+    </section>
+  );
 }

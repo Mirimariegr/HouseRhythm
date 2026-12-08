@@ -72,8 +72,18 @@ export type Category = 'trabajo' | 'salud' | 'mascotas' | 'casa' | 'estudios' | 
 export interface CheckItem {
   id: Id;
   text: string;
+  /** Planes de una sola vez: hecho o no. */
   done: boolean;
+  /** «Se reinicia cada vez»: días en que se marcó. */
+  doneOn?: DateStr[];
+  /** «Pendientes que se arrastran»: día en que se tachó (deja de salir después). */
+  doneAt?: DateStr;
+  /** «Pendientes que se arrastran»: desde qué día sale (lo añadido un día concreto). */
+  addedOn?: DateStr;
 }
+
+/** Cómo se comporta la checklist de un plan que se repite. */
+export type ChecklistMode = 'reset' | 'carry';
 
 /** Quién creó y quién cambió por última vez (ids de miembro). */
 export interface Authored {
@@ -122,6 +132,7 @@ export interface Routine extends Authored {
   validFrom?: DateStr;
   validTo?: DateStr;
   checklist?: CheckItem[];
+  checklistMode?: ChecklistMode;
 }
 
 export type ExceptionAction = 'skip' | 'move' | 'reassign';
@@ -169,6 +180,7 @@ export interface Commitment extends Authored {
   /** Trabajo en casa: la app puede meter pausas cortas (p. ej. un paseo de 10 min) para acompañar. */
   interruptible?: boolean;
   checklist?: CheckItem[];
+  checklistMode?: ChecklistMode;
   /** Lista vinculada (la compra, farmacia…). */
   listId?: Id;
 }
@@ -207,6 +219,7 @@ export interface Task extends Authored {
   done: boolean;
   doneDates?: DateStr[];
   checklist?: CheckItem[];
+  checklistMode?: ChecklistMode;
   /** Lista de la compra (u otra) vinculada a la tarea. */
   listId?: Id;
   /** Compra concreta vinculada a la tarea. */
