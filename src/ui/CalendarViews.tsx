@@ -11,7 +11,8 @@ const visibleFor = (blocks: ScheduledBlock[], ids: Set<string> | null) =>
   ids ? blocks.filter((b) => ids.has(b.memberId) || (!!b.caregiverId && ids.has(b.caregiverId))) : blocks;
 
 /** Semana: una columna por día. Arrastra bloques a otra hora o a otro día. */
-export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onPickDay, onExternalDrop, tall, hidePets }: {
+export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onResize, onPickDay, onExternalDrop, tall, hidePets }: {
+  onResize?: (b: ScheduledBlock, start: number, end: number) => void;
   /** Vista compacta: sin las rutinas de las mascotas (salvo si hay un problema). */
   hidePets?: boolean;
   onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
@@ -43,7 +44,7 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
       return { b, caring, color: owner?.color ?? '#888', sub: b.caregiverId ? `con ${byId.get(caring ? b.memberId : b.caregiverId)?.name}` : owner?.name, draggable: canMove(data, b) };
     }),
   }));
-  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} tall={tall} wrap
+  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} onResize={onResize} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} tall={tall} wrap
     hint="Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero." />;
 }
 

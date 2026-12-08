@@ -74,7 +74,9 @@ interface Drag {
  * Rejilla de horas con columnas (personas o días). Mantén pulsado un bloque para arrastrarlo
  * a otra hora (u otro día, si las columnas son días).
  */
-export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint, onExternalDrop, tall, wrap }: {
+export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWidth = 98, hint, onExternalDrop, tall, wrap }: {
+  /** Cambiar la duración arrastrando el borde de arriba o de abajo. */
+  onResize?: (b: ScheduledBlock, start: number, end: number) => void;
   /** Columnas estrechas (semana): el título ocupa varias líneas y la hora va debajo si cabe. */
   wrap?: boolean;
   columns: GridColumn[];
@@ -100,6 +102,13 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
   const [drag, setDrag] = useState<Drag | null>(null);
   const [ext, setExt] = useState<{ col: number; minute: number; t: ExternalTask } | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  // Estirar o acortar desde un borde.
+  const [resize, setResize] = useState<{ id: string; edge: 'top' | 'bottom'; start: number; end: number } | null>(null);
+  const resizeRef = useRef<typeof resize>(null);
+  const minuteAt = (clientY: number) => {
+    const r = body.current!.getBoundingClientRect();
+    return Math.round((from + (clientY - r.top) / PX) / SNAP) * SNAP;
+  };
   const justDropped = useRef(false);
   const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; started: boolean; moved: boolean } | null>(null);
   const firstStart = all.length ? Math.min(...all.map((b) => b.start)) : from;
@@ -187,7 +196,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
                     <span className="sticky top-12 block mx-1 mt-1 rounded-md px-1.5 py-1 text-[11px] font-bold text-center" style={{ background: 'var(--sun-soft)', color: 'var(--warn)' }}>✈️ {c.blocked}</span>
                   </div>
                 )}
-                {lay(c.items).map((it) => {
+                {lay(c.items.map((it) => (resize && it.b.id === resize.id ? { ...it, b: { ...it.b, start: resize.start, end: resize.end } } : it))).map((it) => {
                   const { b, color, caring, lane, lanes } = it;
                   const h = Math.max(MIN_H, (b.end - b.start) * PX - 2);
                   const tiny = h < 36;
@@ -255,6 +264,50 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
                         onOpen(b);
                       }}
                     >
+                      {onResize && it.draggable && h >= 26 && (['top', 'bottom'] as const).map((edge) => (
+                        <span key={edge} role="slider" aria-label={edge === 'top' ? 'Cambiar la hora de empezar' : 'Cambiar la hora de terminar'}
+                          aria-valuetext={fmt(edge === 'top' ? b.start : b.end)}
+                          className={`resize-handle absolute left-0 right-0 z-[2] flex justify-center ${edge === 'top' ? 'top-0 items-start' : 'bottom-0 items-end'}`}
+                          style={{ height: 10, cursor: 'ns-resize', touchAction: 'none' }}
+                          onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                            const r = { id: b.id, edge, start: b.start, end: b.end };
+                            resizeRef.current = r;
+                            setResize(r);
+                            document.addEventListener('touchmove', blockTouchMove, { passive: false });
+                          }}
+                          onPointerMove={(e) => {
+                            const r = resizeRef.current;
+                            if (!r) return;
+                            const m = minuteAt(e.clientY);
+                            const next = r.edge === 'top'
+                              ? { ...r, start: Math.max(from, Math.min(r.end - SNAP, m)) }
+                              : { ...r, end: Math.min(24 * 60, Math.max(r.start + SNAP, m)) };
+                            if (next.start !== r.start || next.end !== r.end) { resizeRef.current = next; setResize(next); }
+                            autoScroll(e.clientY);
+                          }}
+                          onPointerUp={(e) => {
+                            e.stopPropagation();
+                            const r = resizeRef.current;
+                            resizeRef.current = null;
+                            setResize(null);
+                            document.removeEventListener('touchmove', blockTouchMove);
+                            justDropped.current = true;
+                            setTimeout(() => (justDropped.current = false), 400);
+                            const orig = c.items.find((x) => x.b.id === r?.id)?.b;
+                            if (r && orig && (r.start !== orig.start || r.end !== orig.end)) onResize(orig, r.start, r.end);
+                          }}
+                          onPointerCancel={() => { resizeRef.current = null; setResize(null); document.removeEventListener('touchmove', blockTouchMove); }}>
+                          <span className="block w-6 h-1 rounded-full mt-0.5 mb-0.5" style={{ background: `color-mix(in srgb, ${color} 70%, transparent)` }} />
+                        </span>
+                      ))}
+                      {resize?.id === b.id && (
+                        <span className="absolute right-1 z-[3] mono text-[10px] font-bold rounded px-1" style={{ [resize.edge === 'top' ? 'top' : 'bottom']: 10, background: 'var(--ink)', color: 'var(--bg)' }}>
+                          {fmt(resize.start)}–{fmt(resize.end)}
+                        </span>
+                      )}
                       {wrap ? (
                         <>
                           <span className={`block text-[11px] leading-[13px] pt-0.5 font-semibold break-words hyphens-auto ${b.done ? 'line-through' : ''}`}

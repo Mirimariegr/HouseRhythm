@@ -4,7 +4,8 @@ import { Avatar } from './controls';
 import { memberHeader, TimeGrid, type ExternalTask, type GridColumn } from './TimeGrid';
 
 /** Día en columnas: una por miembro elegido. Se pueden arrastrar bloques a otra hora. */
-export function Columns({ day, members, byId, data, nowMin, onOpen, onDrop, onExternalDrop, tall }: {
+export function Columns({ day, members, byId, data, nowMin, onOpen, onDrop, onResize, onExternalDrop, tall }: {
+  onResize?: (b: ScheduledBlock, start: number, end: number) => void;
   onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
   tall?: boolean;
   day: DayPlan;
@@ -34,6 +35,6 @@ export function Columns({ day, members, byId, data, nowMin, onOpen, onDrop, onEx
         };
       }),
   }));
-  return <TimeGrid columns={columns} nowLine={nowMin !== undefined ? { date: day.date, min: nowMin } : undefined} onOpen={onOpen} onDrop={onDrop} onExternalDrop={onExternalDrop} tall={tall} minColWidth={tall ? 140 : 98}
+  return <TimeGrid columns={columns} nowLine={nowMin !== undefined ? { date: day.date, min: nowMin } : undefined} onOpen={onOpen} onDrop={onDrop} onResize={onResize} onExternalDrop={onExternalDrop} tall={tall} minColWidth={tall ? 140 : 98}
     hint="Una columna por persona; rayado: a quién acompaña. Mantén pulsado un bloque para cambiarlo de hora." />;
 }

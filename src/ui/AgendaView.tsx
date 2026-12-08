@@ -236,12 +236,12 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               🐾 {hidePets ? 'Rutinas de mascotas ocultas' : 'Ocultar rutinas de mascotas'}
             </button>
           )}
-          <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} />
+          <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} />
         </>
       ) : mode === 'month' ? (
         <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
       ) : dayView === 'grid' ? (
-        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
+        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>

@@ -52,7 +52,7 @@ export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, to
   if (b.sourceType === 'task') {
     const t = src as Task;
     const doer = b.caregiverId ?? b.memberId;
-    return [{ coll: 'tasks', item: { ...t, date: toDate, weekOf: undefined, windowStart: start, windowEnd: end, accepted: true, assigneeId: t.memberId === doer ? t.assigneeId : doer, autoAssign: false } }];
+    return [{ coll: 'tasks', item: { ...t, date: toDate, weekOf: undefined, windowStart: start, windowEnd: end, accepted: true, ...(toEnd !== undefined ? { durationMin: Math.max(5, len) } : {}), assigneeId: t.memberId === doer ? t.assigneeId : doer, autoAssign: false } }];
   }
 
   if (b.sourceType === 'commitment') {

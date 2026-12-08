@@ -391,3 +391,13 @@ describe('sugerencias de hoy', () => {
     expect(plan.unplacedTasks).toHaveLength(1);
   });
 });
+
+import { moveBlock } from '../src/core/moveBlock';
+describe('acortar o alargar desde el borde', () => {
+  it('en una tarea cambia la duración y la deja a esa hora', () => {
+    const d = input({ members: [person('ana', 0)], tasks: [task('t', 60, { assigneeId: 'ana', date: '2026-12-02' })] });
+    const b = buildWeek(d).days.flatMap((x) => x.blocks).find((x) => x.sourceId === 't')!;
+    const [c] = moveBlock(d as never, b, b.date, b.start, 'one', b.start + 30);
+    expect(c.item).toMatchObject({ durationMin: 30, accepted: true });
+  });
+});

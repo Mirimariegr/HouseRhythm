@@ -175,3 +175,8 @@ input, select, textarea { min-width: 0; }
 /* Margen lateral: 16 px en el móvil, más aire en pantallas grandes. */
 :root { --gutter: 16px; }
 @media (min-width: 1024px) { :root { --gutter: 32px; } }
+
+/* Asas para estirar o acortar un bloque: se ven al pasar el ratón; en táctil, siempre suaves. */
+.resize-handle > span { opacity: 0; transition: opacity 0.15s; }
+button:hover > .resize-handle > span, .resize-handle:active > span { opacity: 1; }
+@media (hover: none) { .resize-handle > span { opacity: 0.55; } }
