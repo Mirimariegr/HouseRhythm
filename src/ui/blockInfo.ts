@@ -1,4 +1,5 @@
 import type { CheckItem, HouseData, Note, ScheduledBlock, ShoppingList } from '../core/model';
+import { awaitingAccount } from '../core/pending';
 
 export function sourceOf(data: HouseData, b: Pick<ScheduledBlock, 'sourceType' | 'sourceId'>) {
   if (b.sourceType === 'commitment') return data.commitments.find((x) => x.id === b.sourceId);
@@ -33,6 +34,8 @@ export interface Badges {
   openNotes: number;
   check?: [number, number];
   list?: { icon?: string; pending: number };
+  /** «Pendiente de que Cristian confirme». */
+  pending?: string;
 }
 
 export function badgesFor(data: HouseData, b: ScheduledBlock): Badges {
@@ -47,5 +50,11 @@ export function badgesFor(data: HouseData, b: ScheduledBlock): Badges {
     list: trip
       ? { icon: '🛒', pending: trip.items.filter((i) => i.include && !i.bought).length }
       : l ? { icon: l.icon, pending: l.items.filter((i) => !i.checked).length } : undefined,
+    pending: (() => {
+      if (b.sourceType !== 'task') return undefined;
+      const t = data.tasks.find((x) => x.id === b.sourceId);
+      const m = t?.pendingFor ? data.members.find((x) => x.id === t.pendingFor) : undefined;
+      return m && awaitingAccount(m) ? `Pendiente de que ${m.name} confirme` : undefined;
+    })(),
   };
 }

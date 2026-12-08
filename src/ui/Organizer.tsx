@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MicButton } from './Voice';
+import { awaitingAccount } from '../core/pending';
 import type { HouseData, WeekPlan } from '../core/model';
 import { describeChange, proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
 import { computeInsights } from '../core/insights';
@@ -10,7 +12,15 @@ import { Avatar, Sheet } from './controls';
 import { useMembers } from './ctx';
 import { Icon } from './icons';
 
-type Msg = { role: 'user' | 'assistant'; text: string; reply?: OrganizerReply };
+type Msg = { role: 'user' | 'assistant'; text: string; sent?: string; reply?: OrganizerReply };
+
+export interface OrganizerStage {
+  /** Instrucciones extra para este paso (no se ven en el chat). */
+  preface?: string;
+  intro?: ReactNode;
+  ideas?: string[];
+  placeholder?: string;
+}
 
 const IDEAS = [
   'Revisa cómo va y propón ajustes de horario',
@@ -32,6 +42,7 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
     me: meId ? { id: meId, name: name(meId) } : null,
     members: data.members.map((m) => ({
       id: m.id, name: m.name, kind: m.kind, adult: m.canCare, priority: m.isPriority,
+      has_account: m.kind === 'person' && m.canCare ? !awaitingAccount(m) : undefined,
       inactive: !!m.inactive, away: (m.absences ?? []).map((a) => `${a.from}..${a.to}${a.note ? ` (${a.note})` : ''}`),
     })),
     fixed_items: [
@@ -74,7 +85,7 @@ export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId,
   );
 }
 
-function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string }) {
+export function Organizer({ data, plan, today, nowMin, meId, initial, stage }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; stage?: OrganizerStage }) {
   const { byId } = useMembers(data);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -110,11 +121,12 @@ function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseDa
     if (!message || busy) return;
     setErr('');
     setText('');
-    const history = msgs.map((m) => ({ role: m.role, content: m.role === 'assistant' ? JSON.stringify(m.reply ?? { reply: m.text }) : m.text }));
-    setMsgs((x) => [...x, { role: 'user', text: message }]);
+    const history = msgs.map((m) => ({ role: m.role, content: m.role === 'assistant' ? JSON.stringify(m.reply ?? { reply: m.text }) : m.sent ?? m.text }));
+    const sent = stage?.preface ? `${stage.preface}\n\nLo que dice la persona:\n${message}` : message;
+    setMsgs((x) => [...x, { role: 'user', text: message, sent }]);
     setBusy(true);
     try {
-      const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message, context, history } });
+      const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message: sent, context, history } });
       if (error) {
         let detail = error.message;
         try {
@@ -135,7 +147,8 @@ function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseDa
 
   return (
     <div className="flex flex-col gap-3">
-      {msgs.length === 0 && (
+      {msgs.length === 0 && stage?.intro}
+      {msgs.length === 0 && !stage && (
         <div>
           <p className="muted mb-3">Cuéntame qué hay que organizar y te propongo bloques para la agenda. Tú eliges cuáles añadir: yo no puedo borrar ni cambiar nada.</p>
           <div className="flex flex-col gap-2">
@@ -143,6 +156,12 @@ function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseDa
               <button key={i} className="panel px-3 py-2.5 text-left text-sm" onClick={() => send(i)}>{i}</button>
             ))}
           </div>
+        </div>
+      )}
+
+      {msgs.length === 0 && stage?.ideas && (
+        <div className="flex flex-col gap-2">
+          {stage.ideas.map((i) => <button key={i} className="panel px-3 py-2.5 text-left text-sm" onClick={() => setText(i)}>{i}</button>)}
         </div>
       )}
 
@@ -165,7 +184,8 @@ function Organizer({ data, plan, today, nowMin, meId, initial }: { data: HouseDa
       <div className="sticky bottom-0 pt-2 flex gap-2" style={{ background: 'var(--bg)' }}>
         <textarea id="organizer-input" className="field min-h-12 max-h-32" rows={1} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }}
-          placeholder="Ej.: el jueves tengo reunión de 10 a 11" />
+          placeholder={stage?.placeholder ?? 'Ej.: el jueves tengo reunión de 10 a 11'} />
+        <MicButton value={text} onText={setText} onError={setErr} />
         <button className="btn btn-primary !px-3.5" disabled={busy || !text.trim()} onClick={() => send(text)} aria-label="Enviar"><Icon name="right" size={20} /></button>
       </div>
     </div>

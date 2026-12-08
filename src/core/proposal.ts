@@ -46,6 +46,20 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function proposalToItem(p: ProposedBlock, data: HouseData, today: string, by?: string): Converted {
   const members = new Map<string, Member>(data.members.map((m) => [m.id, m]));
+  // Tarea nueva «sin asignar» (alguien la cogerá) o «quien esté libre» (la app la reparte).
+  if (p.kind === 'task' && !p.taskId && !p.changeId && (p.memberId === 'unassigned' || p.memberId === 'auto')) {
+    const title = (p.title ?? '').trim();
+    const dur = p.durationMin ?? 0;
+    if (!title) return { ok: false, error: 'Falta el nombre' };
+    if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: 'Duración no válida' };
+    if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+    const item: Task = {
+      id: uid('tsk'), householdId: data.household.id, title, icon: p.icon ?? undefined, durationMin: dur,
+      date: p.date ?? undefined, weekOf: p.date ? undefined : startOfWeek(today), windowStart: '08:00', windowEnd: '21:00',
+      splittable: dur > 90, firstStep: p.firstStep ?? undefined, done: false, autoAssign: p.memberId === 'auto', createdBy: by,
+    };
+    return { ok: true, coll: 'tasks', item };
+  }
   const owner = members.get(p.memberId);
   if (!owner) return { ok: false, error: 'No conozco a ese miembro' };
 

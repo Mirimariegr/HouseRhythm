@@ -5,7 +5,7 @@ import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert
 import { ConfirmButton, Field, MemberPicker } from './controls';
 import { replayTour } from './Tour';
 import { SetPasswordView } from './Onboarding';
-import { useMembers } from './ctx';
+import { useMembers, useUi } from './ctx';
 
 export async function loadExample() {
   const res = await fetch(`${import.meta.env.BASE_URL}examples/escenario-prueba.json`);
@@ -19,6 +19,7 @@ export async function loadExample() {
 }
 
 export function SettingsView({ data }: { data: HouseData }) {
+  const ui = useUi();
   const app = useApp();
   const { people } = useMembers(data);
   const [name, setName] = useState(data.household.name);
@@ -50,6 +51,10 @@ export function SettingsView({ data }: { data: HouseData }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <button className="rounded-[1.4rem] p-4 text-left flex items-center gap-3" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
+        <span className="text-2xl">🧭</span>
+        <span className="flex-1"><span className="block font-bold">Puesta en marcha guiada</span><span className="block text-sm">Tu rutina, tareas, invitar adultos, peques y «sin asignar», paso a paso.</span></span>
+      </button>
       <section className="card p-4">
         <h2 className="text-lg font-bold mb-3">Casa</h2>
         <Field label="Nombre">

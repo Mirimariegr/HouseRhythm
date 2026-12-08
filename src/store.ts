@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { CollectionName, HouseData, Household, Member } from './core/model';
+import type { CollectionName, HouseData, Household, Member, Task } from './core/model';
+import { applyPendingFor } from './core/pending';
 import { builtinProducts, builtinTemplates, defaultLists, newHousehold } from './core/library';
 import { normalize, type AnyItem, type Repo } from './data/repo';
 import { clearLocal, localRepo } from './data/localRepo';
@@ -244,6 +245,7 @@ const AUTHORED: CollectionName[] = ['commitments', 'routines', 'tasks', 'lists']
 export function upsert<T extends { id: string }>(coll: CollectionName, input: T) {
   if (!state.data) return;
   let item = input;
+  if (coll === 'tasks' && state.mode === 'supabase') item = applyPendingFor(item as unknown as Task, state.data, state.meId) as unknown as T;
   if (AUTHORED.includes(coll) && state.meId) {
     const rec = item as unknown as { createdBy?: string };
     item = { ...item, createdBy: rec.createdBy ?? state.meId, updatedBy: state.meId, updatedAt: new Date().toISOString() };

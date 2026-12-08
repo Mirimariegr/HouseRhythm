@@ -77,7 +77,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
             <> · {S.levels[b.level]}</>
             {plain && <> · <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span></>}
           </div>
-          {badges && (badges.notes > 0 || badges.check || badges.list) && (
+          {badges && (badges.notes > 0 || badges.check || badges.list || badges.pending) && (
             <div className="flex flex-wrap gap-1.5 mt-1.5 text-xs font-semibold">
               {badges.notes > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: badges.openNotes ? 'var(--sun-soft)' : 'var(--bg-deep)', color: badges.openNotes ? 'var(--warn)' : 'var(--muted)' }}>
@@ -92,6 +92,11 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
               {badges.list && (
                 <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: 'var(--bg-deep)', color: 'var(--muted)' }}>
                   <Icon name="cart" size={13} /> {badges.list.pending} por comprar
+                </span>
+              )}
+              {badges.pending && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: 'var(--sun-soft)', color: 'var(--warn)' }}>
+                  <Icon name="clock" size={13} /> {badges.pending}
                 </span>
               )}
             </div>

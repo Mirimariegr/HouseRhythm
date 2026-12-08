@@ -12,6 +12,7 @@ import { acceptBlock } from './accept';
 import { Icon } from './icons';
 import { AssignSheet } from './WeekTools';
 import { GoalsCard } from './Goals';
+import { pendingLabel, WaitingForOthers } from './Pending';
 
 type Mode = 'none' | 'auto' | 'me';
 
@@ -151,6 +152,7 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
                           <span className="block text-xs muted">
                             {b.suggested && <span className="font-bold" style={{ color: 'var(--brand)' }}>Sugerencia · </span>}
                             <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{m ? ` · ${m.name}` : ''}
+                            {pendingLabel(data, b.sourceId) && <span className="font-semibold" style={{ color: 'var(--warn)' }}> · {pendingLabel(data, b.sourceId)}</span>}
                           </span>
                         </button>
                         {b.suggested && (
@@ -166,6 +168,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           </div>
         )}
       </section>
+
+      <WaitingForOthers data={data} />
 
       {later.length > 0 && (
         <section>

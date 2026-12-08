@@ -7,6 +7,7 @@ import { MemberFields, newMemberDraft, type MemberDraft } from './FamilyView';
 import { loadExample } from './SettingsView';
 import { SimLogin } from './AccountTour';
 import { Logo } from './icons';
+import { markSetup } from './SetupGuide';
 
 type Step = 'welcome' | 'email' | 'me' | 'house' | 'others';
 
@@ -98,7 +99,7 @@ export function Onboarding() {
           </ul>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={() => setStep('house')}>Atrás</button>
-            <button className="btn btn-primary flex-1" disabled={busy} onClick={run(() => createHouse({ name: houseName.trim() || `Casa de ${me.name}`, me: { ...me, name: me.name.trim() }, others }))}>
+            <button className="btn btn-primary flex-1" disabled={busy} onClick={run(() => markSetup('pending') ?? createHouse({ name: houseName.trim() || `Casa de ${me.name}`, me: { ...me, name: me.name.trim() }, others }))}>
               {busy ? 'Creando…' : 'Crear familia'}
             </button>
           </div>

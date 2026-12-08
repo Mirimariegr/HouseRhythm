@@ -28,6 +28,8 @@ export interface Ui {
   openList: (listId: string) => void;
   /** Abre el organizador; con mensaje, lo envía directamente. */
   openOrganizer: (message?: string) => void;
+  /** Puesta en marcha guiada paso a paso. */
+  openSetup: () => void;
   openTrip: (tripId: string) => void;
   /** Cambiar un bloque de día u hora (pregunta «solo este día o todos» si se repite). */
   requestMove: (b: ScheduledBlock, date: string, start: number, end?: number) => void;

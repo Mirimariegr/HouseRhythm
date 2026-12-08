@@ -4,7 +4,8 @@ import { copyCandidates, shiftCopies } from '../core/copyWeek';
 import { uid } from '../core/ids';
 import { addDays, weekDates, weekday } from '../core/time';
 import { S, shortDate } from '../i18n';
-import { remove, upsert } from '../store';
+import { getState, remove, upsert } from '../store';
+import { awaitingAccount } from '../core/pending';
 import { Avatar, MemberPicker, Sheet } from './controls';
 import { useMembers, useUi } from './ctx';
 
@@ -156,6 +157,7 @@ function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; da
       <p className="text-sm font-semibold mb-2">¿Quién se encarga?</p>
       <MemberPicker members={available} value={who} onChange={setWho} />
       {away.length > 0 && <p className="text-xs muted mt-2">Fuera ese día: {away.map((a) => a.name).join(', ')}.</p>}
+      {(() => { const w = available.find((c) => c.id === who); return w && awaitingAccount(w) && getState().mode === 'supabase' ? <p className="text-xs mt-2" style={{ color: 'var(--warn)' }}>{w.name} aún no ha entrado con su cuenta: quedará pendiente hasta que la confirme.</p> : null; })()}
       <p className="text-sm font-semibold mt-4 mb-1">¿Qué día? <span className="muted font-normal">(opcional)</span></p>
       <input id="assign-day" type="date" className="field" value={day} onChange={(e) => setDay(e.target.value)} />
       <p className="text-xs muted mt-1">Si lo dejas vacío, la app le busca hueco esta semana.</p>

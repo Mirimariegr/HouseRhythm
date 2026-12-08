@@ -1,6 +1,7 @@
 import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
 import { fmt, startOfWeek } from '../core/time';
 import { GoalsCard } from './Goals';
+import { PendingForMe } from './Pending';
 import { dayLabel, S } from '../i18n';
 import { setMe } from '../store';
 import { Avatar } from './controls';
@@ -73,6 +74,17 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </div>
         <div className="mono text-2xl min-[380px]:text-3xl font-medium shrink-0">{fmt(nowMin)}</div>
       </header>
+
+      <PendingForMe data={data} meId={me.id} />
+
+      {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
+        <button className="rounded-[1.4rem] p-5 text-left" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
+          <span className="text-3xl">🧭</span>
+          <span className="block display text-xl font-bold mt-1">Montemos vuestra semana</span>
+          <span className="block text-sm mt-1">Te pregunto por tu rutina, las tareas de casa y los peques. Puedes contestar hablando o escribiendo.</span>
+          <span className="btn btn-primary mt-3">Empezar</span>
+        </button>
+      )}
 
       {mine.length > 0 && (
         <div className="flex items-center gap-2" aria-label={`${doneCount} de ${mine.length} cosas de hoy hechas o pasadas`}>

@@ -11,6 +11,7 @@ import { Avatar, Segmented, Sheet } from './ui/controls';
 import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
 import { OrganizerSheet } from './ui/Organizer';
+import { SetupGuide, setupPending } from './ui/SetupGuide';
 import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
@@ -58,6 +59,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [memberSheet, setMemberSheet] = useState<{ open: boolean; member?: Member }>({ open: false });
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
   const [listId, setListId] = useState<string | null>(null);
+  const [setupOpen, setSetupOpen] = useState(() => !!meId && setupPending());
   const [more, setMore] = useState<'insights' | 'plans' | 'family' | 'settings'>('insights');
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
@@ -103,6 +105,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setBlock(null);
       setTripId(id);
     },
+    openSetup: () => setSetupOpen(true),
     openOrganizer: (message) => {
       setOrgInitial(message);
       setOrgOpen(true);
@@ -246,6 +249,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         )}
       </Sheet>
       <TripSheet tripId={tripId} data={data} today={clock.date} meId={meId} onClose={() => setTripId(null)} />
+      <SetupGuide open={setupOpen} onClose={() => setSetupOpen(false)} data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <OrganizerSheet open={orgOpen} initial={orgInitial} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); }} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>

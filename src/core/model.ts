@@ -207,6 +207,8 @@ export interface Task extends Authored {
   candidates?: Id[];
   /** Hora sugerida aceptada: se queda donde está. Sin aceptar, la propuesta de la app es una sugerencia. */
   accepted?: boolean;
+  /** Asignada a un adulto que aún no ha entrado con su cuenta: queda pendiente de que la confirme. */
+  pendingFor?: Id;
 }
 
 export type NoteTarget = 'commitment' | 'routine' | 'task';

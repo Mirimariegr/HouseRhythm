@@ -63,7 +63,7 @@ export function FamilyView({ data, meId }: { data: HouseData; meId: string | nul
   );
 }
 
-function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase' }) {
+export function InviteCard({ data, mode }: { data: HouseData; mode: 'local' | 'supabase' }) {
   const [link, setLink] = useState('');
   const [tour, setTour] = useState(false);
   const invitee = data.members.find((m) => m.kind === 'person' && m.canCare && m.id !== getState().meId);
