@@ -12,6 +12,7 @@ import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
 import { OrganizerSheet } from './ui/Organizer';
 import { SetupGuide, setupPending } from './ui/SetupGuide';
+import { AbsenceSheet } from './ui/Absence';
 import { UiContext, useClock, useWeekPlan, useWide, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
@@ -79,6 +80,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [orgOpen, setOrgOpen] = useState(false);
   const [orgInitial, setOrgInitial] = useState<string | undefined>();
   const [chooser, setChooser] = useState(false);
+  const [absence, setAbsence] = useState<{ open: boolean; memberId?: string }>({ open: false });
+  const [orgWeek, setOrgWeek] = useState<string | undefined>();
+  const [orgLabel, setOrgLabel] = useState<string | undefined>();
   const [tripId, setTripId] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number } | null>(null);
   const dataRef = useRef(data);
@@ -96,6 +100,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 
   const plan = useWeekPlan(data, weekStart, clock.date);
   const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
+  const orgPlan = useWeekPlan(data, orgWeek ?? startOf(clock.date), clock.date);
   const appState = useApp();
   const toast = appState.toast;
   const news = useMemo(() => (meId ? newsFor(data, meId, dismissedFor(meId)) : []), [data, meId, appState]);
@@ -119,7 +124,10 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setTripId(id);
     },
     openSetup: () => setSetupOpen(true),
-    openOrganizer: (message) => {
+    openAbsence: (id) => { setChooser(false); setAbsence({ open: true, memberId: id }); },
+    openOrganizer: (message, ws, label) => {
+      setOrgWeek(ws);
+      setOrgLabel(label);
       setOrgInitial(message);
       setOrgOpen(true);
     },
@@ -269,6 +277,13 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
               <span className="block text-sm muted mt-0.5">Escríbelo como lo dirías: «el jueves tengo médico a las 10 y va Cristian». Te propone bloques y tú eliges cuáles añadir.</span>
             </span>
           </button>
+          <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setChooser(false); setAbsence({ open: true }); }}>
+            <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-xl" style={{ background: 'var(--sun-soft)' }}>✈️</span>
+            <span className="min-w-0">
+              <span className="block font-bold text-[17px]">Marcar una ausencia</span>
+              <span className="block text-sm muted mt-0.5">Viaje, residencia, enfermedad… Te digo qué queda sin cubrir y lo repartimos.</span>
+            </span>
+          </button>
           <button className="card p-4 text-left flex items-start gap-3" onClick={openManual}>
             <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-deep)' }}><Icon name="edit" size={22} /></span>
             <span className="min-w-0">
@@ -292,7 +307,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       </Sheet>
       <TripSheet tripId={tripId} data={data} today={clock.date} meId={meId} onClose={() => setTripId(null)} />
       <SetupGuide open={setupOpen} onClose={() => setSetupOpen(false)} data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
-      <OrganizerSheet open={orgOpen} initial={orgInitial} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); }} data={data} plan={tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
+      <AbsenceSheet open={absence.open} memberId={absence.memberId} onClose={() => setAbsence({ open: false })} data={data} today={clock.date} />
+      <OrganizerSheet open={orgOpen} initial={orgInitial} initialLabel={orgLabel} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); setOrgWeek(undefined); }} data={data} plan={orgWeek ? orgPlan : tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
         <div className="flex flex-col gap-2">

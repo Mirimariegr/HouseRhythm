@@ -36,8 +36,8 @@ export function busyOf(day: DayCtx, id: Id): Interval[] {
   return list;
 }
 
-export function occupy(day: DayCtx, plan: PlanCtx, id: Id, start: number, end: number, label: string) {
-  busyOf(day, id).push({ start, end, label });
+export function occupy(day: DayCtx, plan: PlanCtx, id: Id, start: number, end: number, label: string, soft = false) {
+  busyOf(day, id).push({ start, end, label, soft: soft || undefined });
   if (plan.members.get(id)?.kind === 'person') {
     day.load.set(id, (day.load.get(id) ?? 0) + (end - start));
   }

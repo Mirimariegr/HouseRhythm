@@ -23,6 +23,7 @@ interface Draft {
   repeatWeekly: boolean;
   travelBefore: number;
   travelAfter: number;
+  interruptible: boolean;
   needsCare: boolean;
   caregiverId?: string;
   /** Con quién va: undefined = solo/a, 'auto' = quien esté libre, o id de miembro. */
@@ -54,7 +55,7 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, needsCare: false,
+    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, needsCare: false,
     weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId && !req.weekOnly, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
@@ -62,7 +63,7 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
       repeat: !c.repeatWeekly ? 'once' : c.weekdays?.length === 7 ? 'daily' : 'weekly', weekdays: c.weekdays?.length ? c.weekdays : [weekday(c.date)] };
     const r = data.routines.find((x) => x.id === req.editId);
     if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId,
@@ -179,7 +180,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       upsert<Commitment>('commitments', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
         repeatWeekly: d.repeat !== 'once', weekdays: d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : undefined,
-        travelBefore: d.travelBefore, travelAfter: d.travelAfter,
+        travelBefore: d.travelBefore, travelAfter: d.travelAfter, interruptible: d.interruptible && member?.kind === 'person' && member.canCare ? true : undefined,
         needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId,
       });
     } else if (d.kind === 'routine') {
@@ -315,6 +316,12 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           ))}
           {(d.travelBefore > 0 || d.travelAfter > 0) && d.start && d.end && isValidTime(d.start) && isValidTime(d.end) && (
             <p className="text-xs muted mt-1.5">Sales a las <b className="mono">{addMin(d.start, -d.travelBefore)}</b> y vuelves a las <b className="mono">{addMin(d.end, d.travelAfter)}</b>.</p>
+          )}
+          {d.kind === 'commitment' && member?.kind === 'person' && member.canCare && (
+            <div className="mt-3">
+              <Toggle checked={d.interruptible} onChange={(interruptible) => set({ interruptible })} label="Interrumpible (trabajo en casa)"
+                hint="Si nadie más puede, la app mete aquí pausas cortas (hasta 30 min) para un paseo o acompañar a alguien." />
+            </div>
           )}
         </section>
       ) : (

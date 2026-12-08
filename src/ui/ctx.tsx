@@ -27,7 +27,10 @@ export interface Ui {
   goto: (tab: Tab, date?: string) => void;
   openList: (listId: string) => void;
   /** Abre el organizador; con mensaje, lo envía directamente. */
-  openOrganizer: (message?: string) => void;
+  /** label: texto corto que se ve en el chat en lugar del mensaje completo. */
+  openOrganizer: (message?: string, weekStart?: string, label?: string) => void;
+  /** Marcar una ausencia (viaje, residencia…). */
+  openAbsence: (memberId?: string) => void;
   /** Puesta en marcha guiada paso a paso. */
   openSetup: () => void;
   openTrip: (tripId: string) => void;

@@ -1,4 +1,4 @@
-import { isAway, isUnassigned, type Commitment, type HouseData, type Member, type Routine, type Task } from './model';
+import { isAway, isUnassigned, type Commitment, type HouseData, type Member, type Routine, type RoutineException, type Task } from './model';
 import { uid } from './ids';
 import { isValidTime, startOfWeek, toMin } from './time';
 
@@ -36,6 +36,7 @@ export type Converted =
   | { ok: true; coll: 'commitments'; item: Commitment }
   | { ok: true; coll: 'routines'; item: Routine }
   | { ok: true; coll: 'tasks'; item: Task }
+  | { ok: true; coll: 'exceptions'; item: RoutineException }
   | { ok: false; error: string };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -154,6 +155,22 @@ function changeExisting(p: ProposedBlock, data: HouseData): Converted {
     return { ok: true, coll: 'commitments', item: { ...c, start: times ? p.start! : c.start, end: times ? p.end! : c.end, weekdays: c.repeatWeekly && wd.length ? wd : c.weekdays, date: !c.repeatWeekly && p.date ? p.date : c.date } };
   }
   const r = data.routines.find((x) => x.id === p.changeId);
+  // Rutina con fecha: cambio SOLO ese día (otra hora y/o quién acompaña), p. ej. para cubrir una ausencia.
+  if (r && p.date) {
+    const who = p.withId && p.withId !== 'auto' ? data.members.find((m) => m.id === p.withId) : undefined;
+    if (p.withId && p.withId !== 'auto' && (!who || !who.canCare)) return { ok: false, error: 'Esa persona no puede acompañar' };
+    if (who && isAway(who, p.date)) return { ok: false, error: `${who.name} está fuera ese día` };
+    const prev = data.exceptions.find((e) => e.routineId === r.id && e.date === p.date);
+    const moved = times && (p.start !== r.start || p.end !== r.end);
+    if (!moved && !who) return { ok: false, error: 'No cambia nada' };
+    const item: RoutineException = {
+      id: prev?.id ?? uid('exc'), householdId: data.household.id, routineId: r.id, date: p.date,
+      action: moved ? 'move' : 'reassign',
+      newStart: moved ? p.start! : undefined, newEnd: moved ? p.end! : undefined,
+      caregiverId: who?.id,
+    };
+    return { ok: true, coll: 'exceptions', item };
+  }
   if (r) {
     const wd = validWeekdays(p.weekdays);
     return { ok: true, coll: 'routines', item: { ...r, start: times ? p.start! : r.start, end: times ? p.end! : r.end, weekdays: wd.length ? wd : r.weekdays } };
@@ -173,5 +190,10 @@ export function describeChange(p: ProposedBlock, data: HouseData): string | unde
   const t = data.tasks.find((x) => x.id === p.changeId);
   const before = c ? `${c.start}–${c.end}` : r ? `${r.start}–${r.end}` : t ? `franja ${t.windowStart}–${t.windowEnd}` : '';
   const after = p.start && p.end ? (t ? `franja ${p.start}–${p.end}` : `${p.start}–${p.end}`) : before;
+  if (r && p.date) {
+    const who = p.withId && p.withId !== 'auto' ? data.members.find((m) => m.id === p.withId)?.name : undefined;
+    const d = p.date.slice(8).replace(/^0/, '') + '/' + p.date.slice(5, 7).replace(/^0/, '');
+    return `solo el ${d}${after !== before ? ` · ${before} → ${after}` : ''}${who ? ` · va ${who}` : ''}`;
+  }
   return `${before} → ${after}`;
 }

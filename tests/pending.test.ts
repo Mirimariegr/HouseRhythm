@@ -34,3 +34,13 @@ describe('pendiente de confirmar', () => {
     expect(b.ok && b.coll === 'tasks' && b.item.autoAssign).toBe(true);
   });
 });
+
+describe('cubrir un día concreto', () => {
+  it('una propuesta de rutina con fecha crea una excepción solo para ese día', () => {
+    const data = { household: { id: H }, members, tasks: [], commitments: [], exceptions: [],
+      routines: [{ id: 'r', householdId: H, memberId: 'sansa', title: 'Paseo', start: '12:00', end: '12:30', weekdays: [], needsCare: true }] } as unknown as HouseData;
+    const base = { kind: 'routine' as const, memberId: 'sansa', title: 'Paseo', icon: null, start: '13:00', end: '13:30', weekdays: [], repeatWeekly: false, durationMin: null, travelBefore: 0, travelAfter: 0, firstStep: null, reason: '', changeId: 'r' };
+    const c = proposalToItem({ ...base, date: '2026-12-09', withId: 'mir' }, data, '2026-12-08');
+    expect(c.ok && c.coll === 'exceptions' && c.item.action === 'move' && c.item.caregiverId === 'mir' && c.item.newStart === '13:00').toBe(true);
+  });
+});

@@ -16,10 +16,14 @@ export interface CareRequest {
   forcedId?: Id;
 }
 
-export type CareResult = { caregiverId: Id } | { conflict: string };
+export type CareResult = { caregiverId: Id; pauseIn?: string } | { conflict: string };
 
-export function isFree(day: DayCtx, id: Id, start: number, end: number): boolean {
-  return !firstOverlap(busyOf(day, id), { start, end });
+/** Pausa máxima que se mete dentro de un trabajo interrumpible. */
+export const MAX_PAUSE_MIN = 30;
+
+export function isFree(day: DayCtx, id: Id, start: number, end: number, allowSoft = false): boolean {
+  const busy = busyOf(day, id);
+  return !firstOverlap(allowSoft ? busy.filter((b) => !b.soft) : busy, { start, end });
 }
 
 /**
@@ -41,7 +45,8 @@ export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): C
       return { conflict: `${memberName(plan, req.forcedId)} está fuera ese día` };
     }
     if (!free(req.forcedId)) {
-      return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
+      const canPause = end - start <= MAX_PAUSE_MIN && isFree(day, req.forcedId, start, end, true);
+      if (!canPause) return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
     }
     chosen = req.forcedId;
   }
@@ -55,10 +60,20 @@ export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): C
     freeOnes.sort((a, b) => (day.load.get(a.id) ?? 0) - (day.load.get(b.id) ?? 0) || a.order - b.order);
     chosen = freeOnes[0]?.id;
   }
+  // Nadie libre del todo: si es un rato corto, una pausa en un trabajo interrumpible (trabajo en casa).
+  let pauseIn: string | undefined;
+  if (!chosen && end - start <= MAX_PAUSE_MIN) {
+    const forced = req.forcedId ? [req.forcedId] : [];
+    const pool = forced.length ? candidates.filter((c) => forced.includes(c.id)) : candidates;
+    const soft = pool.filter((c) => isFree(day, c.id, start, end, true));
+    soft.sort((a, b) => (a.id === req.preferredId ? -1 : b.id === req.preferredId ? 1 : 0) || (day.load.get(a.id) ?? 0) - (day.load.get(b.id) ?? 0) || a.order - b.order);
+    chosen = soft[0]?.id;
+  }
+  if (chosen) pauseIn = busyOf(day, chosen).find((b) => b.soft && b.start < end && start < b.end)?.label;
   if (!chosen) return { conflict: `Nadie está libre para ${verb} ${memberName(plan, memberId)}` };
 
   occupy(day, plan, chosen, start, end, req.label);
-  return { caregiverId: chosen };
+  return pauseIn ? { caregiverId: chosen, pauseIn } : { caregiverId: chosen };
 }
 
 function previousCareBlock(blocks: ScheduledBlock[], memberId: Id, start: number): ScheduledBlock | undefined {

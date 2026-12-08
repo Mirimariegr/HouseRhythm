@@ -82,7 +82,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
       for (const b of group) {
         day.blocks.push(b);
         fixed.push(b);
-        occupy(day, plan, c.memberId, b.start, b.end, b.title);
+        occupy(day, plan, c.memberId, b.start, b.end, b.title, !!c.interruptible && b.level === 'fixed');
       }
       if (c.needsCare) careGroups.push({ blocks: group, pref: c.caregiverId, fixed: c.caregiverFixed });
     }

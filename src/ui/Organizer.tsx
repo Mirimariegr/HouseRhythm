@@ -4,7 +4,7 @@ import { awaitingAccount } from '../core/pending';
 import type { HouseData, WeekPlan } from '../core/model';
 import { describeChange, proposalToItem, type OrganizerReply, type ProposedBlock } from '../core/proposal';
 import { computeInsights } from '../core/insights';
-import { fmt } from '../core/time';
+import { addDays, fmt } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { supabase } from '../data/supabaseClient';
 import { upsert } from '../store';
@@ -59,6 +59,19 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
       date: d.date,
       blocks: d.blocks.map((b) => `${fmt(b.start)}-${fmt(b.end)} ${name(b.memberId)}: ${b.title}${b.caregiverId ? ` (con ${name(b.caregiverId)})` : ''}${b.severity === 'conflict' ? ' [CONFLICTO]' : ''}`),
     })),
+    // Para «copia lo de la semana pasada»: lo suelto (no repetido) de la semana anterior a la que se ve.
+    previous_week_one_offs: (() => {
+      const ws = plan.days[0]?.date ?? today;
+      const from = addDays(ws, -7);
+      const to = addDays(ws, -1);
+      return [
+        ...data.commitments.filter((c) => !c.repeatWeekly && c.date >= from && c.date <= to)
+          .map((c) => ({ kind: 'commitment', title: c.title, memberId: c.memberId, date: c.date, start: c.start, end: c.end, withId: c.needsCare ? c.caregiverId ?? 'auto' : null })),
+        ...data.tasks.filter((t) => !t.repeatWeekdays?.length && ((t.date && t.date >= from && t.date <= to) || t.weekOf === from))
+          .map((t) => ({ kind: 'task', title: t.title, memberId: t.assigneeId ?? t.memberId ?? 'unassigned', date: t.date ?? null, durationMin: t.durationMin })),
+      ];
+    })(),
+    week_shown: plan.days[0]?.date,
     not_placed: plan.unplacedTasks.map((u) => `${u.task.title}: faltan ${u.remainingMin} min`),
   };
 }
@@ -75,17 +88,17 @@ function describe(p: ProposedBlock, name: (id?: string | null) => string | undef
   return `${p.date ? shortDate(p.date) : '?'} · ${p.start}–${p.end}${p.repeatWeekly ? ' · cada semana' : ''}${who}`;
 }
 
-export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId, initial }: {
-  open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string;
+export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId, initial, initialLabel }: {
+  open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; initialLabel?: string;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Organizador" wide>
-      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} />}
+      {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} initialLabel={initialLabel} />}
     </Sheet>
   );
 }
 
-export function Organizer({ data, plan, today, nowMin, meId, initial, stage }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; stage?: OrganizerStage }) {
+export function Organizer({ data, plan, today, nowMin, meId, initial, initialLabel, stage }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; initialLabel?: string; stage?: OrganizerStage }) {
   const { byId } = useMembers(data);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -103,7 +116,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, stage }: {
   useEffect(() => {
     if (initial && !sentInitial.current && supabase) {
       sentInitial.current = true;
-      void send(initial);
+      void send(initial, initialLabel);
     }
   });
 
@@ -116,14 +129,14 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, stage }: {
     );
   }
 
-  const send = async (q: string) => {
+  const send = async (q: string, label?: string) => {
     const message = q.trim();
     if (!message || busy) return;
     setErr('');
     setText('');
     const history = msgs.map((m) => ({ role: m.role, content: m.role === 'assistant' ? JSON.stringify(m.reply ?? { reply: m.text }) : m.sent ?? m.text }));
     const sent = stage?.preface ? `${stage.preface}\n\nLo que dice la persona:\n${message}` : message;
-    setMsgs((x) => [...x, { role: 'user', text: message, sent }]);
+    setMsgs((x) => [...x, { role: 'user', text: label ?? message, sent }]);
     setBusy(true);
     try {
       const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message: sent, context, history } });

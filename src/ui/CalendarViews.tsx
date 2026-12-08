@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { HouseData, Member, ScheduledBlock, WeekPlan } from '../core/model';
+import { awayLabel, type HouseData, type Member, type ScheduledBlock, type WeekPlan } from '../core/model';
 import { canMove } from '../core/moveBlock';
 import { buildWeek } from '../core/planner/buildWeek';
 import { addDays, startOfWeek, weekday } from '../core/time';
@@ -26,8 +26,13 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
       <button className="w-full text-center leading-tight" onClick={() => onPickDay(d.date)}>
         <span className="block text-[10px] font-bold muted">{S.weekdaysShort[weekday(d.date)]}</span>
         <span className="block text-sm font-bold" style={{ color: d.date === today ? 'var(--brand)' : undefined }}>{Number(d.date.slice(8))}{d.hasConflict ? ' •' : ''}</span>
+        {(() => {
+          const away = data.members.filter((m) => (!ids || ids.has(m.id)) && awayLabel(m, d.date) && !m.inactive);
+          return away.length > 0 && !viewer ? <span className="block text-[10px] font-bold truncate" style={{ color: 'var(--warn)' }} title={away.map((m) => `${m.name}: ${awayLabel(m, d.date)}`).join('\n')}>✈️ {away.map((m) => m.name).join(', ')}</span> : null;
+        })()}
       </button>
     ),
+    blocked: viewer ? awayLabel(data.members.find((m) => m.id === viewer), d.date) : undefined,
     items: visibleFor(d.blocks, ids).filter((b) => b.level !== 'travel').map((b) => {
       const caring = !!viewer && b.caregiverId === viewer && b.memberId !== viewer;
       const owner = byId.get(b.memberId);

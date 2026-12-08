@@ -20,6 +20,8 @@ export interface GridColumn {
   date: string;
   header: ReactNode;
   items: GridItem[];
+  /** Día bloqueado (ausencia): se ve rayado con este texto. */
+  blocked?: string;
 }
 
 /** Tarea que se arrastra desde fuera (panel «Por organizar» en el ordenador). */
@@ -177,6 +179,12 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
             {hours.map((h) => <span key={h} className="absolute left-10 right-0 h-px" style={{ top: y(h), background: 'var(--line)' }} />)}
             {columns.map((c, ci) => (
               <div key={c.key} className="relative flex-1 min-w-0 border-l line">
+                {c.blocked && (
+                  <div className="absolute inset-0 z-[1] pointer-events-none" aria-label={c.blocked}
+                    style={{ background: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 14%, transparent) 0 6px, transparent 6px 14px)' }}>
+                    <span className="sticky top-12 block mx-1 mt-1 rounded-md px-1.5 py-1 text-[11px] font-bold text-center" style={{ background: 'var(--sun-soft)', color: 'var(--warn)' }}>✈️ {c.blocked}</span>
+                  </div>
+                )}
                 {lay(c.items).map((it) => {
                   const { b, color, caring, lane, lanes } = it;
                   const h = Math.max(MIN_H, (b.end - b.start) * PX - 2);

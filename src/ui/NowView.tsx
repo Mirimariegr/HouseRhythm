@@ -2,6 +2,7 @@ import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
 import { fmt, startOfWeek } from '../core/time';
 import { GoalsCard } from './Goals';
 import { PendingForMe } from './Pending';
+import { WeeklyReview } from './WeeklyReview';
 import { dayLabel, S } from '../i18n';
 import { setMe } from '../store';
 import { Avatar } from './controls';
@@ -76,6 +77,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
       </header>
 
       <PendingForMe data={data} meId={me.id} />
+      <WeeklyReview day={day} today={today} nowMin={nowMin} />
 
       {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
         <button className="rounded-[1.4rem] p-5 text-left" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>

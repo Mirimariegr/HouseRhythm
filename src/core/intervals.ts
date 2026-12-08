@@ -2,6 +2,8 @@ export interface Interval {
   start: number;
   end: number;
   label?: string;
+  /** Ocupado, pero se puede interrumpir un rato (trabajo en casa). */
+  soft?: boolean;
 }
 
 export function overlaps(a: Interval, b: Interval): boolean {

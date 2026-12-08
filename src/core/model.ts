@@ -45,6 +45,14 @@ export interface Absence {
   note?: string;
 }
 
+/** Texto de la ausencia de ese día («Fuera · Viaje a Oslo»), o nada si está en casa. */
+export function awayLabel(m: Pick<Member, 'inactive' | 'absences'> | undefined, date: DateStr): string | undefined {
+  if (!m) return undefined;
+  if (m.inactive) return 'Inactivo';
+  const a = (m.absences ?? []).find((x) => x.from <= date && date <= x.to);
+  return a ? `Fuera${a.note ? ` · ${a.note}` : ''}` : undefined;
+}
+
 /** ¿Está fuera (inactivo o de viaje) ese día? */
 export function isAway(m: Pick<Member, 'inactive' | 'absences'> | undefined, date: DateStr): boolean {
   if (!m) return false;
@@ -158,6 +166,8 @@ export interface Commitment extends Authored {
   caregiverId?: Id;
   /** true = tiene que ser esa persona (si no puede, se avisa); false = si no puede, otra libre. */
   caregiverFixed?: boolean;
+  /** Trabajo en casa: la app puede meter pausas cortas (p. ej. un paseo de 10 min) para acompañar. */
+  interruptible?: boolean;
   checklist?: CheckItem[];
   /** Lista vinculada (la compra, farmacia…). */
   listId?: Id;

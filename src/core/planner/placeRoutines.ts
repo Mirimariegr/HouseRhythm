@@ -25,7 +25,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       const start = toMin(startT);
       let end = toMin(endT);
       if (end <= start) end = DAY_MIN;
-      return { r, start, end, occurrence: day.date, forcedId: ex?.action === 'reassign' ? ex.caregiverId : r.caregiverFixed ? r.preferredCaregiverId : undefined };
+      return { r, start, end, occurrence: day.date, forcedId: ex?.caregiverId ?? (r.caregiverFixed ? r.preferredCaregiverId : undefined) };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
   // Veces de otros días movidas a hoy.
@@ -82,8 +82,10 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
         forcedId,
         label: `${memberName(plan, r.memberId)} · ${r.title}`,
       });
-      if ('caregiverId' in res) block.caregiverId = res.caregiverId;
-      else markConflict(block, res.conflict);
+      if ('caregiverId' in res) {
+        block.caregiverId = res.caregiverId;
+        if (res.pauseIn) markWarning(block, `Pausa en «${res.pauseIn}»`);
+      } else markConflict(block, res.conflict);
     }
     day.blocks.push(block);
   }

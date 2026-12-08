@@ -3,7 +3,7 @@ import type { HouseData, WeekPlan } from '../core/model';
 import { S, dayLabel, shortDate } from '../i18n';
 import { addDays, weekday } from '../core/time';
 import { badgesFor } from './blockInfo';
-import { AssignSheet, CopyWeekSheet, WorkPlannerSheet } from './WeekTools';
+import { AssignSheet } from './WeekTools';
 import { Avatar, Segmented } from './controls';
 import { BlockRow } from './BlockRow';
 import { WeekView, MonthView } from './CalendarViews';
@@ -49,7 +49,6 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
   };
   const [month, setMonth] = useState(date.slice(0, 7));
   const pickDay = (d: string) => { setDate(d); setWeekStart(startOf(d)); setMode('day'); };
-  const [tool, setTool] = useState<'copy' | 'work' | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
   const day = plan.days.find((d) => d.date === date) ?? plan.days[0];
   const all = filter.length === 0;
@@ -136,20 +135,27 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       )}
 
       {wide && <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} compact />}
-      <section className="grid grid-cols-2 gap-2 mt-1" data-tour="weektools">
-        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('copy')}>
-          <Icon name="copy" size={20} className="text-[var(--brand)]" />
-          <span className="font-semibold text-sm leading-tight">Copiar la semana anterior</span>
-          <span className="text-xs muted leading-snug">Trabajo, citas y tareas, revisando antes</span>
+      <section className="rounded-[1.4rem] p-4 flex flex-col gap-2" style={{ background: 'var(--brand-soft)' }} data-tour="weektools">
+        <button className="flex items-center gap-3 text-left" onClick={() => ui.openOrganizer(undefined, weekStart)}>
+          <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}><Icon name="chat" size={22} /></span>
+          <span className="min-w-0">
+            <span className="block font-bold text-[17px]">Organizador</span>
+            <span className="block text-sm">Pídeselo como lo dirías. Te propone y tú confirmas.</span>
+          </span>
         </button>
-        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('work')}>
-          <Icon name="work" size={20} className="text-[var(--brand)]" />
-          <span className="font-semibold text-sm leading-tight">Trabajo de la semana</span>
-          <span className="text-xs muted leading-snug">Un toque por día para cada persona</span>
+        {[
+          ['📅', 'Organiza esta semana', `Organiza la semana del ${shortDate(weekStart)}: revisa conflictos, reparte lo que falta y deja huecos para descansar.`],
+          ['🔁', 'Copia lo de la semana pasada', 'Copia a esta semana las citas y tareas sueltas de la semana pasada (lo que no se repite solo). Pregúntame si alguna no hace falta.'],
+          ['🤲', 'Reparte las tareas sin asignar', 'Toca asignar las tareas pendientes'],
+        ].map(([e, l, msg]) => (
+          <button key={l} className="card px-3 py-2.5 text-left text-sm font-semibold flex items-center gap-2" onClick={() => ui.openOrganizer(msg, weekStart, l)}>
+            <span>{e}</span> {l}
+          </button>
+        ))}
+        <button className="card px-3 py-2.5 text-left text-sm font-semibold flex items-center gap-2" onClick={() => ui.openAbsence(single)}>
+          <span>✈️</span> Marcar una ausencia
         </button>
       </section>
-      <CopyWeekSheet open={tool === 'copy'} onClose={() => setTool(null)} data={data} weekStart={weekStart} />
-      <WorkPlannerSheet open={tool === 'work'} onClose={() => setTool(null)} data={data} weekStart={weekStart} meId={meId} />
     </>
   );
 

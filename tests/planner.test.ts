@@ -335,3 +335,26 @@ describe('tarea con hora elegida a mano', () => {
     expect(plan.unplacedTasks).toHaveLength(0);
   });
 });
+
+describe('trabajo interrumpible', () => {
+  const pets = [person('mir', 0), pet('sansa', 1)];
+  const work = (extra = {}) => commitment('tlab', 'mir', '2026-12-02', '09:00', '17:00', { title: 'Tlab', ...extra });
+  const walk = routine('paseo', 'sansa', '12:00', '12:10');
+  it('sin marcar: nadie está libre para el paseo', () => {
+    const plan = buildWeek(input({ members: pets, commitments: [work()], routines: [walk] }));
+    expect(block(plan, '2026-12-02', 'paseo').severity).toBe('conflict');
+  });
+  it('interrumpible: mete el paseo de 10 min como pausa', () => {
+    const plan = buildWeek(input({ members: pets, commitments: [work({ interruptible: true })], routines: [walk] }));
+    const b = block(plan, '2026-12-02', 'paseo');
+    expect(b.caregiverId).toBe('mir');
+    expect(b.severity).toBe('warning');
+    expect(b.warning).toContain('Tlab');
+  });
+  it('interrumpible no sirve para ratos largos ni para tareas', () => {
+    const long = routine('largo', 'sansa', '12:00', '13:30');
+    const plan = buildWeek(input({ members: pets, commitments: [work({ interruptible: true })], routines: [long], tasks: [task('t', 30, { assigneeId: 'mir', date: '2026-12-02', windowStart: '09:00', windowEnd: '17:00' })] }));
+    expect(block(plan, '2026-12-02', 'largo').severity).toBe('conflict');
+    expect(plan.unplacedTasks).toHaveLength(1);
+  });
+});

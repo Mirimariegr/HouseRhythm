@@ -1,5 +1,5 @@
 import { canMove } from '../core/moveBlock';
-import { isAway, type DayPlan, type HouseData, type Member, type ScheduledBlock } from '../core/model';
+import { awayLabel, isAway, type DayPlan, type HouseData, type Member, type ScheduledBlock } from '../core/model';
 import { Avatar } from './controls';
 import { memberHeader, TimeGrid, type ExternalTask, type GridColumn } from './TimeGrid';
 
@@ -19,6 +19,7 @@ export function Columns({ day, members, byId, data, nowMin, onOpen, onDrop, onEx
     key: m.id,
     date: day.date,
     header: memberHeader(m, isAway(m, day.date), <Avatar member={m} size={24} />),
+    blocked: awayLabel(m, day.date),
     items: day.blocks
       .filter((b) => b.memberId === m.id || (b.caregiverId === m.id && b.memberId !== m.id))
       .map((b) => {
