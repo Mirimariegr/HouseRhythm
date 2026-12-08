@@ -10,7 +10,7 @@ const log = (i: number, over: Partial<ActivityLog>): ActivityLog => ({
 const data = (logs: ActivityLog[]): HouseData => ({
   household: { id: H, name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
   members: [person('mir', 0), person('cris', 1), pet('sansa', 2)], templates: [], routines: [], exceptions: [], commitments: [], tasks: [],
-  notes: [], lists: [], products: [], trips: [], prices: [], logs,
+  notes: [], lists: [], products: [], trips: [], prices: [], logs, goals: [],
 });
 
 describe('cómo va', () => {

@@ -7,7 +7,7 @@ import { commitment, H, person, pet, routine, task } from './helpers';
 const base = (over: Partial<HouseData>): HouseData => ({
   household: { id: H, name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
   members: [person('mir', 0), person('cris', 1), pet('sansa', 2)], templates: [], routines: [], exceptions: [], commitments: [], tasks: [],
-  notes: [], lists: [], products: [], trips: [], prices: [], logs: [], ...over,
+  notes: [], lists: [], products: [], trips: [], prices: [], logs: [], goals: [], ...over,
 });
 const plan = (d: HouseData) => buildWeek({ ...d, weekStart: '2026-11-30', today: '2026-11-30' });
 const find = (d: HouseData, date: string, id: string) => plan(d).days.find((x) => x.date === date)!.blocks.find((b) => b.sourceId === id && b.level !== 'travel');

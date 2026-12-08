@@ -80,3 +80,19 @@ export function defaultLists(householdId: string): ShoppingList[] {
     { id: uid('lst'), householdId, name: 'Farmacia', icon: '💊', items: [], order: 1 },
   ];
 }
+
+const ICON_WORDS: [RegExp, string][] = [
+  [/corr|running|trote/i, '🏃'], [/gym|gimnas|pesas|crossfit/i, '🏋️'], [/yoga|pilates|estir/i, '🧘'], [/nada|piscina/i, '🏊'], [/bici|ciclis/i, '🚴'], [/deporte|entren/i, '💪'],
+  [/ingl[eé]s|english/i, '🇬🇧'], [/noruego|norsk/i, '🇳🇴'], [/franc[eé]s/i, '🇫🇷'], [/alem[aá]n/i, '🇩🇪'], [/idioma|clase|curso|estudi/i, '📚'],
+  [/toastmaster|charla|present/i, '🎤'], [/reuni[oó]n|meeting|llamada/i, '👥'], [/trabaj|turno|hospital|oficina|reliotek/i, '💼'],
+  [/m[eé]dico|doctor|cita|dentista|fisio/i, '🩺'], [/veterin/i, '🏥'], [/paseo|pasear/i, '🦮'], [/comida|comer|almuerzo|cena|desayuno/i, '🍽️'],
+  [/navidad|nochebuena|reyes/i, '🎄'], [/cumple|fiesta|celebra/i, '🎉'], [/compra|super|mercado/i, '🛒'], [/cocin/i, '🍳'],
+  [/limpi|fregar|aspirar|ba[ñn]o/i, '🧽'], [/lavadora|ropa|tender|planchar/i, '🧺'], [/recado|banco|correos/i, '🛍️'], [/viaje|vuelo|aeropuerto/i, '✈️'],
+  [/coche|itv|taller/i, '🚗'], [/m[uú]sica|guitarra|piano/i, '🎵'], [/leer|lectura|libro/i, '📖'], [/medita|descanso|siesta/i, '😌'],
+];
+
+/** Icono por defecto según el título (o el tipo): ayuda a reconocer cada cosa de un vistazo. */
+export function defaultIcon(title: string, kind?: 'commitment' | 'routine' | 'task' | string): string {
+  for (const [re, icon] of ICON_WORDS) if (re.test(title)) return icon;
+  return kind === 'task' ? '✅' : '📌';
+}

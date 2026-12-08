@@ -296,7 +296,7 @@ describe('sugerencias de tareas', () => {
       household: { id: 'h', name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
       members: [A, B], templates: [], routines: [], exceptions: [], commitments: [],
       tasks: [task('baño', 30, { date: '2026-12-02', autoAssign: true })],
-      notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
+      notes: [], lists: [], products: [], trips: [], prices: [], logs: [], goals: [],
     };
     const plan = buildWeek({ ...data, weekStart: '2026-11-30', today: '2026-12-01' });
     const b = block(plan, '2026-12-02', 'baño');
@@ -307,5 +307,17 @@ describe('sugerencias de tareas', () => {
     const b2 = block(plan2, '2026-12-02', 'baño');
     expect(b2.suggested).toBe(false);
     expect([b2.start, b2.end, b2.memberId]).toEqual([b.start, b.end, b.memberId]);
+  });
+});
+
+describe('fecha «Desde» de un plan semanal', () => {
+  it('no aparece el día «Desde» si ese día de la semana no está marcado', () => {
+    const plan = buildWeek(input({
+      weekStart: '2026-12-07',
+      members: [A],
+      commitments: [commitment('correr', 'ana', '2026-12-08', '08:00', '09:00', { repeatWeekly: true, weekdays: [0] })],
+    }));
+    const days = plan.days.filter((d) => d.blocks.some((b) => b.sourceId === 'correr')).map((d) => d.date);
+    expect(days).toEqual(['2026-12-13']);
   });
 });

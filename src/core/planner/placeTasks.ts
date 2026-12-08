@@ -1,6 +1,7 @@
 import { isAway, isUnassigned, type DateStr, type Household, type Member, type ScheduledBlock, type Task, type UnplacedTask } from '../model';
 import { toMin, weekday } from '../time';
 import { ceilTo, freeGaps } from '../intervals';
+import { defaultIcon } from '../library';
 import { busyOf, carersOn, occupy, type DayCtx, type PlanCtx } from './context';
 
 const STEP = 5;
@@ -139,7 +140,7 @@ function put(day: DayCtx, plan: PlanCtx, task: Task, owner: Member | undefined, 
     start,
     end,
     title: task.title,
-    icon: task.icon,
+    icon: task.icon ?? defaultIcon(task.title, 'task'),
     level: 'flexible',
     memberId,
     caregiverId,

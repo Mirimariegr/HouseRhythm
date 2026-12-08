@@ -6,7 +6,7 @@ import { uid } from '../core/ids';
 import { MEMBER_COLORS, PERSON_EMOJIS, PET_EMOJIS } from '../core/library';
 import { supabase } from '../data/supabaseClient';
 import { createInvite } from '../data/supabaseRepo';
-import { getState, remove, setMe, upsert, useApp } from '../store';
+import { getState, setMe, upsert, useApp, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, Segmented, Sheet, Toggle } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
@@ -196,9 +196,11 @@ function MemberForm({ member, data, onClose }: { member?: Member; data: HouseDat
     onClose();
   };
   const del = () => {
-    data.routines.filter((r) => r.memberId === m.id).forEach((r) => remove('routines', r.id));
-    data.commitments.filter((c) => c.memberId === m.id).forEach((c) => remove('commitments', c.id));
-    remove('members', m.id);
+    removeMany([
+      ...data.routines.filter((r) => r.memberId === m.id).map((r) => ({ coll: 'routines' as const, id: r.id })),
+      ...data.commitments.filter((c) => c.memberId === m.id).map((c) => ({ coll: 'commitments' as const, id: c.id })),
+      { coll: 'members', id: m.id },
+    ], `${m.name} borrado de la familia`);
     onClose();
   };
 

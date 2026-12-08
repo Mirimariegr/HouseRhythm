@@ -20,6 +20,8 @@ export interface AppState {
   saving: number;
   /** Cambiando la contraseña desde el enlace de recuperación. */
   recovering?: boolean;
+  /** Aviso temporal (con «Deshacer» si se puede). */
+  toast?: { id: number; text: string; undo?: () => void };
 }
 
 const ME_KEY = 'houserhythm:me';
@@ -183,7 +185,7 @@ export async function createHouse(input: NewHouse) {
 export function emptyHouse(h: Household): HouseData {
   return {
     household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [],
-    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [],
+    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [], goals: [],
   };
 }
 
@@ -215,6 +217,7 @@ export async function replaceAll(incoming: HouseData) {
     trips: fix(incoming.trips),
     prices: fix(incoming.prices),
     logs: fix(incoming.logs),
+    goals: fix(incoming.goals ?? []),
   };
   await track(repo!.replaceAll(data));
   await attach(repo!);
@@ -345,4 +348,28 @@ export async function setPassword(password: string) {
     history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
   }
   if (state.status === 'setPassword') await afterLogin(data.user.id, data.user.email, true);
+}
+
+/* ---------- Avisos y borrar con «Deshacer» ---------- */
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+export function showToast(text: string, undo?: () => void) {
+  clearTimeout(toastTimer);
+  const id = Date.now();
+  set({ toast: { id, text, undo } });
+  toastTimer = setTimeout(() => { if (state.toast?.id === id) set({ toast: undefined }); }, 7000);
+}
+export function hideToast() {
+  clearTimeout(toastTimer);
+  set({ toast: undefined });
+}
+
+/** Borra varias cosas a la vez y ofrece «Deshacer» durante unos segundos. */
+export function removeMany(entries: { coll: CollectionName; id: string }[], label: string) {
+  if (!state.data) return;
+  const snapshot = entries
+    .map((e) => ({ coll: e.coll, item: (state.data![e.coll] as unknown as { id: string }[]).find((x) => x.id === e.id) }))
+    .filter((x): x is { coll: CollectionName; item: { id: string } } => !!x.item);
+  snapshot.forEach((x) => remove(x.coll, x.item.id));
+  if (snapshot.length) showToast(label, () => { snapshot.forEach((x) => upsert(x.coll, x.item)); hideToast(); });
 }

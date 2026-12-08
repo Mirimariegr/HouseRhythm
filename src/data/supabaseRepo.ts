@@ -6,7 +6,7 @@ import { COLLECTIONS, type AnyItem, type Repo } from './repo';
  * Cada colección es una tabla con (household_id, id, data jsonb).
  * La seguridad la pone Postgres (RLS): solo ves las casas de las que eres miembro.
  */
-const OPTIONAL = new Set<string>(['trips', 'prices', 'logs']);
+const OPTIONAL = new Set<string>(['trips', 'prices', 'logs', 'goals']);
 
 export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
   const fail = (e: { message: string } | null) => {
@@ -20,7 +20,7 @@ export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
       if (!h) return null;
       const out: HouseData = {
         household: { id: h.id, name: h.name, timezone: h.timezone, weekStartsOn: h.week_starts_on, bufferMin: h.buffer_min },
-        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
+        members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [], goals: [],
       };
       const results = await Promise.all(COLLECTIONS.map((c) => db.from(c).select('data').eq('household_id', householdId)));
       results.forEach((r, i) => {

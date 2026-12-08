@@ -4,7 +4,7 @@ import { uid } from '../core/ids';
 import { canMove } from '../core/moveBlock';
 import { fmt, isValidTime, nowIn, toMin } from '../core/time';
 import { dayLabel, S } from '../i18n';
-import { remove, upsert } from '../store';
+import { remove, upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, MemberPicker, Sheet } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
@@ -129,7 +129,7 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
               onClose();
             }}><Icon name="skip" size={18} /> Quitar solo este día</button>
           )}
-          <ConfirmButton onConfirm={() => { remove('commitments', commitment.id); onClose(); }}><Icon name="trash" size={18} /> {commitment.repeatWeekly ? 'Borrar todas las semanas' : S.delete}</ConfirmButton>
+          <ConfirmButton onConfirm={() => { removeMany([{ coll: 'commitments', id: commitment.id }], `«${commitment.title}» borrado`); onClose(); }}><Icon name="trash" size={18} /> {commitment.repeatWeekly ? 'Borrar todas las semanas' : S.delete}</ConfirmButton>
         </>
       )}
 
@@ -143,7 +143,7 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
           )}
           <button className={`btn ${b.suggested ? 'btn-ghost' : 'btn-primary'}`} onClick={() => { toggleTaskDone(data, b); onClose(); }}>{b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}</button>
           <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'task', editId: b.sourceId }); }}><Icon name="edit" size={18} /> {S.edit}</button>
-          <ConfirmButton onConfirm={() => { remove('tasks', b.sourceId); onClose(); }}><Icon name="trash" size={18} /> {S.delete}</ConfirmButton>
+          <ConfirmButton onConfirm={() => { removeMany([{ coll: 'tasks', id: b.sourceId }], `«${b.title}» borrada`); onClose(); }}><Icon name="trash" size={18} /> {S.delete}</ConfirmButton>
         </>
       )}
     </div>

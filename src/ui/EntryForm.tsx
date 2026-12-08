@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
-import { ACTIVITY_ICONS } from '../core/library';
-import { fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
+import { ACTIVITY_ICONS, defaultIcon } from '../core/library';
+import { firstOnOrAfter, fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
 import { buildWeek } from '../core/planner/buildWeek';
 import { dayLabel } from '../i18n';
 import { S } from '../i18n';
-import { remove, upsert } from '../store';
+import { remove, upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { Icon } from './icons';
 import { NumberInput } from './NumberInput';
@@ -115,6 +115,7 @@ const DURATIONS: [number, string][] = [[30, '30 min'], [60, '1 h'], [90, '1 h 30
 
 function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: HouseData; defaultDate: string; onDone: () => void }) {
   const { sorted, byId, carers } = useMembers(data);
+  const [confirmDup, setConfirmDup] = useState(false);
   const [pin, setPin] = useState<{ date: string; start: string; end: string; doer: string } | null>(null);
   const [d, setD] = useState<Draft>(() => fromRequest(req, data, defaultDate));
   const [error, setError] = useState('');
@@ -143,6 +144,17 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       const comp = d.withId && d.withId !== 'auto' ? byId.get(d.withId) : undefined;
       const blockOwner = own?.canCare && comp && !comp.canCare ? comp : own;
       if (d.kind !== 'task') d.kind = d.repeat !== 'once' && blockOwner && !blockOwner.canCare ? 'routine' : 'commitment';
+    }
+    // «Desde» salta al primer día marcado (un plan semanal no aparece en un día no marcado).
+    if (d.kind !== 'task' && d.repeat === 'weekly') d.date = firstOnOrAfter(d.date, d.weekdays);
+    if (!d.icon) d.icon = defaultIcon(d.title, d.kind);
+    // Aviso de duplicados (solo al crear).
+    if (!req.editId && !confirmDup) {
+      const dup = findDuplicate(data, d);
+      if (dup) {
+        setConfirmDup(true);
+        return setError(`Ya existe «${dup}». Pulsa otra vez «Guardar igualmente» si de verdad quieres otro.`);
+      }
     }
     const id = req.editId ?? uid(d.kind.slice(0, 3));
     const title = d.title.trim();
@@ -207,8 +219,8 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
 
   const del = () => {
     if (!req.editId) return;
-    const coll = d.kind === 'commitment' ? 'commitments' : d.kind === 'routine' ? 'routines' : 'tasks';
-    remove(coll, req.editId);
+    const coll = data.commitments.some((x) => x.id === req.editId) ? 'commitments' : data.routines.some((x) => x.id === req.editId) ? 'routines' : 'tasks';
+    removeMany([{ coll, id: req.editId }], `«${d.title}» borrado`);
     onDone();
   };
 
@@ -264,10 +276,18 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       {/* 3. Cuándo */}
       {!isTask ? (
         <section className="panel p-3 mb-3">
-          <label className="block text-xs font-semibold mb-2">{d.repeat === 'once' ? 'Día' : 'Desde'}
-            <input type="date" className="field mt-1" value={d.date} onChange={(e) => set({ date: e.target.value })} disabled={d.repeat !== 'once' && !member?.canCare} />
+          <Segmented value={d.repeat} onChange={(repeat) => set({ repeat, weekdays: repeat === 'weekly' && d.weekdays.length === 0 ? [weekday(d.date)] : d.weekdays })}
+            options={[{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'daily', label: 'Cada día' }]} />
+          {d.repeat === 'weekly' && <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />}
+          <label className="block text-xs font-semibold mt-3">{d.repeat === 'once' ? 'Día' : 'Desde'}
+            <input type="date" className="field mt-1" value={d.date} onChange={(e) => set({ date: e.target.value || d.date })} />
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          {d.repeat !== 'once' && (
+            <p className="text-sm font-semibold mt-1.5 first-letter:uppercase" style={{ color: 'var(--brand)' }}>
+              {d.repeat === 'weekly' && d.weekdays.length === 0 ? 'Marca qué días se repite' : `Empieza el ${dayLabel(firstOnOrAfter(d.date, d.repeat === 'weekly' ? d.weekdays : []))}`}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 mt-3">
             <label className="text-xs font-semibold min-w-0">Empieza *
               <input type="time" className="field mt-1 mono" required value={d.start}
                 onChange={(e) => set({ start: e.target.value, end: e.target.value && isValidTime(e.target.value) ? addMin(e.target.value, dur || d.durationMin || 60) : d.end })} />
@@ -283,11 +303,19 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
             ))}
           </div>
           {overnight && <p className="text-xs warn mt-2">Termina al día siguiente (turno de noche).</p>}
-          <div className="mt-3">
-            <Segmented value={d.repeat} onChange={(repeat) => set({ repeat, weekdays: repeat === 'weekly' && d.weekdays.length === 0 ? [weekday(d.date)] : d.weekdays })}
-              options={[{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'daily', label: 'Cada día' }]} />
-            {d.repeat === 'weekly' && <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />}
-          </div>
+          <div className="text-xs font-semibold mt-3 mb-1">¿Hay que desplazarse? <span className="muted font-normal">El trayecto también se bloquea en la agenda.</span></div>
+          {(['travelBefore', 'travelAfter'] as const).map((k) => (
+            <div key={k} className="flex items-center gap-1.5 flex-wrap mt-1">
+              <span className="text-xs w-12 muted">{k === 'travelBefore' ? 'Ida' : 'Vuelta'}</span>
+              {[0, 10, 15, 20, 30, 45].map((m) => (
+                <button type="button" key={m} className="chip text-sm !min-h-8 !px-2.5" aria-pressed={d[k] === m} onClick={() => set({ [k]: m } as Partial<Draft>)}>{m === 0 ? 'No' : `${m}′`}</button>
+              ))}
+              {![0, 10, 15, 20, 30, 45].includes(d[k]) && <span className="chip text-sm !min-h-8" aria-pressed>{d[k]}′</span>}
+            </div>
+          ))}
+          {(d.travelBefore > 0 || d.travelAfter > 0) && d.start && d.end && isValidTime(d.start) && isValidTime(d.end) && (
+            <p className="text-xs muted mt-1.5">Sales a las <b className="mono">{addMin(d.start, -d.travelBefore)}</b> y vuelves a las <b className="mono">{addMin(d.end, d.travelAfter)}</b>.</p>
+          )}
         </section>
       ) : (
         <section className="panel p-3 mb-3">
@@ -344,8 +372,8 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           {!isTask && member && !needsCompany && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
           {!isTask && (
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Trayecto de ida (min)"><NumberInput className="field" value={d.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
-              <Field label="Vuelta (min)"><NumberInput className="field" value={d.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
+              <Field label="Ida, otro tiempo (min)"><NumberInput className="field" value={d.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
+              <Field label="Vuelta, otro tiempo (min)"><NumberInput className="field" value={d.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
             </div>
           )}
           {isTask && (
@@ -381,7 +409,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         {error && <p className="conflict font-semibold text-sm mb-2">{error}</p>}
         <div className="flex gap-2">
           {req.editId && <ConfirmButton onConfirm={del} confirmLabel="¿Borrar?"><Icon name="trash" size={18} /></ConfirmButton>}
-          <button className="btn btn-primary flex-1" onClick={save}>{S.save}</button>
+          <button className="btn btn-primary flex-1" onClick={save}>{confirmDup ? 'Guardar igualmente' : S.save}</button>
         </div>
       </div>
     </div>
@@ -472,4 +500,21 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
       {!accepted && <p className="text-xs muted mt-1.5">Si no la aceptas, saldrá como sugerencia en la agenda y podrás aceptarla luego.</p>}
     </div>
   );
+}
+
+/** ¿Ya hay algo igual? Mismo título y persona, y que coincida en fecha o en días. */
+function findDuplicate(data: HouseData, d: Draft): string | undefined {
+  const t = d.title.trim().toLowerCase();
+  const same = (x: { title: string; memberId?: string }) => x.title.trim().toLowerCase() === t && (x.memberId ?? '') === (d.memberId ?? '');
+  if (d.kind === 'task') {
+    const hit = data.tasks.find((x) => same(x) && !x.done && (d.hasDate ? x.date === d.date : !x.date));
+    return hit ? `${hit.title}${hit.date ? ` (${dayLabel(hit.date)})` : ''}` : undefined;
+  }
+  const days = d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : [weekday(d.date)];
+  const c = data.commitments.find((x) => same(x) && (x.repeatWeekly
+    ? (x.weekdays?.length ? x.weekdays : [weekday(x.date)]).some((w) => days.includes(w))
+    : d.repeat === 'once' ? x.date === d.date : days.includes(weekday(x.date))));
+  if (c) return `${c.title}${c.repeatWeekly ? '' : ` (${dayLabel(c.date)})`}`;
+  const r = data.routines.find((x) => same(x) && (x.weekdays.length === 0 || x.weekdays.some((w) => days.includes(w))));
+  return r ? r.title : undefined;
 }

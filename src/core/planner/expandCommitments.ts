@@ -1,11 +1,17 @@
 import type { Commitment, DateStr, ScheduledBlock } from '../model';
 import { addDays, daysBetween, DAY_MIN, toMin, weekday } from '../time';
 import { overlaps } from '../intervals';
+import { defaultIcon } from '../library';
 import { assignCaregiver } from './assignCaregiver';
 import { memberName, occupy, type DayCtx, type PlanCtx } from './context';
 
 export function commitmentOccursOn(c: Commitment, date: DateStr): boolean {
   if (c.skipDates?.includes(date)) return false;
+  // Con días marcados, solo esos días: la fecha «Desde» no cuenta si ese día no está marcado.
+  if (c.repeatWeekly && c.weekdays && c.weekdays.length > 0) {
+    if (date < c.date || (c.endDate && date > c.endDate)) return false;
+    return c.weekdays.includes(weekday(date));
+  }
   if (c.date === date) return true;
   if (!c.repeatWeekly || date < c.date) return false;
   if (c.endDate && date > c.endDate) return false;
@@ -63,7 +69,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
         sourceType: 'commitment' as const,
         sourceId: c.id,
         occurrence: seg.occurrence,
-        icon: c.icon,
+        icon: c.icon ?? defaultIcon(c.title, 'commitment'),
       };
       const id = `commitment:${c.id}:${seg.occurrence}:${day.date}:${seg.start}`;
       if (seg.first && c.travelBefore > 0) {

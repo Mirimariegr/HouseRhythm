@@ -4,7 +4,7 @@ import { fmt } from './core/time';
 import { dayLabel } from './i18n';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { dismiss, dismissedFor, setMe, upsert, useApp } from './store';
+import { dismiss, dismissedFor, hideToast, setMe, upsert, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { Avatar, Segmented, Sheet } from './ui/controls';
@@ -82,6 +82,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const plan = useWeekPlan(data, weekStart, clock.date);
   const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
   const appState = useApp();
+  const toast = appState.toast;
   const news = useMemo(() => (meId ? newsFor(data, meId, dismissedFor(meId)) : []), [data, meId, appState]);
 
   const ui: Ui = useMemo(() => ({
@@ -181,6 +182,15 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </button>
         )}
 
+        {toast && (
+          <div className="fixed z-40 inset-x-0 flex justify-center pointer-events-none" style={{ bottom: 'calc(5.2rem + env(safe-area-inset-bottom))' }} role="status">
+            <div className="pointer-events-auto sheet-in mx-4 max-w-md w-full flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'var(--ink)', color: 'var(--bg)', boxShadow: '0 10px 30px rgba(0,0,0,.25)' }}>
+              <span className="flex-1 text-sm">{toast.text}</span>
+              {toast.undo && <button className="font-bold text-sm" style={{ color: 'var(--sun)' }} onClick={toast.undo}>Deshacer</button>}
+              <button className="opacity-70" aria-label="Cerrar aviso" onClick={hideToast}><Icon name="x" size={16} /></button>
+            </div>
+          </div>
+        )}
         <nav className="fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
           <div className="max-w-xl mx-auto grid grid-cols-5 px-1">
             {TABS.map((t) => {

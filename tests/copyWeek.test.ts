@@ -6,7 +6,7 @@ import { commitment, H, task } from './helpers';
 function house(over: Partial<HouseData>): HouseData {
   return {
     household: { id: H, name: 'Casa', timezone: 'Europe/Oslo', weekStartsOn: 1, bufferMin: 0 },
-    members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [],
+    members: [], templates: [], routines: [], exceptions: [], commitments: [], tasks: [], notes: [], lists: [], products: [], trips: [], prices: [], logs: [], goals: [],
     ...over,
   };
 }

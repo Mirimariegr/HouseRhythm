@@ -76,3 +76,13 @@ export function nowIn(timezone: string, at: Date = new Date()): { date: DateStr;
     min: Number(get('hour')) * 60 + Number(get('minute')),
   };
 }
+
+/** Primer día igual o posterior a `date` que cae en uno de `weekdays` (vacío = cualquiera). */
+export function firstOnOrAfter(date: DateStr, weekdays: number[]): DateStr {
+  if (!weekdays.length) return date;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(date, i);
+    if (weekdays.includes(weekday(d))) return d;
+  }
+  return date;
+}

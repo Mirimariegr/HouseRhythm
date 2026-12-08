@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CheckItem, Commitment, HouseData, Note, ScheduledBlock, ShoppingList, Task } from '../core/model';
 import { uid } from '../core/ids';
-import { remove, upsert } from '../store';
+import { upsert, removeMany } from '../store';
 import { Avatar, Toggle } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
@@ -48,7 +48,7 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
               <p className={`text-sm whitespace-pre-wrap ${n.resolved ? 'line-through muted' : ''}`}>{n.text}</p>
               <div className="flex gap-3 mt-1.5 text-xs font-semibold">
                 <button className="underline" onClick={() => upsert<Note>('notes', { ...n, resolved: !n.resolved })}>{n.resolved ? 'Reabrir' : 'Marcar como resuelta'}</button>
-                {(!n.authorId || n.authorId === meId) && <button className="underline conflict" onClick={() => remove('notes', n.id)}>Borrar</button>}
+                {(!n.authorId || n.authorId === meId) && <button className="underline conflict" onClick={() => removeMany([{ coll: 'notes', id: n.id }], 'Nota borrada')}>Borrar</button>}
               </div>
             </li>
           );

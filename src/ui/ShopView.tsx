@@ -4,7 +4,7 @@ import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
 import { fmtAmount, fmtMoney, fmtUnitPrice, historyOf, itemAmount, newTrip, parseList, productSummary, unitPriceOf } from '../core/shopping';
 import { shortDate } from '../i18n';
-import { remove, upsert } from '../store';
+import { upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, MemberPicker, Segmented, Sheet } from './controls';
 import { useMembers, useUi } from './ctx';
 import { Icon } from './icons';
@@ -268,7 +268,7 @@ function ListSettings({ data, list, onDone }: { data: HouseData; list: ShoppingL
         </div>
       </Field>
       <div className="flex gap-2 mt-4">
-        {exists && <ConfirmButton onConfirm={() => { remove('lists', l.id); onDone(); }} confirmLabel="¿Borrar la lista?"><Icon name="trash" size={18} /></ConfirmButton>}
+        {exists && <ConfirmButton onConfirm={() => { removeMany([{ coll: 'lists', id: l.id }], `Lista «${l.name}» borrada`); onDone(); }} confirmLabel="¿Borrar la lista?"><Icon name="trash" size={18} /></ConfirmButton>}
         <button className="btn btn-primary flex-1" disabled={!l.name.trim()} onClick={() => { upsert<ShoppingList>('lists', { ...l, name: l.name.trim() }); onDone(l.id); }}>Guardar</button>
       </div>
     </div>
@@ -410,7 +410,7 @@ function ProductDetail({ row, data, onDone }: { row: ProductRow; data: HouseData
           <AmountInput compact amount={1} unit={unit} onChange={(_a, u) => setUnit(u)} />
         </Field>
         <div className="flex gap-2 mt-2">
-          {row.product && <ConfirmButton onConfirm={() => { remove('products', row.product!.id); onDone(); }} confirmLabel="¿Quitar del catálogo?"><Icon name="trash" size={18} /></ConfirmButton>}
+          {row.product && <ConfirmButton onConfirm={() => { removeMany([{ coll: 'products', id: row.product!.id }], `«${row.name}» quitado del catálogo`); onDone(); }} confirmLabel="¿Quitar del catálogo?"><Icon name="trash" size={18} /></ConfirmButton>}
           <button className="btn btn-primary flex-1" disabled={!name.trim()} onClick={save}>Guardar</button>
         </div>
       </section>

@@ -383,6 +383,32 @@ export interface ActivityLog {
   by?: string;
 }
 
+/** Objetivo semanal flexible: «Reliotek 8 h/semana» o «Deporte 6 veces» (correr, gym…). */
+export interface Goal {
+  id: Id;
+  householdId: Id;
+  title: string;
+  icon?: string;
+  memberId?: Id;
+  unit: 'hours' | 'times';
+  /** Horas o veces por semana. */
+  target: number;
+  /** Variantes que cuentan para el objetivo (correr, gym, natación…). */
+  variants?: string[];
+  /** Cuenta también lo hecho en la agenda cuyo título contenga el del objetivo o una variante. */
+  countAgenda?: boolean;
+  entries: GoalEntry[];
+  archived?: boolean;
+}
+
+export interface GoalEntry {
+  id: Id;
+  date: DateStr;
+  minutes?: number;
+  variant?: string;
+  by?: Id;
+}
+
 export interface HouseData {
   household: Household;
   members: Member[];
@@ -397,8 +423,9 @@ export interface HouseData {
   trips: ShoppingTrip[];
   prices: PriceRecord[];
   logs: ActivityLog[];
+  goals: Goal[];
 }
 
 export type CollectionName =
   | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
-  | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs';
+  | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs' | 'goals';

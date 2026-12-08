@@ -4,7 +4,7 @@ import { uid } from '../core/ids';
 import { SHOP_SECTIONS } from '../core/library';
 import { carryLeftovers, finishTrip, fmtAmount, fmtMoney, fmtUnitPrice, referenceFor, suggestedPrice, unitPriceOf } from '../core/shopping';
 import { dayLabel, shortDate } from '../i18n';
-import { remove, upsert } from '../store';
+import { upsert, removeMany } from '../store';
 import { ConfirmButton, Segmented, Sheet } from './controls';
 import { Icon } from './icons';
 import { AmountInput } from './shopParts';
@@ -97,7 +97,7 @@ function Trip({ trip, data, today, meId, onClose }: { trip: ShoppingTrip; data: 
           <ConfirmButton className="btn btn-primary w-full" confirmLabel="¿Terminar la compra?" onConfirm={finish}><Icon name="check" size={18} /> Compra terminada</ConfirmButton>
         </div>
       )}
-      <ConfirmButton className="btn btn-danger" confirmLabel="¿Borrar esta compra?" onConfirm={() => { remove('trips', trip.id); if (task) remove('tasks', task.id); onClose(); }}>
+      <ConfirmButton className="btn btn-danger" confirmLabel="¿Borrar esta compra?" onConfirm={() => { removeMany([{ coll: 'trips', id: trip.id }, ...(task ? [{ coll: 'tasks' as const, id: task.id }] : [])], 'Compra borrada'); onClose(); }}>
         <Icon name="trash" size={18} /> Borrar esta compra
       </ConfirmButton>
     </div>

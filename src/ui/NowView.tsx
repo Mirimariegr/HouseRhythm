@@ -1,5 +1,6 @@
 import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
-import { fmt } from '../core/time';
+import { fmt, startOfWeek } from '../core/time';
+import { GoalsCard } from './Goals';
 import { dayLabel, S } from '../i18n';
 import { setMe } from '../store';
 import { Avatar } from './controls';
@@ -160,6 +161,8 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
           </ul>
         </details>
       )}
+
+      <GoalsCard data={data} weekStart={startOfWeek(today)} today={today} meId={me.id} compact />
     </div>
   );
 }

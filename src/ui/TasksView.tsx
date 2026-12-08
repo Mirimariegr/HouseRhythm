@@ -3,6 +3,7 @@ import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { uid } from '../core/ids';
 import { addDays, fmt, startOfWeek, weekday } from '../core/time';
 import { dayLabel, S, shortDate } from '../i18n';
+import { defaultIcon } from '../core/library';
 import { upsert } from '../store';
 import { Avatar, Segmented } from './controls';
 import { useMembers, useUi, useWeekPlan } from './ctx';
@@ -10,6 +11,7 @@ import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
 import { Icon } from './icons';
 import { AssignSheet } from './WeekTools';
+import { GoalsCard } from './Goals';
 
 type Mode = 'none' | 'auto' | 'me';
 
@@ -49,6 +51,25 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
       .filter((d) => d.blocks.length > 0);
   }, [plan, from]);
   const doneBlocks = plan.days.flatMap((d) => d.blocks.filter((b) => b.sourceType === 'task' && b.done));
+  // Más adelante: tareas con fecha o semana posterior a la que se ve.
+  const weekEnd = addDays(weekStart, 6);
+  const later = useMemo(() => {
+    const open = data.tasks.filter((t) => !t.done && !t.tripId && !t.repeatWeekdays?.length);
+    const items = open
+      .map((t) => ({ t, key: t.date ?? t.weekOf }))
+      .filter((x): x is { t: Task; key: string } => !!x.key && (x.t.date ? x.key > weekEnd : x.key > weekStart))
+      .sort((a, b) => a.key.localeCompare(b.key));
+    return items;
+  }, [data.tasks, weekStart, weekEnd]);
+  // Sin fecha: no tienen día ni semana; se van colocando en la semana actual.
+  const undated = useMemo(() => {
+    const shown = new Set<string>([
+      ...plan.days.flatMap((d) => d.blocks.map((b) => b.sourceId)),
+      ...plan.pendingTasks.map((t) => t.id),
+      ...plan.unplacedTasks.map((u) => u.task.id),
+    ]);
+    return data.tasks.filter((t) => !t.done && !t.tripId && !t.date && !t.weekOf && !t.repeatWeekdays?.length && !(isThisWeek && shown.has(t.id)));
+  }, [data.tasks, plan, isThisWeek]);
   const who = (b: ScheduledBlock) => byId.get(b.caregiverId ?? b.memberId);
 
   return (
@@ -85,6 +106,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           <button className="text-sm underline muted" onClick={() => ui.openEntry({ kind: 'task', title: text.trim() || undefined, date: isThisWeek ? undefined : weekStart, weekOnly: true })}>Más opciones</button>
         </div>
       </section>
+
+      <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} />
 
       {plan.pendingTasks.length > 0 && (
         <section>
@@ -143,6 +166,52 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           </div>
         )}
       </section>
+
+      {later.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-2">
+            <h3 className="text-lg font-bold">Más adelante</h3>
+            <span className="text-sm muted">{later.length}</span>
+          </div>
+          <ul className="card divide-y line">
+            {later.map(({ t, key }) => {
+              const m = byId.get(t.assigneeId ?? t.memberId ?? '');
+              return (
+                <li key={t.id} className="flex items-center gap-3 p-3 line">
+                  <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
+                    <span className="font-medium">{t.icon ?? defaultIcon(t.title, 'task')} {t.title}</span>
+                    <span className="block text-xs muted first-letter:uppercase">
+                      {t.date ? dayLabel(t.date) : `Semana del ${shortDate(key)}`} · {t.durationMin} min{m ? ` · ${m.name}` : t.autoAssign ? ' · quien esté libre' : ' · sin asignar'}
+                    </span>
+                  </button>
+                  <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setWeekStart(startOfWeek(key))}>Ver</button>
+                  {m && <Avatar member={m} size={28} />}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {undated.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-1">
+            <h3 className="text-lg font-bold">Sin fecha</h3>
+            <span className="text-sm muted">{undated.length}</span>
+          </div>
+          <p className="text-sm muted mb-2">Se colocan solas en la semana actual cuando hay hueco.</p>
+          <ul className="card divide-y line">
+            {undated.map((t) => (
+              <li key={t.id} className="flex items-center gap-3 p-3 line">
+                <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
+                  <span className="font-medium">{t.icon ?? defaultIcon(t.title, 'task')} {t.title}</span>
+                  <span className="block text-xs muted">{t.durationMin} min</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {plan.unplacedTasks.length > 0 && (
         <section className="panel p-4" style={{ borderStyle: 'dashed' }}>

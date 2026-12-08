@@ -1,6 +1,7 @@
 import { isAway, type DateStr, type Routine, type RoutineException, type ScheduledBlock } from '../model';
 import { DAY_MIN, toMin, weekday } from '../time';
 import { firstOverlap } from '../intervals';
+import { defaultIcon } from '../library';
 import { assignCaregiver } from './assignCaregiver';
 import { busyOf, memberName, occupy, type DayCtx, type PlanCtx } from './context';
 import { markConflict, markWarning } from './expandCommitments';
@@ -51,7 +52,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       start,
       end,
       title: r.title,
-      icon: r.icon,
+      icon: r.icon ?? defaultIcon(r.title, 'routine'),
       level: member.isPriority ? 'priorityRoutine' : 'routine',
       memberId: r.memberId,
       needsCare: r.needsCare,
