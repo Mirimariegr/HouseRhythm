@@ -66,7 +66,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
   const doneCount = mine.filter((b) => b.end <= nowMin || b.done).length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:max-w-3xl">
       <header className="flex items-end justify-between gap-3 pt-1">
         <div className="min-w-0">
           <div className="eyebrow first-letter:uppercase">{dayLabel(today)}</div>

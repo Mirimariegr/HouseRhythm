@@ -8,7 +8,12 @@ import { Avatar, Segmented } from './controls';
 import { BlockRow } from './BlockRow';
 import { WeekView, MonthView } from './CalendarViews';
 import { Columns } from './Columns';
-import { useMembers, useUi } from './ctx';
+import { useMembers, useUi, useWide } from './ctx';
+import { GoalsCard } from './Goals';
+import { endTaskDrag, startTaskDrag, type ExternalTask, type GridColumn } from './TimeGrid';
+import { isUnassigned, type Task } from '../core/model';
+import { fmt } from '../core/time';
+import { showToast, upsert } from '../store';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
 import { logOf } from './logs';
@@ -32,7 +37,9 @@ interface Props {
 export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate, today, nowMin, filter, setFilter, meId }: Props) {
   const ui = useUi();
   const { sorted, byId, people } = useMembers(data);
-  const [mode, setMode] = useState<'day' | 'week' | 'month'>('day');
+  const wide = useWide();
+  const [mode, setMode] = useState<'day' | 'week' | 'month'>(() => (window.matchMedia?.('(min-width: 1024px)').matches ? 'week' : 'day'));
+  const [assignAt, setAssignAt] = useState<{ date: string; start: number } | undefined>();
   const [dayView, setDayView] = useState<'grid' | 'list'>(() => {
     try { return (localStorage.getItem('houserhythm:dayview') as 'grid' | 'list') ?? 'grid'; } catch { return 'grid'; }
   });
@@ -61,8 +68,94 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
     setDate(addDays(ws, (weekday(date) - 1 + 7) % 7));
   };
 
+  const placeTask = (t: ExternalTask, col: GridColumn, start: number) => {
+    const task = data.tasks.find((x) => x.id === t.id);
+    if (!task) return;
+    const dur = t.durationMin;
+    const pin = { date: col.date, weekOf: undefined, windowStart: fmt(start), windowEnd: fmt(Math.min(start + dur, 24 * 60 - 1)), accepted: true, splittable: false };
+    const colMember = byId.get(col.key);
+    const who = colMember ?? (single ? byId.get(single) : undefined);
+    const when = `${dayLabel(col.date)} a las ${fmt(start)}`;
+    if (!isUnassigned(task)) {
+      upsert<Task>('tasks', { ...task, ...pin });
+      showToast(`«${task.title}»: ${when}`, () => upsert<Task>('tasks', task));
+      return;
+    }
+    if (who && who.kind === 'person' && who.canCare) {
+      upsert<Task>('tasks', { ...task, ...pin, assigneeId: who.id, autoAssign: false });
+      showToast(`«${task.title}» para ${who.name}, ${when}`, () => upsert<Task>('tasks', task));
+      return;
+    }
+    setAssignAt({ date: col.date, start });
+    setAssign(task.id);
+  };
+
+  const side = (
+    <>
+      {plan.pendingTasks.length > 0 && (
+        <section className="panel p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-lg font-bold">Sin asignar</h3>
+            <span className="text-sm muted">{plan.pendingTasks.length} {plan.pendingTasks.length === 1 ? 'tarea' : 'tareas'}</span>
+          </div>
+          <p className="text-sm muted mb-3">{wide ? 'Arrástralas al calendario para darles día, hora y persona. O pide al organizador que las reparta.' : 'Tareas de la casa que todavía no son de nadie. Asígnalas tú o pide al organizador que las reparta en los huecos libres.'}</p>
+          <ul className="flex flex-col gap-2 mb-3">
+            {plan.pendingTasks.map((t) => (
+              <li key={t.id} className={`flex items-center justify-between gap-2 ${wide ? 'card px-2.5 py-2 cursor-grab active:cursor-grabbing' : ''}`}
+                draggable={wide} onDragStart={(e) => startTaskDrag(e, { id: t.id, title: t.title, icon: t.icon, durationMin: t.durationMin })} onDragEnd={endTaskDrag}>
+                <span className="min-w-0">
+                  {wide && <span className="muted mr-1" aria-hidden>⠿</span>}{t.icon} <b>{t.title}</b>
+                  <span className="text-xs muted"> · {t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ''}</span>
+                </span>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
+              </li>
+            ))}
+          </ul>
+          <button className="btn btn-primary w-full" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
+        </section>
+      )}
+      <AssignSheet taskId={assign} onClose={() => { setAssign(null); setAssignAt(undefined); }} data={data} date={assignAt?.date ?? date} at={assignAt} />
+
+      {plan.unplacedTasks.length > 0 && (
+        <section className="panel p-4" style={{ borderStyle: 'dashed' }}>
+          <h3 className="text-lg font-bold">{S.toReplan}</h3>
+          <p className="text-sm muted mb-3">{S.toReplanHelp}</p>
+          <ul className="flex flex-col gap-2">
+            {plan.unplacedTasks.map((u, i) => (
+              <li key={`${u.task.id}-${i}`} className={`flex items-center justify-between gap-2 ${wide ? 'cursor-grab' : ''}`}
+                draggable={wide} onDragStart={(e) => startTaskDrag(e, { id: u.task.id, title: u.task.title, icon: u.task.icon, durationMin: Math.min(u.remainingMin, u.task.durationMin) })} onDragEnd={endTaskDrag}>
+                <span className="min-w-0">
+                  {u.task.icon} <b>{u.task.title}</b>
+                  <span className="text-xs muted"> · faltan {u.remainingMin} min{u.date ? ` · ${shortDate(u.date)}` : ''}</span>
+                </span>
+                <button className="btn btn-soft !min-h-9 text-sm" onClick={() => ui.openEntry({ editId: u.task.id, kind: 'task' })}>Recolocar</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {wide && <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} compact />}
+      <section className="grid grid-cols-2 gap-2 mt-1" data-tour="weektools">
+        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('copy')}>
+          <Icon name="copy" size={20} className="text-[var(--brand)]" />
+          <span className="font-semibold text-sm leading-tight">Copiar la semana anterior</span>
+          <span className="text-xs muted leading-snug">Trabajo, citas y tareas, revisando antes</span>
+        </button>
+        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('work')}>
+          <Icon name="work" size={20} className="text-[var(--brand)]" />
+          <span className="font-semibold text-sm leading-tight">Trabajo de la semana</span>
+          <span className="text-xs muted leading-snug">Un toque por día para cada persona</span>
+        </button>
+      </section>
+      <CopyWeekSheet open={tool === 'copy'} onClose={() => setTool(null)} data={data} weekStart={weekStart} />
+      <WorkPlannerSheet open={tool === 'work'} onClose={() => setTool(null)} data={data} weekStart={weekStart} meId={meId} />
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_320px] gap-6 items-start' : ''}>
+    <div className="flex flex-col gap-4 min-w-0">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="eyebrow">{isThisWeek ? S.thisWeek : 'Semana'}</div>
@@ -129,11 +222,11 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       )}
 
       {mode === 'week' ? (
-        <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} />
+        <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
       ) : mode === 'month' ? (
         <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
       ) : dayView === 'grid' ? (
-        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} />
+        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>
@@ -163,61 +256,9 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         </ul>
       )}
 
-      {plan.pendingTasks.length > 0 && (
-        <section className="panel p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-lg font-bold">Sin asignar</h3>
-            <span className="text-sm muted">{plan.pendingTasks.length} {plan.pendingTasks.length === 1 ? 'tarea' : 'tareas'}</span>
-          </div>
-          <p className="text-sm muted mb-3">Tareas de la casa que todavía no son de nadie. Asígnalas tú o pide al organizador que las reparta en los huecos libres.</p>
-          <ul className="flex flex-col gap-2 mb-3">
-            {plan.pendingTasks.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0">
-                  {t.icon} <b>{t.title}</b>
-                  <span className="text-xs muted"> · {t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ''}</span>
-                </span>
-                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
-              </li>
-            ))}
-          </ul>
-          <button className="btn btn-primary w-full" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
-        </section>
-      )}
-      <AssignSheet taskId={assign} onClose={() => setAssign(null)} data={data} date={date} />
-
-      {plan.unplacedTasks.length > 0 && (
-        <section className="panel p-4" style={{ borderStyle: 'dashed' }}>
-          <h3 className="text-lg font-bold">{S.toReplan}</h3>
-          <p className="text-sm muted mb-3">{S.toReplanHelp}</p>
-          <ul className="flex flex-col gap-2">
-            {plan.unplacedTasks.map((u, i) => (
-              <li key={`${u.task.id}-${i}`} className="flex items-center justify-between gap-2">
-                <span className="min-w-0">
-                  {u.task.icon} <b>{u.task.title}</b>
-                  <span className="text-xs muted"> · faltan {u.remainingMin} min{u.date ? ` · ${shortDate(u.date)}` : ''}</span>
-                </span>
-                <button className="btn btn-soft !min-h-9 text-sm" onClick={() => ui.openEntry({ editId: u.task.id, kind: 'task' })}>Recolocar</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="grid grid-cols-2 gap-2 mt-1" data-tour="weektools">
-        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('copy')}>
-          <Icon name="copy" size={20} className="text-[var(--brand)]" />
-          <span className="font-semibold text-sm leading-tight">Copiar la semana anterior</span>
-          <span className="text-xs muted leading-snug">Trabajo, citas y tareas, revisando antes</span>
-        </button>
-        <button className="panel p-3 text-left flex flex-col gap-1" onClick={() => setTool('work')}>
-          <Icon name="work" size={20} className="text-[var(--brand)]" />
-          <span className="font-semibold text-sm leading-tight">Trabajo de la semana</span>
-          <span className="text-xs muted leading-snug">Un toque por día para cada persona</span>
-        </button>
-      </section>
-      <CopyWeekSheet open={tool === 'copy'} onClose={() => setTool(null)} data={data} weekStart={weekStart} />
-      <WorkPlannerSheet open={tool === 'work'} onClose={() => setTool(null)} data={data} weekStart={weekStart} meId={meId} />
+      {!wide && side}
+    </div>
+    {wide && <aside className="sticky top-16 flex flex-col gap-4 max-h-[calc(100dvh-5rem)] overflow-y-auto pb-4 no-scrollbar">{side}</aside>}
     </div>
   );
 }

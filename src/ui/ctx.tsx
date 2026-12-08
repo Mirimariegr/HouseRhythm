@@ -52,6 +52,20 @@ export function useClock(timezone: string) {
   return now;
 }
 
+const WIDE = '(min-width: 1024px)';
+/** Pantalla grande (ordenador o tablet en horizontal): versión web más amplia. */
+export function useWide() {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(WIDE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(WIDE);
+    if (!mq) return;
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 export function useWeekPlan(data: HouseData, weekStart: string, today: string) {
   return useMemo(() => buildWeek({ ...data, weekStart, today }), [data, weekStart, today]);
 }

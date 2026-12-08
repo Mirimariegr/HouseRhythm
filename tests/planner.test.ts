@@ -321,3 +321,17 @@ describe('fecha «Desde» de un plan semanal', () => {
     expect(days).toEqual(['2026-12-13']);
   });
 });
+
+describe('tarea con hora elegida a mano', () => {
+  it('se queda a esa hora aunque se solape, con aviso', () => {
+    const plan = buildWeek(input({
+      members: [person('ana', 0)],
+      commitments: [commitment('c', 'ana', '2026-12-02', '16:00', '18:00')],
+      tasks: [task('baño', 45, { assigneeId: 'ana', date: '2026-12-02', windowStart: '16:30', windowEnd: '17:15', accepted: true })],
+    }));
+    const b = block(plan, '2026-12-02', 'baño');
+    expect(b?.start).toBe(16 * 60 + 30);
+    expect(b?.severity).toBe('warning');
+    expect(plan.unplacedTasks).toHaveLength(0);
+  });
+});

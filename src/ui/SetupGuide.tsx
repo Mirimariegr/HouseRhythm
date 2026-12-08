@@ -30,7 +30,7 @@ export function SetupGuide({ open, onClose, data, plan, today, nowMin, meId }: {
   const [i, setI] = useState(0);
   const finish = () => { markSetup('done'); onClose(); };
   return (
-    <Sheet open={open} onClose={finish} title="Vamos a montar vuestra semana">
+    <Sheet open={open} onClose={finish} title="Vamos a montar vuestra semana" wide>
       {open && <Guide i={i} setI={setI} finish={finish} data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} />}
     </Sheet>
   );

@@ -63,7 +63,7 @@ export function Tour({ goto }: { goto: (t: Tab) => void }) {
 
   const measure = useCallback(() => {
     if (!step?.target) return setRect(null);
-    const el = document.querySelector(`[data-tour="${step.target}"]`);
+    const el = [...document.querySelectorAll(`[data-tour="${step.target}"]`)].find((x) => (x as HTMLElement).getClientRects().length > 0);
     if (!el) return setRect(null);
     el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
     setRect(el.getBoundingClientRect());

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { isAway, type Commitment, type HouseData, type Member, type Task, type Template } from '../core/model';
 import { copyCandidates, shiftCopies } from '../core/copyWeek';
 import { uid } from '../core/ids';
-import { addDays, weekDates, weekday } from '../core/time';
+import { addDays, fmt, weekDates, weekday } from '../core/time';
 import { S, shortDate } from '../i18n';
 import { getState, remove, upsert } from '../store';
 import { awaitingAccount } from '../core/pending';
@@ -135,18 +135,18 @@ function WorkPlanner({ data, weekStart, meId, onClose }: { data: HouseData; week
 }
 
 /** Asignar a mano una tarea pendiente: a quién y (opcional) qué día. */
-export function AssignSheet({ taskId, onClose, data, date }: { taskId: string | null; onClose: () => void; data: HouseData; date: string }) {
+export function AssignSheet({ taskId, onClose, data, date, at }: { taskId: string | null; onClose: () => void; data: HouseData; date: string; at?: { date: string; start: number } }) {
   const task = data.tasks.find((t) => t.id === taskId);
   return (
     <Sheet open={!!task} onClose={onClose} title={task ? `Asignar «${task.title}»` : ''}>
-      {task && <Assign key={task.id} task={task} data={data} date={date} onClose={onClose} />}
+      {task && <Assign key={task.id} task={task} data={data} date={date} onClose={onClose} at={at} />}
     </Sheet>
   );
 }
 
-function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; date: string; onClose: () => void }) {
+function Assign({ task, data, date, onClose, at }: { task: Task; data: HouseData; date: string; onClose: () => void; at?: { date: string; start: number } }) {
   const { carers } = useMembers(data);
-  const [day, setDay] = useState<string>(task.date ?? '');
+  const [day, setDay] = useState<string>(at?.date ?? task.date ?? '');
   const [who, setWho] = useState<string | undefined>();
   const when = day || date;
   const pool = task.candidates?.length ? carers.filter((c) => task.candidates!.includes(c.id)) : carers;
@@ -154,6 +154,7 @@ function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; da
   const away = pool.filter((c) => isAway(c, when));
   return (
     <div>
+      {at && <p className="text-sm mb-3 panel p-2.5">Lo pones el <b>{shortDate(at.date)}</b> a las <b className="mono">{fmt(at.start)}</b>.</p>}
       <p className="text-sm font-semibold mb-2">¿Quién se encarga?</p>
       <MemberPicker members={available} value={who} onChange={setWho} />
       {away.length > 0 && <p className="text-xs muted mt-2">Fuera ese día: {away.map((a) => a.name).join(', ')}.</p>}
@@ -162,7 +163,8 @@ function Assign({ task, data, date, onClose }: { task: Task; data: HouseData; da
       <input id="assign-day" type="date" className="field" value={day} onChange={(e) => setDay(e.target.value)} />
       <p className="text-xs muted mt-1">Si lo dejas vacío, la app le busca hueco esta semana.</p>
       <button className="btn btn-primary w-full mt-5" disabled={!who} onClick={() => {
-        upsert<Task>('tasks', { ...task, assigneeId: who, date: day || task.date, weekOf: day ? undefined : task.weekOf });
+        const pin = at && day === at.date ? { windowStart: fmt(at.start), windowEnd: fmt(Math.min(at.start + task.durationMin, 24 * 60 - 1)), accepted: true, splittable: false } : {};
+        upsert<Task>('tasks', { ...task, ...pin, assigneeId: who, date: day || task.date, weekOf: day ? undefined : task.weekOf });
         onClose();
       }}>Asignar</button>
     </div>

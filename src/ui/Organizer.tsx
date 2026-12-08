@@ -79,7 +79,7 @@ export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId,
   open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Organizador">
+    <Sheet open={open} onClose={onClose} title="Organizador" wide>
       {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} />}
     </Sheet>
   );

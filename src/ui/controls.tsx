@@ -16,7 +16,7 @@ export function Avatar({ member, size = 32, faded = false }: { member?: Member; 
   );
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -31,7 +31,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button aria-label={S.cancel} className="absolute inset-0" style={{ background: 'rgba(12, 17, 15, 0.45)' }} onClick={onClose} />
-      <div className="sheet-in relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] sm:rounded-[1.6rem] px-4 pt-2 pb-8" style={{ background: 'var(--bg)', paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
+      <div className={`sheet-in relative w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] sm:rounded-[1.6rem] px-4 pt-2 pb-8`} style={{ background: 'var(--bg)', paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto mb-2 h-1 w-10 rounded-full sm:hidden" style={{ background: 'var(--line)' }} />
         <div className="flex items-center justify-between mb-4 gap-2">
           <h2 className="text-xl font-bold">{title}</h2>

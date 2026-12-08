@@ -3,6 +3,7 @@ import { toMin, weekday } from '../time';
 import { ceilTo, freeGaps } from '../intervals';
 import { defaultIcon } from '../library';
 import { busyOf, carersOn, occupy, type DayCtx, type PlanCtx } from './context';
+import { markWarning } from './expandCommitments';
 
 const STEP = 5;
 export const DEFAULT_MIN_CHUNK = 25;
@@ -128,6 +129,13 @@ function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, m
       if (left <= 0) break;
     }
   }
+  // Hora elegida a mano (aceptada, franja justa): se respeta aunque se solape, y se avisa.
+  const pinned = task.accepted && !task.splittable && to - from === task.durationMin;
+  if (left > 0 && pinned && doers.length) {
+    const b = put(day, plan, task, owner, doers[0], from, from + left, done);
+    markWarning(b, 'A esa hora ya hay otra cosa');
+    left = 0;
+  }
   return left;
 }
 
@@ -153,4 +161,5 @@ function put(day: DayCtx, plan: PlanCtx, task: Task, owner: Member | undefined, 
   day.blocks.push(block);
   occupy(day, plan, doer.id, start, end, task.title);
   if (caregiverId) occupy(day, plan, memberId, start, end, task.title);
+  return block;
 }

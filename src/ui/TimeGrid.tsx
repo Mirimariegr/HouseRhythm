@@ -22,6 +22,18 @@ export interface GridColumn {
   items: GridItem[];
 }
 
+/** Tarea que se arrastra desde fuera (panel «Por organizar» en el ordenador). */
+export interface ExternalTask { id: string; title: string; icon?: string; durationMin: number }
+let external: ExternalTask | null = null;
+export const TASK_MIME = 'application/x-houserhythm-task';
+export function startTaskDrag(e: React.DragEvent, t: ExternalTask) {
+  external = t;
+  e.dataTransfer.setData(TASK_MIME, t.id);
+  e.dataTransfer.setData('text/plain', t.title);
+  e.dataTransfer.effectAllowed = 'move';
+}
+export function endTaskDrag() { external = null; }
+
 interface Placed extends GridItem { lane: number; lanes: number }
 
 function lay(items: GridItem[]): Placed[] {
@@ -60,8 +72,11 @@ interface Drag {
  * Rejilla de horas con columnas (personas o días). Mantén pulsado un bloque para arrastrarlo
  * a otra hora (u otro día, si las columnas son días).
  */
-export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint }: {
+export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint, onExternalDrop, tall }: {
   columns: GridColumn[];
+  onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
+  /** Más alta (pantallas grandes). */
+  tall?: boolean;
   nowLine?: { date: string; min: number };
   onOpen: (b: ScheduledBlock) => void;
   onDrop?: (b: ScheduledBlock, date: string, start: number) => void;
@@ -79,6 +94,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
   const scroller = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [ext, setExt] = useState<{ col: number; minute: number; t: ExternalTask } | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const justDropped = useRef(false);
   const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; started: boolean; moved: boolean } | null>(null);
@@ -127,7 +143,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
 
   return (
     <div className="card overflow-hidden select-none">
-      <div ref={scroller} className="overflow-auto overscroll-contain" style={{ maxHeight: 'min(68dvh, 620px)' }}>
+      <div ref={scroller} className="overflow-auto overscroll-contain" style={{ maxHeight: tall ? 'calc(100dvh - 230px)' : 'min(68dvh, 620px)' }}>
         <div style={{ minWidth: 40 + columns.length * minColWidth }}>
           <div className="sticky top-0 z-20 flex border-b line" style={{ background: 'var(--card)' }}>
             <div className="w-10 shrink-0" />
@@ -135,7 +151,24 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
               <div key={c.key} className="flex-1 min-w-0 px-1 py-1.5 border-l line">{c.header}</div>
             ))}
           </div>
-          <div ref={body} className="relative flex" style={{ height }}>
+          <div ref={body} className="relative flex" style={{ height }}
+            onDragOver={(e) => {
+              if (!onExternalDrop || !external || !e.dataTransfer.types.includes(TASK_MIME)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              const s = posToSlot(e.clientX, e.clientY, 0);
+              autoScroll(e.clientY);
+              if (!ext || ext.col !== s.col || ext.minute !== s.minute) setExt({ ...s, t: external });
+            }}
+            onDragLeave={(e) => { if (!body.current?.contains(e.relatedTarget as Node)) setExt(null); }}
+            onDrop={(e) => {
+              if (!onExternalDrop || !external) return;
+              e.preventDefault();
+              const s = posToSlot(e.clientX, e.clientY, 0);
+              onExternalDrop(external, columns[s.col], s.minute);
+              external = null;
+              setExt(null);
+            }}>
             <div className="w-10 shrink-0 relative">
               {hours.map((h) => (
                 <span key={h} className="absolute right-1.5 mono text-[10px] muted -translate-y-1/2" style={{ top: y(h) }}>{fmt(h).slice(0, 2)}</span>
@@ -225,6 +258,19 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
                 )}
               </div>
             ))}
+            {ext && (
+              <div className="absolute z-30 rounded-lg px-1.5 pointer-events-none" style={{
+                top: y(ext.minute) + 1,
+                height: Math.max(MIN_H, ext.t.durationMin * PX - 2),
+                left: `calc(40px + ${ext.col} * ((100% - 40px) / ${columns.length}) + 2px)`,
+                width: `calc((100% - 40px) / ${columns.length} - 4px)`,
+                background: 'color-mix(in srgb, var(--brand) 25%, var(--card))',
+                boxShadow: 'inset 0 0 0 2px var(--brand)',
+              }}>
+                <span className="block text-xs font-bold pt-1 mono">{fmt(ext.minute)}–{fmt(ext.minute + ext.t.durationMin)}</span>
+                <span className="block text-[11px] truncate">{ext.t.icon} {ext.t.title}</span>
+              </div>
+            )}
             {drag && (
               <div className="absolute z-30 rounded-lg px-1.5 pointer-events-none" style={{
                 top: y(drag.minute) + 1,

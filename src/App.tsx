@@ -12,7 +12,7 @@ import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
 import { OrganizerSheet } from './ui/Organizer';
 import { SetupGuide, setupPending } from './ui/SetupGuide';
-import { UiContext, useClock, useWeekPlan, type EntryRequest, type Tab, type Ui } from './ui/ctx';
+import { UiContext, useClock, useWeekPlan, useWide, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
 import { FamilyView, MemberSheet } from './ui/FamilyView';
 import { NewsSheet, newsFor } from './ui/News';
@@ -40,6 +40,18 @@ function Center({ children }: { children: React.ReactNode }) {
   return <main className="min-h-dvh flex flex-col items-center justify-center p-6 text-center">{children}</main>;
 }
 
+type More = 'insights' | 'plans' | 'family' | 'settings';
+const SIDE: { id: Tab; icon: string; label: string; more?: More }[] = [
+  { id: 'now', icon: 'now', label: S.nav.now },
+  { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
+  { id: 'tasks', icon: 'tasks', label: S.nav.tasks },
+  { id: 'shop', icon: 'cart', label: S.nav.shop },
+  { id: 'more', icon: 'star', label: 'Cómo va', more: 'insights' },
+  { id: 'more', icon: 'book', label: 'Planes', more: 'plans' },
+  { id: 'more', icon: 'family', label: 'Familia', more: 'family' },
+  { id: 'more', icon: 'settings', label: 'Ajustes', more: 'settings' },
+];
+
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
@@ -60,7 +72,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
   const [listId, setListId] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(() => !!meId && setupPending());
-  const [more, setMore] = useState<'insights' | 'plans' | 'family' | 'settings'>('insights');
+  const [more, setMore] = useState<More>('insights');
+  const wide = useWide();
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
@@ -133,10 +146,37 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 
   return (
     <UiContext.Provider value={ui}>
-      <div className="min-h-dvh pb-28 max-w-xl mx-auto">
-        <header className="sticky z-20 px-4 pt-3 pb-2 flex items-center gap-2.5 backdrop-blur" style={{ top: 'env(safe-area-inset-top, 0px)', background: 'color-mix(in srgb, var(--bg) 90%, transparent)' }}>
-          <Logo size={30} />
-          <h1 className="text-lg font-bold truncate">{data.household.name}</h1>
+      <div className="lg:flex min-h-dvh">
+      <aside className="hidden lg:flex flex-col gap-1 w-60 shrink-0 sticky top-0 h-dvh border-r line px-3 py-5" style={{ background: 'var(--card)' }}>
+        <div className="flex items-center gap-2.5 px-2 mb-5">
+          <Logo size={32} />
+          <span className="font-bold truncate">{data.household.name}</span>
+        </div>
+        <button className="btn btn-primary mb-2" onClick={() => setChooser(true)}><Icon name="plus" size={18} /> Añadir</button>
+        <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
+        {SIDE.map((t) => {
+          const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
+          return (
+            <button key={t.label} data-tour={t.more ? undefined : `nav-${t.id}`} aria-current={on ? 'page' : undefined}
+              onClick={() => { setTab(t.id); if (t.more) setMore(t.more); }}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold text-left"
+              style={{ background: on ? 'var(--brand-soft)' : 'transparent', color: on ? 'var(--brand)' : 'var(--ink)' }}>
+              <Icon name={t.icon} size={20} /> {t.label}
+            </button>
+          );
+        })}
+        {meId && (
+          <div className="mt-auto flex items-center gap-2.5 px-2 pt-4 border-t line">
+            <Avatar member={data.members.find((m) => m.id === meId)} size={32} />
+            <span className="text-sm font-semibold truncate">{data.members.find((m) => m.id === meId)?.name}</span>
+          </div>
+        )}
+      </aside>
+      <div className="flex-1 min-w-0 min-h-dvh pb-28 lg:pb-10 max-w-xl lg:max-w-none mx-auto lg:mx-0">
+        <header className="sticky z-20 pt-3 pb-2 flex items-center gap-2.5 backdrop-blur" style={{ top: 'env(safe-area-inset-top, 0px)', background: 'color-mix(in srgb, var(--bg) 90%, transparent)', paddingLeft: 'var(--gutter)', paddingRight: 'var(--gutter)' }}>
+          <span className="lg:hidden"><Logo size={30} /></span>
+          <h1 className="text-lg font-bold truncate lg:hidden">{data.household.name}</h1>
+          <h1 className="hidden lg:block text-xl font-bold truncate">{SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
           <span className="ml-auto flex items-center gap-2">
             {saving && <span className="text-xs muted">Guardando…</span>}
             {mode === 'local' && people.length > 1 && (
@@ -144,7 +184,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
                 <Avatar member={people.find((p) => p.id === meId)} size={30} /><Icon name="down" size={14} />
               </button>
             )}
-            <button data-tour="organizer" className="h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}>
+            <button data-tour="organizer" className="lg:hidden h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}>
               <Icon name="chat" size={18} /> <span className="hidden min-[360px]:inline">Organizar</span>
             </button>
             {meId && (
@@ -157,7 +197,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             )}
           </span>
         </header>
-        <main className="pt-2" style={{ paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))' }}>
+        <main className={`pt-2 ${tab === 'agenda' ? '' : 'lg:max-w-6xl'}`} style={{ paddingLeft: 'max(var(--gutter), env(safe-area-inset-left))', paddingRight: 'max(var(--gutter), env(safe-area-inset-right))' }}>
           {tab === 'now' && <NowView data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} news={news} onDismiss={(ids) => meId && dismiss(meId, ids)} />}
           {tab === 'agenda' && (
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
@@ -167,7 +207,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (
             <>
-              <Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} />
+              <div className="lg:hidden"><Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} /></div>
               {more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
             </>
           )}
@@ -176,7 +216,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         {(tab === 'now' || tab === 'agenda' || tab === 'tasks') && (
           <button
             data-tour="fab"
-            className="fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
+            className="lg:hidden fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
             style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
             onClick={() => setChooser(true)}
@@ -186,7 +226,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         )}
 
         {toast && (
-          <div className="fixed z-40 inset-x-0 flex justify-center pointer-events-none" style={{ bottom: 'calc(5.2rem + env(safe-area-inset-bottom))' }} role="status">
+          <div className="fixed z-40 inset-x-0 flex justify-center pointer-events-none" style={{ bottom: wide ? '1.5rem' : 'calc(5.2rem + env(safe-area-inset-bottom))' }} role="status">
             <div className="pointer-events-auto sheet-in mx-4 max-w-md w-full flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'var(--ink)', color: 'var(--bg)', boxShadow: '0 10px 30px rgba(0,0,0,.25)' }}>
               <span className="flex-1 text-sm">{toast.text}</span>
               {toast.undo && <button className="font-bold text-sm" style={{ color: 'var(--sun)' }} onClick={toast.undo}>Deshacer</button>}
@@ -194,7 +234,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             </div>
           </div>
         )}
-        <nav className="fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
           <div className="max-w-xl mx-auto grid grid-cols-5 px-1">
             {TABS.map((t) => {
               const on = tab === t.id;
@@ -211,6 +251,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             })}
           </div>
         </nav>
+      </div>
+
       </div>
 
       <EntrySheet req={entry} data={data} defaultDate={date} onClose={() => setEntry(null)} />

@@ -5,13 +5,15 @@ import { buildWeek } from '../core/planner/buildWeek';
 import { addDays, startOfWeek, weekday } from '../core/time';
 import { S } from '../i18n';
 import { Icon } from './icons';
-import { TimeGrid, type GridColumn } from './TimeGrid';
+import { TimeGrid, type ExternalTask, type GridColumn } from './TimeGrid';
 
 const visibleFor = (blocks: ScheduledBlock[], ids: Set<string> | null) =>
   ids ? blocks.filter((b) => ids.has(b.memberId) || (!!b.caregiverId && ids.has(b.caregiverId))) : blocks;
 
 /** Semana: una columna por día. Arrastra bloques a otra hora o a otro día. */
-export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onPickDay }: {
+export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onPickDay, onExternalDrop, tall }: {
+  onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
+  tall?: boolean;
   plan: WeekPlan; data: HouseData; filter: string[]; byId: Map<string, Member>; today: string; nowMin: number;
   onOpen: (b: ScheduledBlock) => void; onDrop: (b: ScheduledBlock, date: string, start: number) => void; onPickDay: (date: string) => void;
 }) {
@@ -32,7 +34,7 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
       return { b, caring, color: owner?.color ?? '#888', sub: b.caregiverId ? `con ${byId.get(caring ? b.memberId : b.caregiverId)?.name}` : owner?.name, draggable: canMove(data, b) };
     }),
   }));
-  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} minColWidth={78}
+  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} tall={tall}
     hint="Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero." />;
 }
 

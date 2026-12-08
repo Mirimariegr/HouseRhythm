@@ -74,7 +74,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
   const who = (b: ScheduledBlock) => byId.get(b.caregiverId ?? b.memberId);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div className="flex flex-col gap-4 lg:sticky lg:top-16">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="eyebrow">{isThisWeek ? 'Esta semana' : 'Semana'}</div>
@@ -109,6 +110,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
       </section>
 
       <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} />
+    </div>
+    <div className="flex flex-col gap-4 min-w-0">
 
       {plan.pendingTasks.length > 0 && (
         <section>
@@ -245,6 +248,7 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           </ul>
         </details>
       )}
+    </div>
       <AssignSheet taskId={assign} onClose={() => setAssign(null)} data={data} date={today} />
     </div>
   );
