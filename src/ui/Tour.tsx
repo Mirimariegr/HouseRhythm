@@ -40,7 +40,7 @@ const STEPS: Step[] = [
   { target: 'nav-shop', tab: 'agenda', title: 'La compra', text: 'Listas compartidas con vuestros productos de siempre. Se pueden unir a una tarea para tacharlas en el súper.' },
   { target: 'nav-tasks', tab: 'agenda', title: 'Tareas', text: 'Apunta tareas en un momento: sin asignar, para quien esté libre o para ti. Desde aquí también se reparten las pendientes.' },
   { target: 'nav-more', tab: 'agenda', title: 'Familia y ajustes', text: 'En «Más» están la familia (añadir e invitar), la biblioteca de actividades y los ajustes.' },
-  { target: 'organizer', tab: 'agenda', title: 'El organizador', text: 'Cuéntale qué hay que organizar («mañana tengo médico a las 10, va Cristian») y te propone bloques. Tú eliges cuáles añadir; él no puede borrar ni cambiar nada.' },
+  { target: 'organizer', tab: 'agenda', title: 'El organizador', text: 'Cuéntale qué hay que organizar («mañana tengo médico a las 10, va Cristian») y te propone bloques. También puede proponer mover o quitar cosas, pero nada cambia hasta que tú lo confirmas.' },
   { target: 'bell', tab: 'agenda', title: 'Avisos', text: 'Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo.' },
   { title: '¡Lista!', text: 'Si quieres repetir este recorrido, está en Más → Ajustes.' },
 ];

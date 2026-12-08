@@ -24,6 +24,8 @@ export interface ProposedBlock {
   taskId?: string | null;
   /** Si viene, la propuesta CAMBIA el horario de este elemento existente (horario fijo, rutina o tarea). */
   changeId?: string | null;
+  /** Con changeId: propone QUITAR ese elemento (con date: solo ese día). La persona lo confirma. */
+  remove?: boolean | null;
 }
 
 export interface OrganizerReply {
@@ -32,11 +34,13 @@ export interface OrganizerReply {
   blocks: ProposedBlock[];
 }
 
+/** del = borrar ese elemento (en vez de guardarlo). */
 export type Converted =
-  | { ok: true; coll: 'commitments'; item: Commitment }
-  | { ok: true; coll: 'routines'; item: Routine }
-  | { ok: true; coll: 'tasks'; item: Task }
-  | { ok: true; coll: 'exceptions'; item: RoutineException }
+  | ({ del?: boolean } & (
+    | { ok: true; coll: 'commitments'; item: Commitment }
+    | { ok: true; coll: 'routines'; item: Routine }
+    | { ok: true; coll: 'tasks'; item: Task }
+    | { ok: true; coll: 'exceptions'; item: RoutineException }))
   | { ok: false; error: string };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -46,6 +50,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * Nunca modifica ni borra nada: siempre crea un elemento nuevo.
  */
 export function proposalToItem(p: ProposedBlock, data: HouseData, today: string, by?: string): Converted {
+  if (p.changeId && p.remove) return removeExisting(p, data);
   const members = new Map<string, Member>(data.members.map((m) => [m.id, m]));
   // Tarea nueva «sin asignar» (alguien la cogerá) o «quien esté libre» (la app la reparte).
   if (p.kind === 'task' && !p.taskId && !p.changeId && (p.memberId === 'unassigned' || p.memberId === 'auto')) {
@@ -188,9 +193,37 @@ function changeExisting(p: ProposedBlock, data: HouseData): Converted {
   return { ok: false, error: 'Ya no existe' };
 }
 
+/** Quitar algo que ya existe: si se repite y viene fecha, solo ese día. */
+function removeExisting(p: ProposedBlock, data: HouseData): Converted {
+  if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+  const c = data.commitments.find((x) => x.id === p.changeId);
+  if (c) {
+    if (c.repeatWeekly && p.date) return { ok: true, coll: 'commitments', item: { ...c, skipDates: [...new Set([...(c.skipDates ?? []), p.date])].sort(), moves: c.moves?.filter((m) => m.from !== p.date) } };
+    return { ok: true, del: true, coll: 'commitments', item: c };
+  }
+  const r = data.routines.find((x) => x.id === p.changeId);
+  if (r) {
+    if (p.date) {
+      const prev = data.exceptions.find((e) => e.routineId === r.id && e.date === p.date);
+      return { ok: true, coll: 'exceptions', item: { id: prev?.id ?? uid('exc'), householdId: data.household.id, routineId: r.id, date: p.date, action: 'skip' } };
+    }
+    return { ok: true, del: true, coll: 'routines', item: r };
+  }
+  const t = data.tasks.find((x) => x.id === p.changeId);
+  if (t) return { ok: true, del: true, coll: 'tasks', item: t };
+  return { ok: false, error: 'Ya no existe' };
+}
+
 /** Texto «antes → después» de un cambio propuesto. */
 export function describeChange(p: ProposedBlock, data: HouseData): string | undefined {
   if (!p.changeId) return undefined;
+  if (p.remove) {
+    const c = data.commitments.find((x) => x.id === p.changeId);
+    const r = data.routines.find((x) => x.id === p.changeId);
+    const once = p.date && ((c && c.repeatWeekly) || r);
+    const d = p.date ? p.date.slice(8).replace(/^0/, '') + '/' + p.date.slice(5, 7).replace(/^0/, '') : '';
+    return once ? `quitar solo el ${d}` : (c?.repeatWeekly || r) ? 'quitar todas las semanas' : 'quitar';
+  }
   const c = data.commitments.find((x) => x.id === p.changeId);
   const r = data.routines.find((x) => x.id === p.changeId);
   const t = data.tasks.find((x) => x.id === p.changeId);

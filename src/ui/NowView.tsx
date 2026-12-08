@@ -1,8 +1,9 @@
 import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
-import { fmt, startOfWeek } from '../core/time';
-import { GoalsCard } from './Goals';
+import { fmt } from '../core/time';
 import { PendingForMe } from './Pending';
-import { WeeklyReview } from './WeeklyReview';
+import { WeeklyReview, weeklyDue } from './WeeklyReview';
+import { useFeatures } from './features';
+import { useState, type ReactNode } from 'react';
 import { dayLabel, S } from '../i18n';
 import { setMe } from '../store';
 import { Avatar } from './controls';
@@ -28,6 +29,10 @@ function greeting(min: number) {
 /** Pantalla de inicio pensada para TDAH: qué toca ahora, qué viene después y nada más. */
 export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss }: { data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; news?: NewsItem[]; onDismiss?: (ids: string[]) => void }) {
   const ui = useUi();
+  const features = useFeatures();
+  const [showAll, setShowAll] = useState(false);
+  const [, setTick] = useState(0);
+  const bump = () => setTick((x) => x + 1);
   const { byId, people } = useMembers(data);
   const me = meId ? byId.get(meId) : undefined;
   const day = plan.days.find((d) => d.date === today);
@@ -78,9 +83,6 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         <div className="mono text-2xl min-[380px]:text-3xl font-medium shrink-0">{fmt(nowMin)}</div>
       </header>
 
-      <PendingForMe data={data} meId={me.id} />
-      <WeeklyReview day={day} today={today} nowMin={nowMin} />
-
       {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
         <button className="rounded-[1.4rem] p-5 text-left" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
           <span className="text-3xl">🧭</span>
@@ -101,15 +103,23 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </div>
       )}
 
-      {news.length > 0 && onDismiss && (
-        <section>
-          <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>
-          <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
-          {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
-        </section>
-      )}
+      <div data-tour="now">
+        {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
+          <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand-soft)' }}>
+            <div className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora</div>
+            <div className="display text-2xl font-bold mt-1">{next ? `Libre hasta las ${fmt(next.start)}` : 'Libre el resto del día'}</div>
+            <p className="text-sm muted mt-1">{next ? 'Un buen momento para una tarea corta o para descansar.' : S.nothingToday}</p>
+          </section>
+        )}
+      </div>
 
-      {review.length > 0 && (
+      {(() => {
+        // Una cosa cada vez: lo más urgente arriba y el resto plegado (TDAH: menos ruido).
+        const slots: { key: string; node: ReactNode }[] = [];
+        if (data.tasks.some((t) => t.pendingFor === me.id && !t.done)) slots.push({ key: 'pending', node: <PendingForMe data={data} meId={me.id} /> });
+        if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
+        if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
+        if (features.howItWent && review.length > 0) slots.push({ key: 'review', node: (
         <section className="card p-4">
           <h3 className="font-bold mb-1">¿Cómo ha ido hoy?</h3>
           <p className="text-xs muted mb-3">Un toque por cosa. Con esto la app (y el organizador) aprenden a ajustar vuestros horarios.</p>
@@ -125,19 +135,27 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
             ))}
           </ul>
         </section>
-      )}
-
-      <div data-tour="now">
-        {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
-          <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand-soft)' }}>
-            <div className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora</div>
-            <div className="display text-2xl font-bold mt-1">{next ? `Libre hasta las ${fmt(next.start)}` : 'Libre el resto del día'}</div>
-            <p className="text-sm muted mt-1">{next ? 'Un buen momento para una tarea corta o para descansar.' : S.nothingToday}</p>
-          </section>
-        )}
-      </div>
-
-      <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} />
+        ) });
+        if (news.length > 0 && onDismiss) slots.push({ key: 'news', node: (
+        <section>
+          <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>
+          <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
+          {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
+        </section>
+        ) });
+        if (slots.length === 0) return null;
+        const shown = showAll ? slots : slots.slice(0, 1);
+        return (
+          <div className="flex flex-col gap-3">
+            {shown.map((x) => <div key={x.key} className="flex flex-col">{x.node}</div>)}
+            {slots.length > 1 && (
+              <button className="text-sm muted underline self-start" onClick={() => setShowAll(!showAll)}>
+                {showAll ? 'Ver solo lo primero' : `Y ${slots.length - 1} ${slots.length === 2 ? 'cosa' : 'cosas'} más para después`}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {next && (
         <section>
@@ -165,7 +183,6 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </details>
       )}
 
-      <GoalsCard data={data} weekStart={startOfWeek(today)} today={today} meId={me.id} compact />
     </div>
   );
 }

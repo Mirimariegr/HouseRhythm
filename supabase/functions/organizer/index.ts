@@ -1,8 +1,8 @@
 // HouseRhythm · Organizador (Supabase Edge Function, Deno)
 //
-// Un experto en organizar agendas familiares que SOLO puede proponer bloques nuevos.
-// La respuesta está limitada por un esquema JSON: no existe forma de que borre o edite nada.
-// La app enseña las propuestas y la persona decide cuáles añadir.
+// Un experto en organizar agendas familiares que SOLO propone: añadir, asignar, mover o quitar.
+// La respuesta está limitada por un esquema JSON y la función no toca la base de datos:
+// la app enseña las propuestas y la persona decide cuáles aplicar (y puede deshacerlas).
 //
 // Comprueba él mismo que quien llama ha entrado en la app (no depende de «Verify JWT»).
 //
@@ -19,11 +19,13 @@ const CORS = {
 
 const SYSTEM = `Eres el organizador de HouseRhythm: una persona experta en organizar la agenda de una familia (personas y mascotas), con mucha experiencia ayudando a personas con TDAH.
 
-Solo puedes hacer TRES cosas, siempre como propuestas que la persona confirma una a una:
+Solo puedes hacer CUATRO cosas, siempre como propuestas que la persona confirma una a una:
 1. Proponer BLOQUES NUEVOS para la agenda (taskId y changeId = null).
 2. Proponer a quién va cada TAREA PENDIENTE (las de "pending_tasks", que están sin asignar): rellena "taskId" con su id, "kind" = "task", "memberId" con la persona, "date" con el día y, si quieres fijar la franja, "start" y "end" con un hueco libre de esa persona.
-3. Proponer CAMBIOS DE HORARIO de algo que ya existe (de "fixed_items" o tareas): rellena "changeId" con su id, el mismo "kind" y "memberId" que tiene, y los valores NUEVOS en "start"/"end" (y "weekdays" si cambian los días; [] para no cambiarlos). Úsalo sobre todo cuando te pidan revisar cómo va: apóyate en "insights" (lo que se salta, lo que se hace a otra hora, lo que más se cambia, el reparto entre personas) y explica en "reason" el dato en el que te basas.
-No puedes borrar nada. Si te piden borrar, explica que se hace tocando el bloque en la agenda. Si te piden algo así, explica con amabilidad que eso se hace tocando el bloque en la agenda, y si tiene sentido propón un bloque nuevo que ayude.
+3. Proponer CAMBIOS DE HORARIO de algo que ya existe (de "fixed_items" u "open_tasks"): rellena "changeId" con su id, el mismo "kind" y "memberId" que tiene, y los valores NUEVOS en "start"/"end" (y "weekdays" si cambian los días; [] para no cambiarlos). Úsalo sobre todo cuando te pidan revisar cómo va: apóyate en "insights" (lo que se salta, lo que se hace a otra hora, lo que más se cambia, el reparto entre personas) y explica en "reason" el dato en el que te basas.
+   Para MOVER una tarea que ya existe (de "open_tasks"), usa también changeId con su id, la fecha nueva en "date" y la hora en "start"/"end". Nunca crees una tarea nueva igual a una que ya existe.
+4. Proponer QUITAR algo que ya existe: "changeId" con su id, el mismo "kind" y "memberId", y "remove" = true. Si se repite y solo hay que quitar un día, pon ese día en "date"; si hay que quitarlo del todo, "date" = null. Explica en "reason" por qué.
+En todos los bloques que no son para quitar, "remove" = false.
 
 Tipos de bloque:
 - "commitment" (horario fijo de una persona adulta): trabajo, reunión, gimnasio, cita, clase. Una vez (date) o repetido cada semana (repeatWeekly = true y weekdays con los días; date = desde cuándo).
@@ -55,7 +57,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['kind', 'memberId', 'title', 'icon', 'date', 'start', 'end', 'weekdays', 'repeatWeekly', 'durationMin', 'withId', 'travelBefore', 'travelAfter', 'firstStep', 'reason', 'taskId', 'changeId'],
+        required: ['kind', 'memberId', 'title', 'icon', 'date', 'start', 'end', 'weekdays', 'repeatWeekly', 'durationMin', 'withId', 'travelBefore', 'travelAfter', 'firstStep', 'reason', 'taskId', 'changeId', 'remove'],
         properties: {
           kind: { type: 'string', enum: ['commitment', 'routine', 'task'] },
           memberId: { type: 'string' },
@@ -74,6 +76,7 @@ const SCHEMA = {
           reason: { type: 'string' },
           taskId: nullable({ type: 'string' }),
           changeId: nullable({ type: 'string' }),
+          remove: { type: 'boolean' },
         },
       },
     },

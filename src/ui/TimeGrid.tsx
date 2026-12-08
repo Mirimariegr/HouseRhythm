@@ -74,7 +74,9 @@ interface Drag {
  * Rejilla de horas con columnas (personas o días). Mantén pulsado un bloque para arrastrarlo
  * a otra hora (u otro día, si las columnas son días).
  */
-export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint, onExternalDrop, tall }: {
+export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, hint, onExternalDrop, tall, wrap }: {
+  /** Columnas estrechas (semana): el título ocupa varias líneas y la hora va debajo si cabe. */
+  wrap?: boolean;
   columns: GridColumn[];
   onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
   /** Más alta (pantallas grandes). */
@@ -205,7 +207,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
                         opacity: dragging ? 0.35 : b.level === 'travel' ? 0.7 : 1,
                         WebkitTouchCallout: 'none',
                       }}
-                      title={`${fmt(b.start)}–${fmt(b.end)} ${b.title}${it.draggable ? ' · mantén pulsado para mover' : ''}`}
+                      title={`${fmt(b.start)}–${fmt(b.end)} ${b.icon ?? ''} ${b.title}${it.sub ? ` · ${it.sub}` : ''}${b.warning ? `\n⚠️ ${b.warning}` : ''}${it.draggable ? '\n(mantén pulsado para mover)' : ''}`}
                       onContextMenu={(e) => it.draggable && e.preventDefault()}
                       onPointerDown={(e) => {
                         if (!it.draggable || !onDrop) return;
@@ -253,11 +255,23 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, minColWidth = 98, h
                         onOpen(b);
                       }}
                     >
-                      <span className={`block leading-tight ${tiny ? 'text-[11px] truncate pt-0.5' : 'text-xs pt-1'}`}>
-                        <span className="mono muted">{fmt(b.start)}</span>{' '}
-                        <span className={`font-semibold ${b.done ? 'line-through' : ''}`}>{b.icon} {b.title}</span>
-                      </span>
-                      {!tiny && it.sub && <span className="block text-[11px] muted truncate">{it.sub}</span>}
+                      {wrap ? (
+                        <>
+                          <span className={`block text-[11px] leading-[13px] pt-0.5 font-semibold break-words hyphens-auto ${b.done ? 'line-through' : ''}`}
+                            style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: Math.max(1, Math.floor((h - (h >= 52 ? 16 : 4)) / 13)), overflow: 'hidden' }}>
+                            {b.icon} {b.title}
+                          </span>
+                          {h >= 52 && <span className="block text-[10px] mono muted mt-auto pb-0.5 truncate">{fmt(b.start)}{it.sub ? ` · ${it.sub}` : ''}</span>}
+                        </>
+                      ) : (
+                        <>
+                          <span className={`block leading-tight ${tiny ? 'text-[11px] truncate pt-0.5' : 'text-xs pt-1'}`}>
+                            <span className="mono muted">{fmt(b.start)}</span>{' '}
+                            <span className={`font-semibold ${b.done ? 'line-through' : ''}`}>{b.icon} {b.title}</span>
+                          </span>
+                          {!tiny && it.sub && <span className="block text-[11px] muted truncate">{it.sub}</span>}
+                        </>
+                      )}
                     </button>
                   );
                 })}

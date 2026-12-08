@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
-import { uid } from '../core/ids';
 import { addDays, fmt, startOfWeek, weekday } from '../core/time';
 import { dayLabel, S, shortDate } from '../i18n';
 import { defaultIcon } from '../core/library';
-import { upsert } from '../store';
-import { Avatar, Segmented } from './controls';
+import { Avatar } from './controls';
 import { useMembers, useUi, useWeekPlan } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
@@ -14,8 +12,7 @@ import { AssignSheet } from './WeekTools';
 import { GoalsCard } from './Goals';
 import { RulesView } from './RulesView';
 import { pendingLabel, WaitingForOthers } from './Pending';
-
-type Mode = 'none' | 'auto' | 'me';
+import { useFeatures } from './features';
 
 /** Tareas: apuntarlas rápido y ver qué queda por hacer esta semana. */
 export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekPlan; today: string; meId: string | null }) {
@@ -25,25 +22,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
   const from = isThisWeek ? today : weekStart;
   const ui = useUi();
   const { byId } = useMembers(data);
-  const [text, setText] = useState('');
-  const [mode, setMode] = useState<Mode>('none');
-  const [dur, setDur] = useState(30);
   const [assign, setAssign] = useState<string | null>(null);
-  const [saved, setSaved] = useState('');
-
-  const add = () => {
-    const title = text.trim();
-    if (!title) return;
-    const t: Task = {
-      id: uid('tsk'), householdId: data.household.id, title, durationMin: dur, weekOf: weekStart,
-      windowStart: '08:00', windowEnd: '21:00', done: false,
-      assigneeId: mode === 'me' ? meId ?? undefined : undefined, autoAssign: mode === 'auto',
-    };
-    upsert<Task>('tasks', t);
-    setText('');
-    setSaved(title);
-    setTimeout(() => setSaved(''), 2500);
-  };
+  const features = useFeatures();
 
   // Bloques de tareas de esta semana, desde hoy, por día.
   const byDay = useMemo(() => {
@@ -88,29 +68,11 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Semana siguiente"><Icon name="right" size={18} /></button>
         </div>
       </div>
-      <section className="card p-4">
-        <h2 className="text-xl font-bold mb-2">Apuntar una tarea{isThisWeek ? '' : ' para esa semana'}</h2>
-        <div className="flex gap-2">
-          <input id="task-quick" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Limpiar el baño, poner lavadora…" />
-          <button className="btn btn-primary !px-3.5" disabled={!text.trim()} onClick={add} aria-label="Añadir tarea"><Icon name="plus" size={20} /></button>
-        </div>
-        <div className="mt-3">
-          <Segmented value={mode} onChange={setMode} options={[
-            { value: 'none', label: 'Sin asignar' },
-            { value: 'auto', label: 'Quien esté libre' },
-            ...(meId ? [{ value: 'me' as const, label: 'Para mí' }] : []),
-          ]} />
-        </div>
-        <div className="flex gap-1.5 flex-wrap">
-          {[15, 30, 45, 60, 90].map((m) => <button key={m} className="chip text-sm" aria-pressed={dur === m} onClick={() => setDur(m)}>{m} min</button>)}
-        </div>
-        <div className="flex items-center justify-between mt-3 min-h-6">
-          <span className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>{saved && `«${saved}» apuntada`}</span>
-          <button className="text-sm underline muted" onClick={() => ui.openEntry({ kind: 'task', title: text.trim() || undefined, date: isThisWeek ? undefined : weekStart, weekOnly: true })}>Más opciones</button>
-        </div>
-      </section>
+      <button className="btn btn-primary w-full" onClick={() => ui.openAdd({ kind: 'task', date: isThisWeek ? undefined : weekStart, weekOnly: true })}>
+        <Icon name="plus" size={18} /> Añadir tarea
+      </button>
 
-      <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} />
+      {features.goals && <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} />}
     </div>
     <div className="flex flex-col gap-4 min-w-0">
 

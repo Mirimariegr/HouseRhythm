@@ -21,6 +21,8 @@ export interface EntryRequest {
 
 export interface Ui {
   openEntry: (req: EntryRequest) => void;
+  /** La única puerta para añadir: organizador + «Añadirlo yo» (con req, el formulario sale ya orientado). */
+  openAdd: (req?: EntryRequest) => void;
   openBlock: (b: ScheduledBlock) => void;
   openMember: (m?: Member) => void;
   openTemplate: (t?: Template) => void;

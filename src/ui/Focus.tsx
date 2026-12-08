@@ -4,6 +4,7 @@ import { progressFor } from '../core/checklist';
 import { sourceOf } from './blockInfo';
 import { toggleTaskDone } from './doneToggle';
 import { useUi } from './ctx';
+import { useFeatures } from './features';
 
 /** Sesión de foco: «Empezar» un bloque con cuenta atrás y aviso a falta de 5 minutos. */
 export interface FocusSession {
@@ -171,7 +172,9 @@ export function FocusOverlay({ data, plan }: { data: HouseData; plan: { days: { 
 /** Botón «Empezar»: arranca el foco hasta el final del bloque. */
 export function StartButton({ data, block, nowMin, className = '' }: { data: HouseData; block: ScheduledBlock; nowMin: number; className?: string }) {
   const s = useFocus();
+  const on = useFeatures().focus;
   const running = s?.blockId === block.id;
+  if (!on) return null;
   const minutes = block.start <= nowMin ? block.end - nowMin : block.end - block.start;
   return (
     <button className={`btn btn-primary ${className}`} disabled={running}

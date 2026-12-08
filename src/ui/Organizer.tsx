@@ -179,7 +179,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
       {msgs.length === 0 && stage?.intro}
       {msgs.length === 0 && !stage && (
         <div>
-          <p className="muted mb-3">Cuéntame qué hay que organizar y te propongo bloques para la agenda. Tú eliges cuáles añadir: yo no puedo borrar ni cambiar nada.</p>
+          <p className="muted mb-3">Cuéntame qué hay que organizar y te propongo añadir, mover o quitar cosas. Nada cambia hasta que tú lo confirmas, y todo se puede deshacer.</p>
           <div className="flex flex-col gap-2">
             {IDEAS.map((i) => (
               <button key={i} className="panel px-3 py-2.5 text-left text-sm" onClick={() => send(i)}>{i}</button>
@@ -245,6 +245,12 @@ function Answer({ reply, data, today, meId, name, byId, onClose }: {
       const item = twin ? { ...c.item, id: twin.id, createdBy: twin.createdBy } : c.item;
       const coll = c.coll as CollectionName;
       const prev = (data[coll] as { id: string }[]).find((x) => x.id === item.id);
+      if (c.del) {
+        remove(coll, item.id);
+        changed++;
+        undo.push(() => upsert(coll, item));
+        return;
+      }
       upsert(coll, item);
       if (prev) { changed++; undo.push(() => upsert(coll, prev)); } else undo.push(() => remove(coll, item.id));
       const d = 'date' in item ? (item as { date?: string }).date : undefined;
@@ -282,11 +288,11 @@ function Answer({ reply, data, today, meId, name, byId, onClose }: {
                     )}
                     {m && <Avatar member={m} size={30} />}
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{isChange && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.changeId || twin ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.changeId || twin ? 'var(--warn)' : 'var(--brand)' }}>{b.changeId || twin ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
+                      <span className="block font-semibold">{isChange && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.remove ? 'var(--conflict-bg)' : b.changeId || twin ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.remove ? 'var(--conflict)' : b.changeId || twin ? 'var(--warn)' : 'var(--brand)' }}>{b.remove && b.changeId ? 'Quitar' : b.changeId || twin ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
                       <span className="block text-xs muted">{S.kinds[b.kind]} · {b.changeId ? describeChange(b, data) : `${name(b.memberId)} · ${describe(b, name)}`}</span>
                       {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
                       {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
-                      {applied && <span className="block text-xs font-semibold mt-1" style={{ color: 'var(--brand)' }}>{isChange ? '✓ Cambiado' : '✓ Añadido'}</span>}
+                      {applied && <span className="block text-xs font-semibold mt-1" style={{ color: 'var(--brand)' }}>{b.remove && b.changeId ? '✓ Quitado' : isChange ? '✓ Cambiado' : '✓ Añadido'}</span>}
                       {!c.ok && <span className="block text-xs conflict font-semibold mt-1">No se puede añadir: {c.error}</span>}
                     </span>
                   </label>

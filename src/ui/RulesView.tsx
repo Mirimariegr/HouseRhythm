@@ -109,7 +109,7 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
               </ConfirmButton>
             </div>
           ) : (
-            <button className="btn btn-primary" onClick={() => ui.openEntry({ kind: tab === 'task' ? 'task' : 'commitment' })}>+ {tab === 'task' ? 'Añadir tarea' : 'Añadir horario fijo'}</button>
+            <button className="btn btn-primary" onClick={() => ui.openAdd({ kind: tab === 'task' ? 'task' : 'commitment' })}>+ {tab === 'task' ? 'Añadir tarea' : 'Añadir horario fijo'}</button>
           )}
         </div>
       )}

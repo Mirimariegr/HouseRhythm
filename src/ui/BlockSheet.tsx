@@ -13,6 +13,7 @@ import { acceptBlock } from './accept';
 import { HowItWent } from './HowItWent';
 import { ChecklistPanel, LinkedListPanel, LinkedTripPanel, NotesPanel } from './NotesPanel';
 import { sourceOf } from './blockInfo';
+import { useFeatures } from './features';
 
 function creatorLine(data: HouseData, b: ScheduledBlock) {
   const src = sourceOf(data, b);
@@ -33,6 +34,7 @@ export function BlockSheet({ block, data, meId, onClose }: { block: ScheduledBlo
 
 function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; meId: string | null; onClose: () => void }) {
   const ui = useUi();
+  const features = useFeatures();
   const { byId, carers } = useMembers(data);
   const [mode, setMode] = useState<'none' | 'reassign' | 'move'>('none');
   const [ns, setNs] = useState(fmt(b.start));
@@ -69,11 +71,11 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
         <div className={`card p-3 text-sm font-semibold ${b.severity === 'conflict' ? 'conflict conflict-bg' : 'warn warn-bg'}`}>⚠️ {b.warning}</div>
       )}
 
-      {b.level !== 'travel' && !(b.sourceType === 'task') && (b.date < nowIn(data.household.timezone).date || (b.date === nowIn(data.household.timezone).date && b.start <= nowIn(data.household.timezone).min)) && (
+      {features.howItWent && b.level !== 'travel' && !(b.sourceType === 'task') && (b.date < nowIn(data.household.timezone).date || (b.date === nowIn(data.household.timezone).date && b.start <= nowIn(data.household.timezone).min)) && (
         <HowItWent data={data} b={b} />
       )}
-      <LinkedTripPanel data={data} block={b} />
-      <LinkedListPanel data={data} block={b} />
+      {features.shop && <LinkedTripPanel data={data} block={b} />}
+      {features.shop && <LinkedListPanel data={data} block={b} />}
       <NotesPanel data={data} block={b} meId={meId} />
       <ChecklistPanel data={data} block={b} onEdit={onClose} />
 

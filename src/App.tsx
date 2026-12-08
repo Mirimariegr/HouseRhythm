@@ -8,6 +8,7 @@ import { dismiss, dismissedFor, hideToast, setMe, upsert, useApp } from './store
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { FocusOverlay } from './ui/Focus';
+import { useFeatures } from './ui/features';
 import { Avatar, Segmented, Sheet } from './ui/controls';
 import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
@@ -93,7 +94,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
     for (const c of moveBlock(dataRef.current, b, date, start, scope, end)) upsert(c.coll, c.item);
   };
   // «Añadir»: directo al organizador, con «Añadirlo yo» y «Marcar ausencia» a un toque.
-  const openAdd = () => {
+  const [addReq, setAddReq] = useState<EntryRequest | undefined>();
+  const openAdd = (req?: EntryRequest) => {
+    setAddReq(req);
     setOrgInitial(undefined);
     setOrgWeek(undefined);
     setOrgLabel(undefined);
@@ -104,7 +107,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
     setOrgOpen(false);
     setChooser(false);
     if (data.members.length === 0) return setMemberSheet({ open: true });
-    setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined });
+    setEntry(addReq ?? { date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined });
   };
   const mode = useApp().mode;
   const people = useMemo(() => data.members.filter((m) => m.kind === 'person').sort((a, b) => a.order - b.order), [data.members]);
@@ -114,6 +117,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const orgPlan = useWeekPlan(data, orgWeek ?? startOf(clock.date), clock.date);
   const appState = useApp();
   const toast = appState.toast;
+  const features = useFeatures();
   const news = useMemo(() => (meId ? newsFor(data, meId, dismissedFor(meId)) : []), [data, meId, appState]);
 
   const ui: Ui = useMemo(() => ({
@@ -136,6 +140,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
     },
     openSetup: () => setSetupOpen(true),
     openAbsence: (id) => { setChooser(false); setAbsence({ open: true, memberId: id }); },
+    openAdd: (req) => openAdd(req),
     openOrganizer: (message, ws, label) => {
       setOrgAdd(false);
       setOrgWeek(ws);
@@ -172,9 +177,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <Logo size={32} />
           <span className="font-bold truncate">{data.household.name}</span>
         </div>
-        <button className="btn btn-primary mb-2" onClick={openAdd}><Icon name="plus" size={18} /> Añadir</button>
+        <button className="btn btn-primary mb-2" onClick={() => openAdd()}><Icon name="plus" size={18} /> Añadir</button>
         <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
-        {SIDE.map((t) => {
+        {SIDE.filter((t) => features.shop || t.id !== 'shop').map((t) => {
           const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
           return (
             <button key={t.label} data-tour={t.more ? undefined : `nav-${t.id}`} aria-current={on ? 'page' : undefined}
@@ -239,7 +244,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             className="lg:hidden fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
             style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
-            onClick={openAdd}
+            onClick={() => openAdd()}
           >
             <Icon name="plus" size={28} strokeWidth={2.2} />
           </button>
@@ -256,7 +261,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         )}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
           <div className="max-w-xl mx-auto grid grid-cols-5 px-1">
-            {TABS.map((t) => {
+            {TABS.filter((t) => features.shop || t.id !== 'shop').map((t) => {
               const on = tab === t.id;
               return (
                 <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined}

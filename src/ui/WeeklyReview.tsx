@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DayPlan } from '../core/model';
-import { addDays, fmt, startOfWeek } from '../core/time';
+import { addDays, fmt, startOfWeek, weekday } from '../core/time';
 import { shortDate } from '../i18n';
 import { useUi } from './ctx';
 import { Icon } from './icons';
@@ -10,13 +10,29 @@ export const REVIEW_RE = /(organiza|revisa|planifica|prepara).*semana/i;
 const KEY = 'houserhythm:review-done';
 
 /** Cuando llega la hora del plan de organizar la semana: botón directo al organizador con la semana siguiente. */
-export function WeeklyReview({ day, today, nowMin }: { day: DayPlan; today: string; nowMin: number }) {
+/** Hora del aviso de organizar la semana: el plan de revisión si existe; si no, el domingo a las 17:00. */
+export function reviewTime(day: DayPlan): { start: number; title: string } | undefined {
+  const b = day.blocks.find((x) => REVIEW_RE.test(x.title));
+  if (b) return { start: b.start, title: b.title };
+  if (weekday(day.date) === 0) return { start: REVIEW_DEFAULT_MIN, title: 'Organizar la semana que viene' };
+  return undefined;
+}
+export const REVIEW_DEFAULT_MIN = 17 * 60;
+
+export function weeklyDue(day: DayPlan, today: string, nowMin: number): boolean {
+  const r = reviewTime(day);
+  let done = false;
+  try { done = localStorage.getItem(KEY) === today; } catch { /* sin almacenamiento */ }
+  return !!r && !done && day.date === today && nowMin >= r.start;
+}
+
+export function WeeklyReview({ day, today, nowMin, onDone }: { day: DayPlan; today: string; nowMin: number; onDone?: () => void }) {
   const ui = useUi();
   const [done, setDone] = useState(() => { try { return localStorage.getItem(KEY) === today; } catch { return false; } });
-  const b = day.blocks.find((x) => REVIEW_RE.test(x.title));
+  const b = reviewTime(day);
   if (!b || done || nowMin < b.start) return null;
   const next = addDays(startOfWeek(today), 7);
-  const close = () => { try { localStorage.setItem(KEY, today); } catch { /* sin almacenamiento */ } setDone(true); };
+  const close = () => { try { localStorage.setItem(KEY, today); } catch { /* sin almacenamiento */ } setDone(true); onDone?.(); };
   return (
     <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}>
       <div className="flex items-start justify-between gap-2">

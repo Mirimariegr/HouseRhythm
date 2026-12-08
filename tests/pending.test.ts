@@ -69,3 +69,25 @@ describe('tarea nueva del organizador con hora', () => {
     expect(r2.ok && r2.item).toMatchObject({ windowStart: '08:00', windowEnd: '21:00' });
   });
 });
+
+describe('el organizador propone quitar', () => {
+  const data = {
+    household: { id: 'h' }, members: [], exceptions: [],
+    commitments: [{ id: 'c', householdId: 'h', memberId: 'mi', title: 'Gym', date: '2026-12-01', start: '18:00', end: '19:00', repeatWeekly: true, travelBefore: 0, travelAfter: 0 }],
+    routines: [{ id: 'r', householdId: 'h', memberId: 'p', title: 'Paseo', start: '12:00', end: '12:30', weekdays: [], needsCare: true }],
+    tasks: [{ id: 't', householdId: 'h', title: 'Baño', durationMin: 30, windowStart: '08:00', windowEnd: '20:00', done: false }],
+  } as unknown as import('../src/core/model').HouseData;
+  const base = { memberId: 'mi', title: '', icon: null, start: null, end: null, weekdays: [], repeatWeekly: false, durationMin: null, withId: null, travelBefore: 0, travelAfter: 0, firstStep: null, taskId: null, reason: '', remove: true };
+  it('un día de algo que se repite: solo ese día', () => {
+    const c = proposalToItem({ ...base, kind: 'commitment', changeId: 'c', date: '2026-12-08' }, data, '2026-12-08');
+    expect(c.ok && !c.del && c.coll === 'commitments' && (c.item as { skipDates?: string[] }).skipDates).toEqual(['2026-12-08']);
+    const r = proposalToItem({ ...base, kind: 'routine', changeId: 'r', date: '2026-12-09' }, data, '2026-12-08');
+    expect(r.ok && r.item).toMatchObject({ action: 'skip', routineId: 'r', date: '2026-12-09' });
+  });
+  it('del todo: se borra', () => {
+    const t = proposalToItem({ ...base, kind: 'task', changeId: 't', date: null }, data, '2026-12-08');
+    expect(t.ok && t.del && t.item.id).toBe('t');
+    const c = proposalToItem({ ...base, kind: 'commitment', changeId: 'c', date: null }, data, '2026-12-08');
+    expect(c.ok && c.del).toBe(true);
+  });
+});

@@ -11,7 +11,9 @@ const visibleFor = (blocks: ScheduledBlock[], ids: Set<string> | null) =>
   ids ? blocks.filter((b) => ids.has(b.memberId) || (!!b.caregiverId && ids.has(b.caregiverId))) : blocks;
 
 /** Semana: una columna por día. Arrastra bloques a otra hora o a otro día. */
-export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onPickDay, onExternalDrop, tall }: {
+export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDrop, onPickDay, onExternalDrop, tall, hidePets }: {
+  /** Vista compacta: sin las rutinas de las mascotas (salvo si hay un problema). */
+  hidePets?: boolean;
   onExternalDrop?: (t: ExternalTask, col: GridColumn, start: number) => void;
   tall?: boolean;
   plan: WeekPlan; data: HouseData; filter: string[]; byId: Map<string, Member>; today: string; nowMin: number;
@@ -33,13 +35,15 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
       </button>
     ),
     blocked: viewer ? awayLabel(data.members.find((m) => m.id === viewer), d.date) : undefined,
-    items: visibleFor(d.blocks, ids).filter((b) => b.level !== 'travel').map((b) => {
+    items: visibleFor(d.blocks, ids).filter((b) => b.level !== 'travel')
+      .filter((b) => !hidePets || b.sourceType !== 'routine' || byId.get(b.memberId)?.kind !== 'pet' || b.severity === 'conflict' || (ids?.has(b.memberId) && filter.length === 1))
+      .map((b) => {
       const caring = !!viewer && b.caregiverId === viewer && b.memberId !== viewer;
       const owner = byId.get(b.memberId);
       return { b, caring, color: owner?.color ?? '#888', sub: b.caregiverId ? `con ${byId.get(caring ? b.memberId : b.caregiverId)?.name}` : owner?.name, draggable: canMove(data, b) };
     }),
   }));
-  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} tall={tall}
+  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} tall={tall} wrap
     hint="Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero." />;
 }
 

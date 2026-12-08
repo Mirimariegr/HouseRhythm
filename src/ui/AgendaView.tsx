@@ -39,6 +39,8 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
   const { sorted, byId, people } = useMembers(data);
   const wide = useWide();
   const [mode, setMode] = useState<'day' | 'week' | 'month'>(() => (window.matchMedia?.('(min-width: 1024px)').matches ? 'week' : 'day'));
+  const [hidePets, setHidePetsState] = useState(() => { try { return localStorage.getItem('houserhythm:hidePets') === '1'; } catch { return false; } });
+  const setHidePets = (v: boolean) => { setHidePetsState(v); try { localStorage.setItem('houserhythm:hidePets', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const [assignAt, setAssignAt] = useState<{ date: string; start: number } | undefined>();
   const [dayView, setDayView] = useState<'grid' | 'list'>(() => {
     try { return (localStorage.getItem('houserhythm:dayview') as 'grid' | 'list') ?? 'grid'; } catch { return 'grid'; }
@@ -228,7 +230,14 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       )}
 
       {mode === 'week' ? (
-        <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
+        <>
+          {data.members.some((m) => m.kind === 'pet') && (
+            <button className="chip text-sm !min-h-8 self-start" aria-pressed={hidePets} onClick={() => setHidePets(!hidePets)}>
+              🐾 {hidePets ? 'Rutinas de mascotas ocultas' : 'Ocultar rutinas de mascotas'}
+            </button>
+          )}
+          <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} />
+        </>
       ) : mode === 'month' ? (
         <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
       ) : dayView === 'grid' ? (
@@ -237,10 +246,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>
           <p className="muted text-sm mb-4">No hay nada apuntado{single ? ` para ${byId.get(single)?.name}` : ''}.</p>
-          <div className="flex flex-col gap-2 max-w-xs mx-auto">
-            <button className="btn btn-primary" onClick={() => ui.openOrganizer()}><Icon name="chat" size={18} /> Pedírselo al organizador</button>
-            <button className="btn btn-ghost" onClick={() => ui.openEntry({ date: day.date, memberId: single })}><Icon name="edit" size={18} /> Añadirlo yo</button>
-          </div>
+          <button className="btn btn-primary" onClick={() => ui.openAdd({ date: day.date, memberId: single })}><Icon name="plus" size={18} /> Añadir</button>
         </div>
       ) : (
         <ul className="flex flex-col">

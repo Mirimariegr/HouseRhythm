@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CheckItem, Commitment, HouseData, Note, Routine, ScheduledBlock, ShoppingList, Task } from '../core/model';
 import { uid } from '../core/ids';
 import { itemsFor, modeOf, newItem, toggleItem } from '../core/checklist';
+import { useFeatures } from './features';
 import { upsert, removeMany } from '../store';
 import { Avatar, Toggle } from './controls';
 import { Icon } from './icons';
@@ -68,7 +69,9 @@ export function ChecklistPanel({ data, block, onEdit }: { data: HouseData; block
   const src = sourceOf(data, block) as Commitment | Routine | Task | undefined;
   const [text, setText] = useState('');
   const [openList, setOpenList] = useState(false);
+  const features = useFeatures();
   if (!src) return null;
+  if (!features.checklist && (src.checklist ?? []).length === 0) return null;
   const coll = block.sourceType === 'commitment' ? 'commitments' : block.sourceType === 'routine' ? 'routines' : 'tasks';
   const date = block.occurrence ?? block.date;
   const mode = modeOf(src);

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CheckItem, ChecklistMode, Commitment, HouseData, Member, Routine, Task, Template } from '../core/model';
 import { uid } from '../core/ids';
+import { useFeatures } from './features';
 import { ACTIVITY_ICONS, defaultIcon } from '../core/library';
 import { firstOnOrAfter, fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
 import { buildWeek } from '../core/planner/buildWeek';
@@ -94,9 +95,24 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
 
 export function EntrySheet({ req, data, onClose, defaultDate }: { req: EntryRequest | null; data: HouseData; onClose: () => void; defaultDate: string }) {
   const editing = !!req?.editId;
+  const dirty = useRef(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { dirty.current = false; setAsking(false); }, [req]);
+  // Cerrar con datos a medio rellenar: preguntar antes de perderlos.
+  const tryClose = useCallback(() => { if (dirty.current) setAsking(true); else onClose(); }, [onClose]);
   return (
-    <Sheet open={!!req} onClose={onClose} title={editing ? S.edit : 'Añadir'}>
-      {req && <Form key={JSON.stringify(req)} req={req} data={data} defaultDate={defaultDate} onDone={onClose} />}
+    <Sheet open={!!req} onClose={tryClose} title={editing ? S.edit : 'Añadir'}>
+      {req && <Form key={JSON.stringify(req)} req={req} data={data} defaultDate={defaultDate} onDone={() => { dirty.current = false; onClose(); }} onDirty={(v) => { dirty.current = v; }} />}
+      {asking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(12, 17, 15, 0.45)' }} role="alertdialog" aria-modal="true" aria-label="¿Descartar cambios?">
+          <div className="card p-5 w-full max-w-sm flex flex-col gap-3">
+            <p className="display text-xl font-bold">¿Descartar cambios?</p>
+            <p className="text-sm muted">Has empezado a rellenar esto. Si cierras, se pierde.</p>
+            <button className="btn btn-primary" autoFocus onClick={() => setAsking(false)}>Seguir editando</button>
+            <button className="btn btn-ghost conflict" onClick={() => { setAsking(false); dirty.current = false; onClose(); }}>Descartar</button>
+          </div>
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -119,11 +135,14 @@ function templatePatch(tp: Template, d: Draft, data: HouseData): Partial<Draft> 
 
 const DURATIONS: [number, string][] = [[30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h']];
 
-function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: HouseData; defaultDate: string; onDone: () => void }) {
+function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; data: HouseData; defaultDate: string; onDone: () => void; onDirty?: (dirty: boolean) => void }) {
   const { sorted, byId, carers } = useMembers(data);
   const [confirmDup, setConfirmDup] = useState(false);
   const [pin, setPin] = useState<{ date: string; start: string; end: string; doer: string } | null>(null);
+  const features = useFeatures();
   const [d, setD] = useState<Draft>(() => fromRequest(req, data, defaultDate));
+  const [initial] = useState(() => JSON.stringify(d));
+  useEffect(() => { onDirty?.(JSON.stringify(d) !== initial); }, [d, initial, onDirty]);
   const [error, setError] = useState('');
   const set = (p: Partial<Draft>) => {
     setError('');
@@ -431,8 +450,8 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
         <TaskSuggestion data={data} draft={d} editId={req.editId} pin={pin} setPin={setPin} />
       )}
 
-      <ChecklistEditor items={d.checklist} mode={d.checklistMode} repeating={isTask ? d.repeatWeekdays.length > 0 : d.repeat !== 'once'}
-        onChange={(checklist, checklistMode) => set({ checklist, checklistMode })} />
+      {(features.checklist || d.checklist.length > 0) && <ChecklistEditor items={d.checklist} mode={d.checklistMode} repeating={isTask ? d.repeatWeekdays.length > 0 : d.repeat !== 'once'}
+        onChange={(checklist, checklistMode) => set({ checklist, checklistMode })} />}
 
       {/* 4. Más opciones */}
       <details className="panel px-3 py-2 mb-3">
