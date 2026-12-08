@@ -12,6 +12,7 @@ import { acceptBlock } from './accept';
 import { Icon } from './icons';
 import { AssignSheet } from './WeekTools';
 import { GoalsCard } from './Goals';
+import { RulesView } from './RulesView';
 import { pendingLabel, WaitingForOthers } from './Pending';
 
 type Mode = 'none' | 'auto' | 'me';
@@ -248,6 +249,10 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           </ul>
         </details>
       )}
+      <details className="panel p-3">
+        <summary className="font-semibold cursor-pointer">Todas las tareas · editar o borrar varias</summary>
+        <div className="mt-3"><RulesView data={data} only="task" /></div>
+      </details>
     </div>
       <AssignSheet taskId={assign} onClose={() => setAssign(null)} data={data} date={today} />
     </div>

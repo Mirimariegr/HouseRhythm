@@ -135,11 +135,20 @@ export function MemberPicker({ members, value, onChange, allowNone, noneLabel }:
 export function IconPicker({ value, options, onChange }: { value?: string; options: string[]; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-wrap gap-1.5">
+      {value && !options.includes(value) && (
+        <button type="button" aria-pressed className="chip !px-0 w-10 justify-center text-lg">{value}</button>
+      )}
       {options.map((i) => (
         <button type="button" key={i} aria-pressed={value === i} onClick={() => onChange(i)} className="chip !px-0 w-10 justify-center text-lg">
           {i}
         </button>
       ))}
+      <input aria-label="Otro emoji" placeholder="Otro 🙂" className="chip w-24 text-center text-base" inputMode="text"
+        onChange={(e) => {
+          const seg = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(e.target.value)].map((x) => x.segment) : [...e.target.value];
+          const emoji = seg.reverse().find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
+          if (emoji) { onChange(emoji); e.target.value = ''; }
+        }} />
     </div>
   );
 }

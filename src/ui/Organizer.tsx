@@ -9,7 +9,7 @@ import { S, shortDate } from '../i18n';
 import { supabase } from '../data/supabaseClient';
 import { upsert } from '../store';
 import { Avatar, Sheet } from './controls';
-import { useMembers } from './ctx';
+import { useMembers, useUi } from './ctx';
 import { Icon } from './icons';
 
 type Msg = { role: 'user' | 'assistant'; text: string; sent?: string; reply?: OrganizerReply };
@@ -88,11 +88,20 @@ function describe(p: ProposedBlock, name: (id?: string | null) => string | undef
   return `${p.date ? shortDate(p.date) : '?'} · ${p.start}–${p.end}${p.repeatWeekly ? ' · cada semana' : ''}${who}`;
 }
 
-export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId, initial, initialLabel }: {
+export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId, initial, initialLabel, onManual }: {
   open: boolean; onClose: () => void; data: HouseData; plan: WeekPlan; today: string; nowMin: number; meId: string | null; initial?: string; initialLabel?: string;
+  /** Viene de «Añadir»: enlaces para hacerlo a mano o marcar una ausencia. */
+  onManual?: () => void;
 }) {
+  const ui = useUi();
   return (
-    <Sheet open={open} onClose={onClose} title="Organizador" wide>
+    <Sheet open={open} onClose={onClose} title={onManual ? 'Añadir' : 'Organizador'} wide>
+      {open && onManual && (
+        <div className="flex gap-2 mb-3">
+          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={onManual}><Icon name="edit" size={16} /> Añadirlo yo</button>
+          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.openAbsence(); }}>✈️ Marcar ausencia</button>
+        </div>
+      )}
       {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} initialLabel={initialLabel} />}
     </Sheet>
   );

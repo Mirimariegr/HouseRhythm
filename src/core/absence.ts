@@ -12,13 +12,13 @@ export interface Coverage {
 }
 
 /** Qué queda sin cubrir entre dos fechas (máximo 5 semanas), desde hoy. */
-export function coverageBetween(data: HouseData, from: DateStr, to: DateStr, today: DateStr): Coverage {
+export function coverageBetween(data: HouseData, from: DateStr, to: DateStr, today: DateStr, nowMin?: number): Coverage {
   const start = from < today ? today : from;
   const out: Coverage = { uncovered: [], pauses: [], unplaced: [] };
   if (to < start) return out;
   let ws = startOfWeek(start);
   for (let i = 0; i < 5 && ws <= to; i++, ws = addDays(ws, 7)) {
-    const plan = buildWeek({ ...data, weekStart: ws, today });
+    const plan = buildWeek({ ...data, weekStart: ws, today, nowMin });
     for (const d of plan.days) {
       if (d.date < start || d.date > to) continue;
       for (const b of d.blocks) {

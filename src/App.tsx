@@ -83,6 +83,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [absence, setAbsence] = useState<{ open: boolean; memberId?: string }>({ open: false });
   const [orgWeek, setOrgWeek] = useState<string | undefined>();
   const [orgLabel, setOrgLabel] = useState<string | undefined>();
+  const [orgAdd, setOrgAdd] = useState(false);
   const [tripId, setTripId] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number } | null>(null);
   const dataRef = useRef(data);
@@ -90,7 +91,16 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const applyMove = (b: ScheduledBlock, date: string, start: number, scope: Scope, end?: number) => {
     for (const c of moveBlock(dataRef.current, b, date, start, scope, end)) upsert(c.coll, c.item);
   };
+  // «Añadir»: directo al organizador, con «Añadirlo yo» y «Marcar ausencia» a un toque.
+  const openAdd = () => {
+    setOrgInitial(undefined);
+    setOrgWeek(undefined);
+    setOrgLabel(undefined);
+    setOrgAdd(true);
+    setOrgOpen(true);
+  };
   const openManual = () => {
+    setOrgOpen(false);
     setChooser(false);
     if (data.members.length === 0) return setMemberSheet({ open: true });
     setEntry({ date: tab === 'agenda' ? date : clock.date, memberId: tab === 'agenda' && filter.length === 1 ? filter[0] : undefined });
@@ -126,6 +136,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
     openSetup: () => setSetupOpen(true),
     openAbsence: (id) => { setChooser(false); setAbsence({ open: true, memberId: id }); },
     openOrganizer: (message, ws, label) => {
+      setOrgAdd(false);
       setOrgWeek(ws);
       setOrgLabel(label);
       setOrgInitial(message);
@@ -160,7 +171,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <Logo size={32} />
           <span className="font-bold truncate">{data.household.name}</span>
         </div>
-        <button className="btn btn-primary mb-2" onClick={() => setChooser(true)}><Icon name="plus" size={18} /> Añadir</button>
+        <button className="btn btn-primary mb-2" onClick={openAdd}><Icon name="plus" size={18} /> Añadir</button>
         <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
         {SIDE.map((t) => {
           const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
@@ -227,7 +238,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             className="lg:hidden fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
             style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
-            onClick={() => setChooser(true)}
+            onClick={openAdd}
           >
             <Icon name="plus" size={28} strokeWidth={2.2} />
           </button>
@@ -308,7 +319,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <TripSheet tripId={tripId} data={data} today={clock.date} meId={meId} onClose={() => setTripId(null)} />
       <SetupGuide open={setupOpen} onClose={() => setSetupOpen(false)} data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <AbsenceSheet open={absence.open} memberId={absence.memberId} onClose={() => setAbsence({ open: false })} data={data} today={clock.date} />
-      <OrganizerSheet open={orgOpen} initial={orgInitial} initialLabel={orgLabel} onClose={() => { setOrgOpen(false); setOrgInitial(undefined); setOrgWeek(undefined); }} data={data} plan={orgWeek ? orgPlan : tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
+      <OrganizerSheet open={orgOpen} initial={orgInitial} initialLabel={orgLabel} onManual={orgAdd ? openManual : undefined} onClose={() => { setOrgOpen(false); setOrgAdd(false); setOrgInitial(undefined); setOrgWeek(undefined); }} data={data} plan={orgWeek ? orgPlan : tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
         <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
         <div className="flex flex-col gap-2">

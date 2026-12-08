@@ -45,7 +45,7 @@ export function newHousehold(name: string): Household {
 export const MEMBER_COLORS = ['#8e5bb5', '#3d7ea6', '#d49a2a', '#2f8f83', '#c8553d', '#c2577f', '#7a9e3b', '#5b6b7a'];
 export const PERSON_EMOJIS = ['👩', '👨', '🧑', '👧', '👦', '👵', '👴', '🧔', '👩‍🦱', '👨‍🦰'];
 export const PET_EMOJIS = ['🐶', '🐕', '🐩', '🐱', '🐈', '🐰', '🐹', '🐦', '🐢', '🐠'];
-export const ACTIVITY_ICONS = ['💼', '🩺', '📚', '🦮', '🥣', '🌿', '🤍', '🎾', '🐱', '🏡', '🌙', '🍳', '📖', '🛒', '🧽', '🧺', '🛁', '💻', '🎤', '🇬🇧', '🏋️', '🚗', '📞', '👥', '🏥', '💊', '✨'];
+export const ACTIVITY_ICONS = ['💼', '🩺', '📚', '🦮', '🥣', '🌿', '🤍', '🎾', '🐱', '🏡', '🌙', '🍳', '📖', '🛒', '🧽', '🧺', '🛁', '💻', '🎤', '🇬🇧', '🏋️', '🚗', '📞', '👥', '🏥', '💊', '✨', '🏃', '🇳🇴', '☕', '🧘', '🚴', '🏊', '🎵', '🎄', '🎉', '✈️', '🐕', '🧒', '🍽️', '📝'];
 
 export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
   { id: 'trabajo', label: 'Trabajo', icon: '💼' },

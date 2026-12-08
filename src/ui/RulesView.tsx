@@ -12,10 +12,12 @@ import { NumberInput } from './NumberInput';
 
 type Tab = 'fixed' | 'task' | 'library';
 
-export function RulesView({ data }: { data: HouseData }) {
+/** Planes (biblioteca y horario fijo). Con only="task", la lista de todas las tareas (se usa dentro de Tareas). */
+export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
   const ui = useUi();
   const { sorted, byId } = useMembers(data);
-  const [tab, setTab] = useState<Tab>('fixed');
+  const [tabState, setTab] = useState<Tab>('fixed');
+  const tab = only ?? tabState;
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Map<string, 'commitment' | 'routine' | 'task'>>(new Map());
   const toggleSel = (id: string, kind: 'commitment' | 'routine' | 'task') => setSel((m) => { const n = new Map(m); if (n.has(id)) n.delete(id); else n.set(id, kind); return n; });
@@ -32,9 +34,11 @@ export function RulesView({ data }: { data: HouseData }) {
 
   return (
     <div>
-      <Segmented value={tab} onChange={(t) => { setTab(t); setSel(new Map()); setSelecting(false); }} options={[
-        { value: 'library', label: 'Biblioteca' }, { value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tareas' },
-      ]} />
+      {!only && (
+        <Segmented value={tab} onChange={(t) => { setTab(t); setSel(new Map()); setSelecting(false); }} options={[
+          { value: 'library', label: 'Biblioteca' }, { value: 'fixed', label: 'Horario fijo' },
+        ]} />
+      )}
 
       {tab === 'library' ? (
         <div className="flex flex-col gap-2">

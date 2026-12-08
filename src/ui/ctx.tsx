@@ -70,7 +70,10 @@ export function useWide() {
 }
 
 export function useWeekPlan(data: HouseData, weekStart: string, today: string) {
-  return useMemo(() => buildWeek({ ...data, weekStart, today }), [data, weekStart, today]);
+  // Se recalcula cada 15 min para que las sugerencias de hoy no queden en horas pasadas.
+  const clock = useClock(data.household.timezone);
+  const nowMin = clock.date === today ? Math.ceil(clock.min / 15) * 15 : undefined;
+  return useMemo(() => buildWeek({ ...data, weekStart, today, nowMin }), [data, weekStart, today, nowMin]);
 }
 
 export function useMembers(data: HouseData) {

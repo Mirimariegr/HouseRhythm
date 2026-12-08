@@ -23,7 +23,11 @@ export function placeTasks(
   tasks: Task[],
   weekStart: DateStr,
   today: DateStr,
+  nowMin?: number,
 ): { unplaced: UnplacedTask[]; pending: Task[] } {
+  // Hoy, lo que la app sugiere empieza después de ahora (lo aceptado o hecho se queda donde está).
+  const notBefore = (t: Task, date: DateStr) =>
+    nowMin !== undefined && date === today && !t.accepted && !t.done && !t.doneDates?.includes(date) ? ceilTo(nowMin, 15) : undefined;
   const dates = days.map((d) => d.date);
   const byDate = new Map(days.map((d) => [d.date, d]));
   const dated: Occurrence[] = [];
@@ -54,7 +58,7 @@ export function placeTasks(
   undated.sort((a, b) => rank(a.task) - rank(b.task));
   const unplaced: UnplacedTask[] = [];
   for (const occ of dated) {
-    const left = placeOn(byDate.get(occ.date!)!, plan, household, occ.task, occ.task.durationMin);
+    const left = placeOn(byDate.get(occ.date!)!, plan, household, occ.task, occ.task.durationMin, notBefore(occ.task, occ.date!));
     if (left > 0) unplaced.push({ task: occ.task, date: occ.date!, remainingMin: left });
   }
   const from = today > weekStart ? today : weekStart;
@@ -62,7 +66,7 @@ export function placeTasks(
     let left = occ.task.durationMin;
     for (const d of dates) {
       if (d < from || left <= 0) continue;
-      left = placeOn(byDate.get(d)!, plan, household, occ.task, left);
+      left = placeOn(byDate.get(d)!, plan, household, occ.task, left, notBefore(occ.task, d));
     }
     if (left > 0) unplaced.push({ task: occ.task, remainingMin: left });
   }
@@ -75,7 +79,7 @@ function weekStartOfToday(today: DateStr, dates: DateStr[], weekStart: DateStr):
 }
 
 /** Coloca `minutes` de la tarea en el día. Devuelve los minutos que no han cabido. */
-function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, minutes: number): number {
+function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, minutes: number, notBefore?: number): number {
   const owner = task.memberId ? plan.members.get(task.memberId) : undefined;
   let doers: Member[];
   if (task.assigneeId) {
@@ -90,7 +94,7 @@ function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, m
     );
   }
 
-  const from = toMin(task.windowStart || '08:00');
+  const from = Math.max(toMin(task.windowStart || '08:00'), notBefore ?? 0);
   const to = toMin(task.windowEnd || '21:00');
   const buffer = household.bufferMin ?? 0;
   const done = task.done || !!task.doneDates?.includes(day.date);

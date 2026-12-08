@@ -24,6 +24,8 @@ interface Draft {
   travelBefore: number;
   travelAfter: number;
   interruptible: boolean;
+  /** Hasta cuándo se repite (cursos, clases que terminan). */
+  endDate: string;
   needsCare: boolean;
   caregiverId?: string;
   /** Con quién va: undefined = solo/a, 'auto' = quien esté libre, o id de miembro. */
@@ -55,7 +57,7 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, needsCare: false,
+    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, endDate: '', needsCare: false,
     weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId && !req.weekOnly, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],
@@ -63,10 +65,10 @@ function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): 
   const pet = (id?: string) => data.members.find((m) => m.id === id)?.kind === 'pet';
   if (req.editId) {
     const c = data.commitments.find((x) => x.id === req.editId);
-    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
+    if (c) return { ...base, kind: 'commitment', memberId: c.memberId, title: c.title, icon: c.icon, date: c.date, start: c.start, end: c.end, repeatWeekly: c.repeatWeekly, travelBefore: c.travelBefore, travelAfter: c.travelAfter, interruptible: !!c.interruptible, endDate: c.endDate ?? '', needsCare: !!c.needsCare, caregiverId: c.caregiverId, withId: c.needsCare ? c.caregiverId ?? 'auto' : undefined, fallback: !c.caregiverFixed, templateId: c.templateId, listId: c.listId,
       repeat: !c.repeatWeekly ? 'once' : c.weekdays?.length === 7 ? 'daily' : 'weekly', weekdays: c.weekdays?.length ? c.weekdays : [weekday(c.date)] };
     const r = data.routines.find((x) => x.id === req.editId);
-    if (r) return { ...base, kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId,
+    if (r) return { ...base, endDate: r.validTo ?? '', kind: 'routine', memberId: r.memberId, title: r.title, icon: r.icon, start: r.start, end: r.end, weekdays: r.weekdays, needsCare: r.needsCare, caregiverId: r.preferredCaregiverId, withId: r.needsCare ? r.preferredCaregiverId ?? 'auto' : undefined, fallback: !r.caregiverFixed, listId: r.listId,
       repeat: r.weekdays.length === 0 || r.weekdays.length === 7 ? 'daily' : 'weekly' };
     const t = data.tasks.find((x) => x.id === req.editId);
     if (t) return { ...base, kind: 'task', memberId: t.memberId, title: t.title, icon: t.icon, durationMin: t.durationMin, hasDate: !!t.date, date: t.date ?? base.date, repeatWeekdays: t.repeatWeekdays ?? [], windowStart: t.windowStart, windowEnd: t.windowEnd, splittable: !!t.splittable, firstStep: t.firstStep ?? '', caregiverId: t.assigneeId, listId: t.listId,
@@ -139,6 +141,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
     if (d.kind === 'task' && (!(d.durationMin > 0) || toMin(d.windowEnd) <= toMin(d.windowStart))) return setError('Revisa la duración y la franja.');
 
     if (d.kind !== 'task' && d.repeat === 'weekly' && d.weekdays.length === 0) return setError('Elige qué días se repite.');
+    if (d.kind !== 'task' && d.repeat !== 'once' && d.endDate && d.endDate < d.date) return setError('«Hasta» es antes de «Desde».');
     // Horario fijo → por dentro: una vez o repetido por un adulto = compromiso; repetido de mascota o peque = rutina.
     {
       const own = byId.get(d.memberId ?? '');
@@ -180,6 +183,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       upsert<Commitment>('commitments', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, date: d.date, start: d.start, end: d.end,
         repeatWeekly: d.repeat !== 'once', weekdays: d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : d.repeat === 'weekly' ? d.weekdays : undefined,
+        endDate: d.repeat !== 'once' && d.endDate ? d.endDate : undefined,
         travelBefore: d.travelBefore, travelAfter: d.travelAfter, interruptible: d.interruptible && member?.kind === 'person' && member.canCare ? true : undefined,
         needsCare: care.needsCare, caregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, templateId: d.templateId, listId: d.listId,
       });
@@ -187,6 +191,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       const old = data.routines.find((x) => x.id === id);
       upsert<Routine>('routines', {
         ...old, id, householdId: hid, memberId: care.memberId, title, icon: d.icon, start: d.start, end: d.end,
+        validTo: d.endDate || undefined,
         weekdays: d.repeat === 'daily' ? [] : d.weekdays, needsCare: care.needsCare, preferredCaregiverId: care.caregiverId, caregiverFixed: care.caregiverFixed, listId: d.listId,
       });
     } else {
@@ -243,7 +248,7 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           <summary className="list-none w-12 h-12 rounded-2xl flex items-center justify-center text-2xl cursor-pointer" style={{ background: 'var(--bg-deep)' }} aria-label="Elegir icono">
             {d.icon ?? <Icon name="plus" size={18} />}
           </summary>
-          <div className="absolute z-10 mt-2 w-72 card p-2"><IconPicker value={d.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></div>
+          <div className="absolute z-10 mt-2 w-80 card p-2 max-h-72 overflow-y-auto"><IconPicker value={d.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></div>
         </details>
         <input id="entry-title" className="field !min-h-12 text-[17px] font-semibold" value={d.title} autoFocus={!req.editId}
           onChange={(e) => set({ title: e.target.value })} placeholder={isTask ? '¿Qué hay que hacer?' : '¿Qué es? Gimnasio, médico…'} />
@@ -277,12 +282,19 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       {/* 3. Cuándo */}
       {!isTask ? (
         <section className="panel p-3 mb-3">
-          <Segmented value={d.repeat} onChange={(repeat) => set({ repeat, weekdays: repeat === 'weekly' && d.weekdays.length === 0 ? [weekday(d.date)] : d.weekdays })}
+          <Segmented value={d.repeat} onChange={(repeat) => set({ repeat })}
             options={[{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'daily', label: 'Cada día' }]} />
           {d.repeat === 'weekly' && <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />}
-          <label className="block text-xs font-semibold mt-3">{d.repeat === 'once' ? 'Día' : 'Desde'}
-            <input type="date" className="field mt-1" value={d.date} onChange={(e) => set({ date: e.target.value || d.date })} />
-          </label>
+          <div className={d.repeat === 'once' ? '' : 'grid grid-cols-2 gap-2'}>
+            <label className="block text-xs font-semibold mt-3 min-w-0">{d.repeat === 'once' ? 'Día' : 'Desde'}
+              <input type="date" className="field mt-1" value={d.date} onChange={(e) => set({ date: e.target.value || d.date })} />
+            </label>
+            {d.repeat !== 'once' && (
+              <label className="block text-xs font-semibold mt-3 min-w-0">Hasta <span className="muted font-normal">(opcional)</span>
+                <input type="date" className="field mt-1" value={d.endDate} min={d.date} onChange={(e) => set({ endDate: e.target.value })} />
+              </label>
+            )}
+          </div>
           {d.repeat !== 'once' && (
             <p className="text-sm font-semibold mt-1.5 first-letter:uppercase" style={{ color: 'var(--brand)' }}>
               {d.repeat === 'weekly' && d.weekdays.length === 0 ? 'Marca qué días se repite' : `Empieza el ${dayLabel(firstOnOrAfter(d.date, d.repeat === 'weekly' ? d.weekdays : []))}`}
@@ -368,6 +380,22 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
       {/* Con quién va: a la vista si el miembro necesita compañía */}
       {!isTask && member && needsCompany && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
 
+      {isTask && (
+        <section className="panel p-3 mb-3">
+          <div className="text-xs font-semibold mb-1.5">¿Entre qué horas se puede hacer? <span className="muted font-normal">Si hay que ir a algún sitio, pon su hora de cierre.</span></div>
+          <div className="flex items-center gap-2">
+            <input type="time" className="field mono" aria-label="No antes de" value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
+            <span className="muted text-sm">a</span>
+            <input type="time" className="field mono" aria-label="Hora límite" value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
+          </div>
+          <div className="flex gap-1.5 flex-wrap mt-2">
+            {[['Mañana', '09:00', '14:00'], ['Tarde', '16:00', '20:00'], ['Hasta las 14', '08:00', '14:00'], ['Hasta las 20', '08:00', '20:00'], ['Todo el día', '08:00', '21:00']].map(([l, a, z]) => (
+              <button type="button" key={l} className="chip text-sm" aria-pressed={d.windowStart === a && d.windowEnd === z} onClick={() => set({ windowStart: a, windowEnd: z })}>{l}</button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {isTask && d.title.trim() && d.durationMin > 0 && (
         <TaskSuggestion data={data} draft={d} editId={req.editId} pin={pin} setPin={setPin} />
       )}
@@ -385,10 +413,6 @@ function Form({ req, data, defaultDate, onDone }: { req: EntryRequest; data: Hou
           )}
           {isTask && (
             <>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="No antes de"><input type="time" className="field" value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} /></Field>
-                <Field label="No después de"><input type="time" className="field" value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} /></Field>
-              </div>
               <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
               <Field label="Primer paso" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">
                 <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder="Sacar la tabla y el cuchillo" />
@@ -467,7 +491,12 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
   pin: { date: string; start: string; end: string; doer: string } | null;
   setPin: (p: { date: string; start: string; end: string; doer: string } | null) => void;
 }) {
-  const today = nowIn(data.household.timezone).date;
+  const now = nowIn(data.household.timezone);
+  const today = now.date;
+  const nowMin = Math.ceil(now.min / 15) * 15;
+  const [editing, setEditing] = useState(false);
+  const [pDate, setPDate] = useState('');
+  const [pTime, setPTime] = useState('');
   const sug = useMemo(() => {
     const id = editId ?? '__draft__';
     const recurring = d.repeatWeekdays.length > 0;
@@ -481,29 +510,64 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
       splittable: d.splittable, done: false,
     };
     const weekStart = startOfWeek(!recurring && d.hasDate ? d.date : today);
-    const plan = buildWeek({ ...data, tasks: [...data.tasks.filter((x) => x.id !== id), t], weekStart, today });
+    const plan = buildWeek({ ...data, tasks: [...data.tasks.filter((x) => x.id !== id), t], weekStart, today, nowMin });
     const block = plan.days.flatMap((x) => x.blocks).find((b) => b.sourceId === id);
     const pending = plan.pendingTasks.some((x) => x.id === id);
     return { block, pending };
-  }, [data, d, editId, today]);
+  }, [data, d, editId, today, nowMin]);
 
   if (sug.pending) return <p className="text-sm muted my-3">Quedará en «Sin asignar» hasta que alguien la reparta.</p>;
-  if (!sug.block) return <p className="text-sm warn font-semibold my-3">Con estas condiciones no cabe esta semana. Prueba otro día, otra franja o menos duración.</p>;
-  const b = sug.block;
-  const doer = b.caregiverId ?? b.memberId;
+  const sb = sug.block;
+  const doer = sb ? sb.caregiverId ?? sb.memberId : d.caregiverId ?? d.memberId ?? '';
   const who = data.members.find((m) => m.id === doer)?.name;
+  const canPick = !d.repeatWeekdays.length && !d.splittable;
+  const startEdit = () => { setPDate(pin?.date ?? sb?.date ?? (d.hasDate ? d.date : today)); setPTime(pin?.start ?? (sb ? fmt(sb.start) : '')); setEditing(true); };
+  const past = !!pTime && isValidTime(pTime) && pDate === today && toMin(pTime) < now.min;
+  const late = !!pTime && isValidTime(pTime) && toMin(pTime) + d.durationMin > toMin(d.windowEnd);
+  const picker = editing && (
+    <div className="mt-2 flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <input type="date" className="field" value={pDate} min={today} onChange={(e) => setPDate(e.target.value)} aria-label="Día" />
+        <input type="time" className="field mono" value={pTime} onChange={(e) => setPTime(e.target.value)} aria-label="Hora" />
+      </div>
+      {past && <p className="text-xs warn font-semibold">Esa hora de hoy ya ha pasado.</p>}
+      {late && <p className="text-xs warn font-semibold">Terminaría después de las {d.windowEnd} (hora límite).</p>}
+      <div className="flex gap-2">
+        <button className="btn btn-primary flex-1" disabled={!pDate || !isValidTime(pTime) || past || !doer}
+          onClick={() => { setPin({ date: pDate, start: pTime, end: fmt(toMin(pTime) + d.durationMin), doer }); setEditing(false); }}>Usar esta hora</button>
+        <button className="btn btn-ghost" onClick={() => setEditing(false)}>Cancelar</button>
+      </div>
+      {!doer && <p className="text-xs muted">Elige primero quién la hace.</p>}
+    </div>
+  );
+  if (!sb && !pin) return (
+    <div className="my-3">
+      <p className="text-sm warn font-semibold">Con estas condiciones no cabe esta semana. Prueba otro día, otra franja o menos duración.</p>
+      {canPick && !editing && <button className="text-sm underline mt-1" onClick={startEdit}>Elegir yo la hora</button>}
+      {picker}
+    </div>
+  );
+  const custom = !!pin && (!sb || pin.date !== sb.date || pin.start !== fmt(sb.start));
+  const b = custom ? { date: pin!.date, start: toMin(pin!.start), end: toMin(pin!.end) } : sb!;
   const accepted = !!pin && pin.date === b.date && pin.start === fmt(b.start);
   return (
     <div className="rounded-2xl p-3 my-3" style={{ background: 'var(--brand-soft)' }}>
       <div className="eyebrow" style={{ color: 'var(--brand)' }}>{accepted ? 'Hora aceptada' : 'Sugerencia de la app'}</div>
       <div className="font-semibold mt-0.5 first-letter:uppercase">{dayLabel(b.date)} · <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{who ? ` · ${who}` : ''}</div>
-      {!d.repeatWeekdays.length && !d.splittable && (
+      {canPick && !editing && (
         accepted ? (
-          <button className="text-sm underline mt-1" onClick={() => setPin(null)}>Dejarla como sugerencia</button>
+          <span className="flex gap-4 mt-1">
+            <button className="text-sm underline" onClick={startEdit}>Cambiar hora</button>
+            <button className="text-sm underline" onClick={() => setPin(null)}>{custom ? 'Volver a la sugerencia' : 'Dejarla como sugerencia'}</button>
+          </span>
         ) : (
-          <button className="btn btn-primary w-full mt-2" onClick={() => setPin({ date: b.date, start: fmt(b.start), end: fmt(b.end), doer })}><Icon name="check" size={18} /> Aceptar esta hora</button>
+          <div className="flex gap-2 mt-2">
+            <button className="btn btn-primary flex-1" onClick={() => setPin({ date: b.date, start: fmt(b.start), end: fmt(b.end), doer })}><Icon name="check" size={18} /> Aceptar esta hora</button>
+            <button className="btn btn-ghost" onClick={startEdit}>Otra hora</button>
+          </div>
         )
       )}
+      {picker}
       {!accepted && <p className="text-xs muted mt-1.5">Si no la aceptas, saldrá como sugerencia en la agenda y podrás aceptarla luego.</p>}
     </div>
   );

@@ -358,3 +358,15 @@ describe('trabajo interrumpible', () => {
     expect(plan.unplacedTasks).toHaveLength(1);
   });
 });
+
+describe('sugerencias de hoy', () => {
+  it('no pone una tarea de hoy en una hora que ya ha pasado', () => {
+    const plan = buildWeek(input({ members: [person('ana', 0)], tasks: [task('zapatos', 15, { assigneeId: 'ana', date: '2026-12-01' })], nowMin: 15 * 60 + 58 }));
+    expect(block(plan, '2026-12-01', 'zapatos').start).toBe(16 * 60);
+  });
+  it('respeta la hora de cierre: si ya no da tiempo hoy, no la pone de madrugada', () => {
+    const plan = buildWeek(input({ members: [person('ana', 0)], tasks: [task('recoger', 30, { assigneeId: 'ana', date: '2026-12-01', windowEnd: '16:00' })], nowMin: 15 * 60 + 50 }));
+    expect(day(plan, '2026-12-01').blocks.find((b) => b.sourceId === 'recoger')).toBeUndefined();
+    expect(plan.unplacedTasks).toHaveLength(1);
+  });
+});

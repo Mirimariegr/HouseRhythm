@@ -17,6 +17,8 @@ export interface BuildWeekInput {
   weekStart: DateStr;
   /** Hoy, en la zona horaria de la casa. */
   today: DateStr;
+  /** Minuto actual de hoy: las sugerencias de hoy no se ponen en horas que ya han pasado. */
+  nowMin?: number;
 }
 
 const LEVEL_ORDER = { travel: 0, fixed: 1, priorityRoutine: 2, routine: 3, flexible: 4 } as const;
@@ -42,7 +44,7 @@ export function buildWeek(input: BuildWeekInput): WeekPlan {
     return day;
   });
 
-  const { unplaced: unplacedTasks, pending: pendingTasks } = placeTasks(days, plan, input.household, input.tasks, input.weekStart, input.today);
+  const { unplaced: unplacedTasks, pending: pendingTasks } = placeTasks(days, plan, input.household, input.tasks, input.weekStart, input.today, input.nowMin);
 
   return {
     weekStart: input.weekStart,
