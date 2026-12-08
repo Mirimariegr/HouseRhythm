@@ -14,9 +14,11 @@ export interface CareRequest {
   preferredId?: Id;
   /** Asignación obligada por una excepción («hoy lo hace Cristian»). */
   forcedId?: Id;
+  /** La persona forzada lo hace aunque esté ocupada (lo ha decidido alguien a mano). */
+  insist?: boolean;
 }
 
-export type CareResult = { caregiverId: Id; pauseIn?: string } | { conflict: string };
+export type CareResult = { caregiverId: Id; pauseIn?: string; despite?: string } | { conflict: string };
 
 /** Pausa máxima que se mete dentro de un trabajo interrumpible. */
 export const MAX_PAUSE_MIN = 30;
@@ -46,6 +48,11 @@ export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): C
     }
     if (!free(req.forcedId)) {
       const canPause = end - start <= MAX_PAUSE_MIN && isFree(day, req.forcedId, start, end, true);
+      if (!canPause && req.insist) {
+        const clash = firstOverlap(busyOf(day, req.forcedId), { start, end });
+        occupy(day, plan, req.forcedId, start, end, req.label);
+        return { caregiverId: req.forcedId, despite: clash?.label ?? 'otra cosa' };
+      }
       if (!canPause) return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
     }
     chosen = req.forcedId;

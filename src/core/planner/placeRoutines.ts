@@ -25,7 +25,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       const start = toMin(startT);
       let end = toMin(endT);
       if (end <= start) end = DAY_MIN;
-      return { r, start, end, occurrence: day.date, forcedId: ex?.caregiverId ?? (r.caregiverFixed ? r.preferredCaregiverId : undefined) };
+      return { r, start, end, occurrence: day.date, forcedId: ex?.caregiverId ?? (r.caregiverFixed ? r.preferredCaregiverId : undefined), insist: !!ex?.caregiverId };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
   // Veces de otros días movidas a hoy.
@@ -37,14 +37,14 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       const start = toMin(ex.newStart ?? r.start);
       let end = toMin(ex.newEnd ?? r.end);
       if (end <= start) end = DAY_MIN;
-      return [{ r, start, end, occurrence: ex.date, forcedId: r.caregiverFixed ? r.preferredCaregiverId : undefined }];
+      return [{ r, start, end, occurrence: ex.date, forcedId: ex.caregiverId ?? (r.caregiverFixed ? r.preferredCaregiverId : undefined), insist: !!ex.caregiverId }];
     });
   const todays = [...base, ...movedIn];
 
   const prio = (id: string) => (plan.members.get(id)?.isPriority ? 0 : 1);
   todays.sort((a, b) => prio(a.r.memberId) - prio(b.r.memberId) || a.start - b.start || a.end - b.end);
 
-  for (const { r, start, end, forcedId, occurrence } of todays) {
+  for (const { r, start, end, forcedId, insist, occurrence } of todays) {
     const member = plan.members.get(r.memberId)!;
     const block: ScheduledBlock = {
       id: `routine:${r.id}:${occurrence}:${day.date}`,
@@ -80,11 +80,13 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
         end,
         preferredId: r.preferredCaregiverId,
         forcedId,
+        insist,
         label: `${memberName(plan, r.memberId)} · ${r.title}`,
       });
       if ('caregiverId' in res) {
         block.caregiverId = res.caregiverId;
         if (res.pauseIn) markWarning(block, `Pausa en «${res.pauseIn}»`);
+        if (res.despite) markWarning(block, `${memberName(plan, res.caregiverId)} lo hace aunque coincide con «${res.despite}»`);
       } else markConflict(block, res.conflict);
     }
     day.blocks.push(block);

@@ -1,14 +1,15 @@
 import { useState } from 'react';
+import { isAway } from '../core/model';
 import type { Commitment, HouseData, RoutineException, ScheduledBlock, Task } from '../core/model';
 import { uid } from '../core/ids';
 import { addDays, fmt } from '../core/time';
 import { remove, showToast, upsert } from '../store';
 import { useUi } from './ctx';
 
-type Action = { label: string; run: () => void };
+type Action = { label: string; run: () => void; primary?: boolean };
 
 /** Acciones rápidas para un bloque que no encaja. Cada una se puede deshacer. */
-export function quickActions(data: HouseData, b: ScheduledBlock, meId: string): Action[] {
+export function quickActions(data: HouseData, b: ScheduledBlock, meId: string, dayBlocks: ScheduledBlock[] = []): Action[] {
   const date = b.occurrence ?? b.date;
   const me = data.members.find((m) => m.id === meId);
   const out: Action[] = [];
@@ -24,8 +25,15 @@ export function quickActions(data: HouseData, b: ScheduledBlock, meId: string): 
       upsert<RoutineException>('exceptions', ex);
       showToast(msg, () => { remove('exceptions', ex.id); if (prev) upsert<RoutineException>('exceptions', prev); });
     };
-    if (r.needsCare && canCare && b.caregiverId !== meId) {
-      out.push({ label: 'Lo hago yo', run: () => put({ action: 'reassign', caregiverId: meId }, `«${b.title}» la haces tú hoy`) });
+    if (r.needsCare) {
+      const busy = (id: string) => isAway(data.members.find((m) => m.id === id), b.date) || dayBlocks.some((x) => x.id !== b.id
+        && (x.caregiverId === id || (x.memberId === id && !x.caregiverId)) && x.start < b.end && b.start < x.end);
+      const carers = data.members.filter((m) => m.kind === 'person' && m.canCare && !m.inactive && m.id !== r.memberId);
+      if (canCare && !busy(meId)) out.push({ label: 'Lo hago yo', primary: true, run: () => put({ action: 'reassign', caregiverId: meId }, `«${b.title}» lo haces tú hoy`) });
+      for (const m of carers) {
+        if (m.id !== meId && !busy(m.id)) out.push({ label: `Lo hace ${m.name}`, primary: out.length === 0, run: () => put({ action: 'reassign', caregiverId: m.id }, `«${b.title}» lo hace ${m.name} hoy`) });
+      }
+      if (canCare && busy(meId)) out.push({ label: 'Lo hago yo igualmente', run: () => put({ action: 'reassign', caregiverId: meId }, `«${b.title}» lo haces tú hoy, aunque coincide con otra cosa`) });
     }
     out.push({ label: 'Saltar hoy', run: () => put({ action: 'skip' }, `«${b.title}» no se hace hoy`) });
   } else if (b.sourceType === 'task') {
@@ -33,7 +41,7 @@ export function quickActions(data: HouseData, b: ScheduledBlock, meId: string): 
     if (!t) return out;
     const save = (next: Task, msg: string) => { upsert<Task>('tasks', next); showToast(msg, () => upsert<Task>('tasks', t)); };
     if (canCare && b.caregiverId !== meId && (b.caregiverId ?? b.memberId) !== meId) {
-      out.push({ label: 'Lo hago yo', run: () => save({ ...t, assigneeId: meId, autoAssign: false, accepted: false }, `«${t.title}» es tuya`) });
+      out.push({ label: 'Lo hago yo', primary: true, run: () => save({ ...t, assigneeId: meId, autoAssign: false, accepted: false }, `«${t.title}» es tuya`) });
     }
     if (!t.repeatWeekdays?.length) {
       out.push({ label: 'Mañana', run: () => save({ ...t, date: addDays(b.date, 1), weekOf: undefined, accepted: false }, `«${t.title}» pasa a mañana`) });
@@ -51,7 +59,7 @@ export function quickActions(data: HouseData, b: ScheduledBlock, meId: string): 
 }
 
 /** «Hay que resolver», versión suave: una cosa cada vez, con lo más probable a un toque. */
-export function ResolveCard({ data, conflicts, meId }: { data: HouseData; conflicts: ScheduledBlock[]; meId: string }) {
+export function ResolveCard({ data, conflicts, meId, dayBlocks }: { data: HouseData; conflicts: ScheduledBlock[]; meId: string; dayBlocks: ScheduledBlock[] }) {
   const ui = useUi();
   const [later, setLater] = useState<Set<string>>(new Set());
   const left = conflicts.filter((b) => !later.has(b.id));
@@ -65,7 +73,7 @@ export function ResolveCard({ data, conflicts, meId }: { data: HouseData; confli
   }
   const b = left[0];
   const who = data.members.find((m) => m.id === b.memberId);
-  const actions = quickActions(data, b, meId);
+  const actions = quickActions(data, b, meId, dayBlocks);
   return (
     <section className="rounded-2xl p-4 warn-bg" style={{ boxShadow: 'inset 0 0 0 1.5px var(--warn)' }} aria-live="polite">
       <div className="flex items-baseline justify-between gap-2">
@@ -78,7 +86,7 @@ export function ResolveCard({ data, conflicts, meId }: { data: HouseData; confli
       {b.warning && <p className="text-sm muted mt-0.5">{b.warning}</p>}
       <div className="flex flex-wrap gap-2 mt-3">
         {actions.map((a) => (
-          <button key={a.label} className={`btn ${a.label === 'Lo hago yo' ? 'btn-primary' : 'btn-ghost'} !min-h-10 text-sm`} onClick={a.run}>{a.label}</button>
+          <button key={a.label} className={`btn ${a.primary ? 'btn-primary' : 'btn-ghost'} !min-h-10 text-sm`} onClick={a.run}>{a.label}</button>
         ))}
         <button className="btn btn-ghost !min-h-10 text-sm" onClick={() => ui.openBlock(b)}>Mover u otra cosa</button>
         <button className="btn btn-soft !min-h-10 text-sm" onClick={() => setLater(new Set([...later, b.id]))}>Luego</button>

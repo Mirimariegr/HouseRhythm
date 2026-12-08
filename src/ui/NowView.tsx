@@ -137,7 +137,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         )}
       </div>
 
-      <ResolveCard data={data} conflicts={conflicts} meId={me.id} />
+      <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} />
 
       {next && (
         <section>

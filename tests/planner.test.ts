@@ -174,6 +174,20 @@ describe('buildWeek', () => {
     expect(block(plan, '2026-12-03', 'paseo').start).toBe(13 * 60);
   });
 
+  it('«lo hago yo» a mano vale aunque esa persona esté ocupada: aviso, no conflicto', () => {
+    const plan = buildWeek(input({
+      members: [A, P],
+      commitments: [commitment('reunion', 'ana', '2026-12-02', '17:00', '19:00')],
+      routines: [routine('paseo', 'perro', '17:30', '18:30', { preferredCaregiverId: 'ana', caregiverFixed: true })],
+      exceptions: [{ id: 'x1', householdId: 'h', routineId: 'paseo', date: '2026-12-02', action: 'reassign', caregiverId: 'ana' }],
+    }));
+    expect(block(plan, '2026-12-01', 'paseo').caregiverId).toBe('ana');
+    const b = block(plan, '2026-12-02', 'paseo');
+    expect(b.caregiverId).toBe('ana');
+    expect(b.severity).toBe('warning');
+    expect(b.warning).toContain('reunion');
+  });
+
   it('las rutinas del miembro prioritario se colocan antes que las de los demás', () => {
     const plan = buildWeek(input({
       members: [A, P],
