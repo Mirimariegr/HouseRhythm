@@ -7,6 +7,7 @@ import { S } from './i18n';
 import { dismiss, dismissedFor, hideToast, setMe, upsert, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
+import { FocusOverlay } from './ui/Focus';
 import { Avatar, Segmented, Sheet } from './ui/controls';
 import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
@@ -275,6 +276,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       </div>
 
       <EntrySheet req={entry} data={data} defaultDate={date} onClose={() => setEntry(null)} />
+      <FocusOverlay data={data} plan={todayPlan} />
       <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />

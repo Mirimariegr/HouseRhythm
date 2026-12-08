@@ -15,6 +15,8 @@ import { Icon } from './icons';
 import { HowItWent } from './HowItWent';
 import { logOf } from './logs';
 import { NewsList, type NewsItem } from './News';
+import { ResolveCard } from './Resolve';
+import { StartButton } from './Focus';
 
 function greeting(min: number) {
   if (min < 6 * 60) return 'Buenas noches';
@@ -125,21 +127,6 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </section>
       )}
 
-      {conflicts.length > 0 && (
-        <section className="rounded-2xl p-4 conflict-bg" style={{ boxShadow: 'inset 0 0 0 1.5px var(--conflict)' }}>
-          <h3 className="flex items-center gap-2 font-bold conflict mb-2"><Icon name="alert" size={18} /> Hay que resolver</h3>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {conflicts.map((b) => (
-              <li key={b.id}>
-                <button className="text-left" onClick={() => ui.openBlock(b)}>
-                  <span className="mono font-medium">{fmt(b.start)}</span> {byId.get(b.memberId)?.name} · {b.title}: <span className="underline">{b.warning}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <div data-tour="now">
         {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
           <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand-soft)' }}>
@@ -149,6 +136,8 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
           </section>
         )}
       </div>
+
+      <ResolveCard data={data} conflicts={conflicts} meId={me.id} />
 
       {next && (
         <section>
@@ -217,9 +206,10 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--sun)' }} />
       </div>
       <div className="text-right text-sm font-bold mt-1.5">{S.leftMin(left)}</div>
-      <div className="flex gap-2 mt-3">
+      <StartButton data={data} block={b} nowMin={nowMin} className="w-full mt-3" />
+      <div className="flex gap-2 mt-2">
         {b.sourceType === 'task' && (
-          <button className="btn btn-primary flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Hecho</button>
+          <button className="btn btn-ghost flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Hecho</button>
         )}
         <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>
           {check ? <span className="whitespace-nowrap">✅ <span className="mono">{check[0]}/{check[1]}</span> · Ver</span> : 'Ver detalles'}
