@@ -4,6 +4,7 @@ import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
 import { ConfirmButton, Field, MemberPicker, Toggle } from './controls';
 import { FEATURE_INFO, setFeature, useFeatures } from './features';
+import { AvisosCard } from './Avisos';
 import { replayTour } from './Tour';
 import { SetPasswordView } from './Onboarding';
 import { useMembers, useUi } from './ctx';
@@ -57,6 +58,7 @@ export function SettingsView({ data }: { data: HouseData }) {
         <span className="text-2xl">🧭</span>
         <span className="flex-1"><span className="block font-bold">Puesta en marcha guiada</span><span className="block text-sm">Tu rutina, tareas, invitar adultos, peques y «sin asignar», paso a paso.</span></span>
       </button>
+      {app.mode === 'supabase' && <AvisosCard data={data} me={data.members.find((m) => m.id === app.meId)} />}
       <section className="card p-4">
         <h2 className="text-lg font-bold mb-1">Funciones</h2>
         <p className="text-sm muted mb-3">Apaga lo que no uses y la app enseñará menos cosas. No se borra nada: si lo vuelves a encender, todo sigue ahí. Solo afecta a este móvil u ordenador.</p>

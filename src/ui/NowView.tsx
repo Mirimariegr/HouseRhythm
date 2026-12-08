@@ -5,7 +5,9 @@ import { WeeklyReview, weeklyDue } from './WeeklyReview';
 import { useFeatures } from './features';
 import { useState, type ReactNode } from 'react';
 import { dayLabel, S } from '../i18n';
-import { setMe } from '../store';
+import { setMe, useApp } from '../store';
+import { usePushOn } from './Avisos';
+import { pushSupported } from '../data/push';
 import { Avatar } from './controls';
 import { BlockRow } from './BlockRow';
 import { badgesFor } from './blockInfo';
@@ -31,6 +33,9 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
   const ui = useUi();
   const features = useFeatures();
   const [showAll, setShowAll] = useState(false);
+  const [pushOn] = usePushOn();
+  const mode = useApp().mode;
+  const [pushLater, setPushLater] = useState(() => { try { return localStorage.getItem('houserhythm:push-later') === '1'; } catch { return false; } });
   const [, setTick] = useState(0);
   const bump = () => setTick((x) => x + 1);
   const { byId, people } = useMembers(data);
@@ -142,6 +147,19 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
           <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
           {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
         </section>
+        ) });
+        if (mode === 'supabase' && pushOn === false && !pushLater && pushSupported()) slots.push({ key: 'push', node: (
+          <section className="rounded-[1.4rem] p-4 flex items-start gap-3" style={{ background: 'var(--brand-soft)' }}>
+            <span className="text-2xl">🔔</span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-bold">Activa los avisos</span>
+              <span className="block text-sm">Te aviso 5 minutos antes de cada cosa, y el domingo para organizar la semana.</span>
+              <span className="flex gap-2 mt-2">
+                <button className="btn btn-primary !min-h-9 text-sm" onClick={() => ui.goto('settings')}>Activar</button>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => { try { localStorage.setItem('houserhythm:push-later', '1'); } catch { /* */ } setPushLater(true); }}>Ahora no</button>
+              </span>
+            </span>
+          </section>
         ) });
         if (slots.length === 0) return null;
         const shown = showAll ? slots : slots.slice(0, 1);

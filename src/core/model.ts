@@ -36,6 +36,10 @@ export interface Member {
   inactive?: boolean;
   /** Viajes o ausencias con fechas (incluidas). */
   absences?: Absence[];
+  /** Avisos en el móvil: minutos antes de cada bloque (sin definir = 5; 0 = sin avisos de bloques). */
+  reminderMin?: number;
+  /** Aviso del domingo para organizar la semana (sin definir = sí). */
+  weeklyReminder?: boolean;
 }
 
 export interface Absence {

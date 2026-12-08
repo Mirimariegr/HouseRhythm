@@ -1,0 +1,89 @@
+// HouseRhythm · Avisos en el móvil (Supabase Edge Function, Deno)
+//
+// - GET:  devuelve la clave pública de avisos (la necesita el móvil para suscribirse).
+// - POST {"run":"due"}: la llama Supabase cada minuto (pg_cron). Envía los avisos de push_queue
+//   que ya tocan a los móviles suscritos de esa persona y los marca como enviados.
+// - POST {"test":true} con sesión: envía un aviso de prueba a los móviles de quien llama.
+//
+// Despliegue: crea la función «push» con este código y DESACTIVA «Verify JWT»
+// (la llama el temporizador de la base de datos, que no tiene sesión).
+//
+// Secretos (Supabase → Edge Functions → Secrets), los genera la app en Ajustes → Avisos:
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+// SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo dentro de la función:
+// nadie tiene que copiarlos ni pegarlos en ningún sitio.
+import webpush from 'npm:web-push@3.6.7';
+import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+type Sub = { endpoint: string; p256dh: string; auth: string };
+type Row = { household_id: string; key: string; member_id: string; title: string; body: string; url: string | null };
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const pub = Deno.env.get('VAPID_PUBLIC_KEY');
+  const priv = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (req.method === 'GET') return json({ publicKey: pub ?? null });
+  if (!pub || !priv) return json({ error: 'Faltan los secretos VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY.' }, 500);
+
+  const url = Deno.env.get('SUPABASE_URL');
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !service) return json({ error: 'La función no tiene acceso a la base de datos.' }, 500);
+  const db = createClient(url, service, { auth: { persistSession: false } });
+  webpush.setVapidDetails('https://mirimariegr.github.io/HouseRhythm/', pub, priv);
+
+  const send = async (subs: Sub[], payload: Record<string, unknown>) => {
+    let ok = 0;
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 600 });
+        ok++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+      }
+    }
+    return ok;
+  };
+
+  let body: { run?: string; test?: boolean } = {};
+  try { body = await req.json(); } catch { /* sin cuerpo */ }
+
+  // Aviso de prueba para quien está usando la app.
+  if (body.test) {
+    const who = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: req.headers.get('Authorization') ?? '', apikey: req.headers.get('apikey') ?? '' } });
+    if (!who.ok) return json({ error: 'Tienes que entrar en la app.' }, 401);
+    const user = (await who.json()) as { id: string };
+    const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', user.id);
+    const n = await send((subs ?? []) as Sub[], { title: '🔔 Prueba de HouseRhythm', body: 'Así te llegarán los avisos.', tag: 'prueba', url: './' });
+    return json({ sent: n });
+  }
+
+  // Lo que toca ahora (con 15 min de margen por si el temporizador se retrasa).
+  const now = new Date();
+  const since = new Date(now.getTime() - 15 * 60_000).toISOString();
+  const { data: due, error } = await db.from('push_queue').select('household_id, key, member_id, title, body, url')
+    .is('sent_at', null).lte('fire_at', now.toISOString()).gt('fire_at', since).limit(200);
+  if (error) return json({ error: error.message }, 500);
+
+  let sent = 0;
+  for (const r of (due ?? []) as Row[]) {
+    // Marcar primero para no enviarlo dos veces si dos ejecuciones se cruzan.
+    const { data: claimed } = await db.from('push_queue').update({ sent_at: now.toISOString() })
+      .eq('household_id', r.household_id).eq('key', r.key).is('sent_at', null).select('key');
+    if (!claimed?.length) continue;
+    const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth')
+      .eq('household_id', r.household_id).eq('member_id', r.member_id);
+    sent += await send((subs ?? []) as Sub[], { title: r.title, body: r.body, tag: r.key, url: r.url ?? './' });
+  }
+  // Limpieza: lo de hace más de dos días.
+  await db.from('push_queue').delete().lt('fire_at', new Date(now.getTime() - 2 * 86400_000).toISOString());
+  return json({ due: due?.length ?? 0, sent });
+});

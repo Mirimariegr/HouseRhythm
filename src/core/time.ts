@@ -77,6 +77,20 @@ export function nowIn(timezone: string, at: Date = new Date()): { date: DateStr;
   };
 }
 
+/** Instante UTC de una fecha y minuto en la zona horaria de la casa (respeta el cambio de hora). */
+export function localToUtc(date: DateStr, min: number, timezone: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  const naive = Date.UTC(y, m - 1, d, Math.floor(min / 60), min % 60);
+  let t = naive;
+  for (let i = 0; i < 2; i++) {
+    const seen = nowIn(timezone, new Date(t));
+    const [sy, sm, sd] = seen.date.split('-').map(Number);
+    const seenNaive = Date.UTC(sy, sm - 1, sd, Math.floor(seen.min / 60), seen.min % 60);
+    t += naive - seenNaive;
+  }
+  return new Date(t);
+}
+
 /** Primer día igual o posterior a `date` que cae en uno de `weekdays` (vacío = cualquiera). */
 export function firstOnOrAfter(date: DateStr, weekdays: number[]): DateStr {
   if (!weekdays.length) return date;

@@ -53,14 +53,25 @@ Cada casa solo ve sus datos (row level security). Los cambios de uno llegan solo
 
 ## Organizador (Claude)
 
-Un asistente experto en organizar agendas que **solo puede proponer bloques nuevos**: su respuesta está limitada por un esquema JSON (hora fija, se repite o cuando haya hueco), así que no puede borrar ni editar nada. La app enseña cada propuesta con su motivo y la persona elige cuáles añadir.
+Un asistente experto en organizar agendas que **solo propone**: añadir, asignar, mover o quitar. Su respuesta está limitada por un esquema JSON y la función no toca la base de datos; la app enseña cada propuesta con su motivo, la persona elige cuáles aplicar y puede deshacerlas.
 
 - Código: `supabase/functions/organizer/index.ts` (Edge Function). La clave de Claude vive solo en Supabase.
 - Modelo: `claude-opus-5-5` por defecto, con reintento automático en otro modelo si el primero rechaza la petición (`fallbacks: "default"`). Se puede cambiar con el secreto `CLAUDE_MODEL`.
 - Puesta en marcha:
   1. Crea una clave en console.anthropic.com → API Keys.
   2. En Supabase → Edge Functions → Secrets, añade `ANTHROPIC_API_KEY` con esa clave.
-  3. En Supabase → Edge Functions → Deploy a new function → Via Editor, llámala `organizer`, pega el contenido de `index.ts` y despliega (deja activado «Verify JWT»).
+  3. En Supabase → Edge Functions → Deploy a new function → Via Editor, llámala `organizer`, pega el contenido de `index.ts` y despliega (deja activado «Verify JWT»). Si cambia el código, vuelve a pegarlo y despliega.
+
+## Avisos en el móvil (Web Push)
+
+Un aviso unos minutos antes de cada bloque (a quien lo hace) y el domingo para organizar la semana. La app calcula los avisos de las próximas 36 horas y los guarda en `push_queue`; cada minuto Supabase llama a la función `push`, que envía los que tocan.
+
+1. SQL Editor: ejecuta `supabase/migrations/0006_avisos.sql` (tablas, permisos y el temporizador de cada minuto).
+2. Edge Functions → Deploy a new function → Via Editor: llámala `push`, pega `supabase/functions/push/index.ts` y **desactiva «Verify JWT»** (la llama el temporizador, sin sesión).
+3. En la app: Ajustes → Avisos → «Generar claves». Copia las dos en Edge Functions → Secrets como `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. La privada no va a ningún otro sitio.
+4. Cada persona, en su móvil y con su cuenta: Ajustes → «Activar avisos en este móvil». En iPhone, antes hay que añadir la app a la pantalla de inicio.
+
+La función usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase pone solo dentro de la función: nadie la copia ni la pega.
 
 ## Publicar en GitHub Pages
 

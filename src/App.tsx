@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isRepeating, moveBlock, type Scope } from './core/moveBlock';
-import { fmt } from './core/time';
+import { addDays, fmt } from './core/time';
+import { remindersFor } from './core/reminders';
+import { syncReminders } from './data/push';
 import { dayLabel } from './i18n';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
@@ -115,6 +117,16 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const plan = useWeekPlan(data, weekStart, clock.date);
   const todayPlan = useWeekPlan(data, startOf(clock.date), clock.date);
   const orgPlan = useWeekPlan(data, orgWeek ?? startOf(clock.date), clock.date);
+  const nextPlan = useWeekPlan(data, addDays(startOf(clock.date), 7), clock.date);
+  // Avisos en el móvil: la app calcula los de las próximas horas y el servidor los envía.
+  useEffect(() => {
+    if (mode !== 'supabase' || !data.members.some((m) => m.userId)) return;
+    const t = setTimeout(() => {
+      const days = [...todayPlan.days, ...nextPlan.days].filter((d) => d.date >= clock.date);
+      void syncReminders(data.household.id, remindersFor(data, days, new Date()));
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [todayPlan, nextPlan, mode, data, clock.date]);
   const appState = useApp();
   const toast = appState.toast;
   const features = useFeatures();
@@ -154,9 +166,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setTab('agenda');
     },
     goto: (t, d) => {
-      if (t === 'family') {
+      if (t === 'family' || t === 'settings') {
         setTab('more');
-        setMore('family');
+        setMore(t);
         return;
       }
       setTab(t);
@@ -166,6 +178,16 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       }
     },
   }), []);
+  // Desde el aviso del domingo: abrir el organizador con la semana que viene.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has('organizar')) return;
+    q.delete('organizar');
+    window.history.replaceState(null, '', window.location.pathname + (q.toString() ? `?${q}` : '') + window.location.hash);
+    const next = addDays(startOf(clock.date), 7);
+    ui.openOrganizer(`Organicemos la semana que viene (del ${next}). Revisa conflictos y ausencias, reparte las tareas sin asignar y propón huecos para descansar. Pregúntame lo que necesites saber.`, next, 'Organicemos la semana que viene');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const liveBlock = block && (plan.days.flatMap((d) => d.blocks).find((b) => b.id === block.id) ?? todayPlan.days.flatMap((d) => d.blocks).find((b) => b.id === block.id) ?? block);
 
