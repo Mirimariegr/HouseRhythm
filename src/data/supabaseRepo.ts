@@ -69,7 +69,8 @@ export function supabaseRepo(db: SupabaseClient, householdId: string): Repo {
         clearTimeout(timer);
         timer = setTimeout(onChange, 300);
       };
-      const ch = db.channel(`house-${householdId}`);
+      // Nombre único: si se vuelve a suscribir antes de cerrar el canal anterior, no choca con él.
+      const ch = db.channel(`house-${householdId}-${Math.random().toString(36).slice(2, 10)}`);
       for (const t of [...COLLECTIONS, 'households']) {
         ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, ping);
       }

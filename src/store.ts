@@ -65,10 +65,16 @@ export function useApp(): AppState {
 
 export const getState = () => state;
 
+let attachSeq = 0;
+
 async function attach(r: Repo) {
+  // Al entrar pueden llegar dos avisos de sesión casi a la vez: solo cuenta el último.
+  const seq = ++attachSeq;
   repo = r;
   unsubscribe?.();
+  unsubscribe = null;
   const data = await r.load();
+  if (seq !== attachSeq) return;
   if (!data || !data.household) {
     set({ status: 'onboarding', data: null });
     return;
@@ -77,6 +83,7 @@ async function attach(r: Repo) {
   // Con cuentas: si aún no tienes perfil en esta familia, eliges quién eres.
   const needsClaim = r.kind === 'supabase' && !data.members.some((m) => m.userId === state.userId);
   set({ status: needsClaim ? 'claim' : 'ready', data, meId });
+  (unsubscribe as (() => void) | null)?.(); // por si otro attach se suscribió mientras cargaba
   unsubscribe = r.subscribe(async () => {
     const fresh = await r.load();
     if (fresh) set({ data: fresh });
