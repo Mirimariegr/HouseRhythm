@@ -457,8 +457,122 @@ export interface HouseData {
   prices: PriceRecord[];
   logs: ActivityLog[];
   goals: Goal[];
+  /** Comida (opcional: casas creadas antes no las tienen). */
+  foods?: Food[];
+  recipes?: Recipe[];
+  meals?: Meal[];
+  /** Peso, medidas y objetivo de kcal: cada persona solo ve lo suyo. */
+  body?: BodyEntry[];
 }
 
 export type CollectionName =
   | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
-  | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs' | 'goals';
+  | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs' | 'goals'
+  | 'foods' | 'recipes' | 'meals' | 'body';
+
+// ───────────── Comida ─────────────
+
+export type MealSlot = 'desayuno' | 'comida' | 'merienda' | 'cena' | 'picoteo';
+
+/** Valores nutricionales por 100 g (o 100 ml); «ud» = por unidad (un huevo, una galleta). */
+export interface Nutrients {
+  kcal: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+/** Alimento: de la base de la app, de Open Food Facts o creado por la familia. */
+export interface Food extends Nutrients {
+  id: Id;
+  householdId: Id;
+  name: string;
+  brand?: string;
+  /** Los nutrientes son por 100 g, por 100 ml o por unidad. */
+  per: 'g' | 'ml' | 'ud';
+  /** Ración típica (en g, ml o unidades) y su nombre («1 vaso», «1 rebanada»). */
+  portion?: number;
+  portionName?: string;
+  barcode?: string;
+  /** Sección de la compra («Fruta y verdura»). */
+  category?: string;
+  source?: 'base' | 'off' | 'own';
+}
+
+/** Ingrediente de una receta (para la compra y las kcal). */
+export interface Ingredient {
+  id: Id;
+  foodId?: Id;
+  name: string;
+  /** Cantidad para la receta entera. */
+  amount: number;
+  unit: 'g' | 'ml' | 'ud';
+  category?: string;
+}
+
+/** Plato que se repite: «Lentejas», «Ensalada de pasta». */
+export interface Recipe {
+  id: Id;
+  householdId: Id;
+  name: string;
+  icon?: string;
+  /** Raciones que salen con estas cantidades. */
+  servings: number;
+  ingredients: Ingredient[];
+  /** Kcal por ración puestas a mano (si no hay ingredientes con datos). */
+  kcalManual?: number;
+  note?: string;
+}
+
+/** Algo que se come en una comida: una receta (raciones) o un alimento (cantidad). */
+export interface MealItem {
+  id: Id;
+  recipeId?: Id;
+  foodId?: Id;
+  name: string;
+  icon?: string;
+  /** Raciones si es receta; g/ml/ud si es alimento. */
+  amount: number;
+  unit: 'ración' | 'g' | 'ml' | 'ud';
+  /** Por persona, calculado al añadir. */
+  kcal: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+/** Una comida del menú (o algo apuntado fuera del menú) de un día. */
+export interface Meal {
+  id: Id;
+  householdId: Id;
+  date: DateStr;
+  slot: MealSlot;
+  /** Quiénes comen esto. */
+  memberIds: Id[];
+  items: MealItem[];
+  /** Del menú de la semana (true) o apuntado en el diario (false). */
+  planned: boolean;
+  /** Quién lo ha cumplido ✓ o se lo ha saltado. */
+  eaten?: Record<Id, 'yes' | 'no'>;
+  /** Ya pasó a la lista de la compra. */
+  shopped?: boolean;
+}
+
+/** Peso y medidas (cm), u objetivo diario de kcal. Privado de cada persona. */
+export interface BodyEntry {
+  id: Id;
+  householdId: Id;
+  memberId: Id;
+  kind: 'log' | 'goal';
+  date: DateStr;
+  weightKg?: number;
+  waist?: number;
+  hip?: number;
+  chest?: number;
+  arm?: number;
+  thigh?: number;
+  /** kind = goal */
+  kcalTarget?: number;
+  weightTarget?: number;
+  note?: string;
+}

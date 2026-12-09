@@ -26,6 +26,7 @@ import { AuthView, ClaimView, Onboarding, SetPasswordView } from './ui/Onboardin
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
+import { FoodView } from './ui/FoodView';
 import { TasksView } from './ui/TasksView';
 import { InsightsView } from './ui/InsightsView';
 import { TripSheet } from './ui/TripSheet';
@@ -52,7 +53,7 @@ const SIDE: { id: Tab; icon: string; label: string; more?: More }[] = [
   { id: 'tasks', icon: 'tasks', label: S.nav.tasks },
   { id: 'shop', icon: 'cart', label: S.nav.shop },
   { id: 'more', icon: 'star', label: 'Cómo va', more: 'insights' },
-  { id: 'more', icon: 'book', label: 'Planes', more: 'plans' },
+  { id: 'more', icon: 'book', label: 'Horario fijo', more: 'plans' },
   { id: 'more', icon: 'family', label: 'Familia', more: 'family' },
   { id: 'more', icon: 'settings', label: 'Ajustes', more: 'settings' },
 ];
@@ -201,7 +202,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         </div>
         <button className="btn btn-primary mb-2" onClick={() => openAdd()}><Icon name="plus" size={18} /> Añadir</button>
         <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
-        {SIDE.filter((t) => features.shop || t.id !== 'shop').map((t) => {
+        {SIDE.filter((t) => features.shop || features.food || t.id !== 'shop').map((t0) => {
+          const t = t0.id === 'shop' && features.food ? { ...t0, icon: 'food', label: 'Comida' } : t0;
           const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
           return (
             <button key={t.label} data-tour={t.more ? undefined : `nav-${t.id}`} aria-current={on ? 'page' : undefined}
@@ -223,7 +225,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         <header className="sticky z-20 pt-3 pb-2 flex items-center gap-2.5 backdrop-blur" style={{ top: 'env(safe-area-inset-top, 0px)', background: 'color-mix(in srgb, var(--bg) 90%, transparent)', paddingLeft: 'var(--gutter)', paddingRight: 'var(--gutter)' }}>
           <span className="lg:hidden"><Logo size={30} /></span>
           <h1 className="text-lg font-bold truncate lg:hidden">{data.household.name}</h1>
-          <h1 className="hidden lg:block text-xl font-bold truncate">{SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
+          <h1 className="hidden lg:block text-xl font-bold truncate">{tab === 'shop' && features.food ? 'Comida' : SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
           <span className="ml-auto flex items-center gap-2">
             {saving && <span className="text-xs muted">Guardando…</span>}
             {mode === 'local' && people.length > 1 && (
@@ -250,11 +252,13 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
-          {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
+          {tab === 'shop' && (features.food
+            ? <FoodView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />
+            : <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />)}
           {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (
             <>
-              <div className="lg:hidden"><Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Planes' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} /></div>
+              <div className="lg:hidden"><Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Horario' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} /></div>
               {more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
             </>
           )}
@@ -282,8 +286,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </div>
         )}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
-          <div className="max-w-xl mx-auto grid grid-cols-5 px-1">
-            {TABS.filter((t) => features.shop || t.id !== 'shop').map((t) => {
+          <div className={`max-w-xl mx-auto grid ${features.shop || features.food ? 'grid-cols-5' : 'grid-cols-4'} px-1`}>
+            {TABS.filter((t) => features.shop || features.food || t.id !== 'shop').map((t0) => {
+              const t = t0.id === 'shop' && features.food ? { ...t0, icon: 'food', label: 'Comida' } : t0;
               const on = tab === t.id;
               return (
                 <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined}

@@ -10,14 +10,13 @@ import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { NumberInput } from './NumberInput';
 
-type Tab = 'fixed' | 'task' | 'library';
+type Tab = 'fixed' | 'task';
 
 /** Planes (biblioteca y horario fijo). Con only="task", la lista de todas las tareas (se usa dentro de Tareas). */
 export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
   const ui = useUi();
   const { sorted, byId } = useMembers(data);
-  const [tabState, setTab] = useState<Tab>('fixed');
-  const tab = only ?? tabState;
+  const tab: Tab = only ?? 'fixed';
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Map<string, 'commitment' | 'routine' | 'task'>>(new Map());
   const toggleSel = (id: string, kind: 'commitment' | 'routine' | 'task') => setSel((m) => { const n = new Map(m); if (n.has(id)) n.delete(id); else n.set(id, kind); return n; });
@@ -34,31 +33,7 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
 
   return (
     <div>
-      {!only && (
-        <Segmented value={tab} onChange={(t) => { setTab(t); setSel(new Map()); setSelecting(false); }} options={[
-          { value: 'library', label: 'Biblioteca' }, { value: 'fixed', label: 'Horario fijo' },
-        ]} />
-      )}
-
-      {tab === 'library' ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm muted">Actividades predefinidas y las que guardáis vosotros. Toca «Usar» para apuntarla rápido.</p>
-          {data.templates.map((t) => (
-            <div key={t.id} className="card p-3 flex items-center gap-3">
-              <span className="text-2xl">{t.icon ?? defaultIcon(t.name, t.kind)}</span>
-              <button className="min-w-0 flex-1 text-left" onClick={() => ui.openTemplate(t)}>
-                <div className="font-semibold">{t.name}</div>
-                <div className="text-xs muted">
-                  {S.kinds[t.kind]} · {t.start && t.end ? `${t.start}–${t.end}` : `${t.durationMin ?? '?'} min`}
-                  {t.memberId ? ` · ${byId.get(t.memberId)?.name}` : ''}{t.needsCare ? ' · con acompañante' : ''}
-                </div>
-              </button>
-              <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => ui.openEntry({ template: t, kind: t.kind })}>Usar</button>
-            </div>
-          ))}
-          <button className="btn btn-primary mt-2" onClick={() => ui.openTemplate()}>+ Nueva actividad</button>
-        </div>
-      ) : (
+      {(
         <div className="flex flex-col gap-4">
           {allIds.length > 0 && (
             <div className="flex items-center justify-between gap-2 -mb-1">

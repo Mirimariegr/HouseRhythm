@@ -76,8 +76,26 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
       )}
       {features.shop && <LinkedTripPanel data={data} block={b} />}
       {features.shop && <LinkedListPanel data={data} block={b} />}
-      <NotesPanel data={data} block={b} meId={meId} />
-      <ChecklistPanel data={data} block={b} onEdit={onClose} />
+
+      {b.sourceType === 'task' && (
+        <>
+          {b.suggested && (
+            <div className="rounded-2xl p-3" style={{ background: 'var(--brand-soft)' }}>
+              <p className="text-sm mb-2"><b>Sugerencia de la app.</b> Si te va bien, acéptala y se quedará a esta hora y con esta persona.</p>
+              <button className="btn btn-primary w-full" onClick={() => { acceptBlock(data, b); onClose(); }}><Icon name="check" size={18} /> Aceptar esta hora</button>
+            </div>
+          )}
+          <button className={`btn ${b.suggested ? 'btn-ghost' : 'btn-primary'}`} onClick={() => { toggleTaskDone(data, b); onClose(); }}>{b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}</button>
+        </>
+      )}
+      {exception && (
+        <button className="btn btn-ghost" onClick={() => { remove('exceptions', exception!.id); onClose(); }}><Icon name="undo" size={18} /> Deshacer el cambio de este día</button>
+      )}
+      {commitmentMove && commitment && (
+        <button className="btn btn-ghost" onClick={() => { upsert<Commitment>('commitments', { ...commitment, moves: commitment.moves!.filter((m) => m.from !== occurrence) }); onClose(); }}>
+          <Icon name="undo" size={18} /> Deshacer el cambio de este día
+        </button>
+      )}
 
       {movable && (
         <>
@@ -93,61 +111,51 @@ function Body({ b, data, meId, onClose }: { b: ScheduledBlock; data: HouseData; 
               <button className="btn btn-primary" disabled={!isValidTime(ns) || !isValidTime(ne) || toMin(ne) <= toMin(ns)}
                 onClick={() => { ui.requestMove(b, nd, toMin(ns), toMin(ne)); onClose(); }}>Guardar el cambio</button>
               {(routine || commitment?.repeatWeekly) && <p className="text-xs muted">Se repite: te preguntaré si es solo este día o todos.</p>}
+              <p className="text-xs muted">También puedes mantener pulsado el bloque en la agenda y arrastrarlo.</p>
             </div>
           )}
-          <p className="text-xs muted -mt-1">También puedes mantener pulsado el bloque en la vista Semana o en columnas y arrastrarlo.</p>
         </>
       )}
+      {routine && <button className="btn btn-ghost" onClick={() => addException({ action: 'skip' })}><Icon name="skip" size={18} /> Hoy no se hace</button>}
 
-      {routine && (
-        <>
-          {exception && (
-            <button className="btn btn-ghost" onClick={() => { remove('exceptions', exception.id); onClose(); }}><Icon name="undo" size={18} /> Deshacer el cambio de este día</button>
+      <NotesPanel data={data} block={b} meId={meId} />
+      <ChecklistPanel data={data} block={b} onEdit={onClose} />
+      <details className="group">
+        <summary className="list-none cursor-pointer btn btn-ghost w-full !min-h-10 text-sm"><Icon name="menu" size={16} /> Más opciones</summary>
+        <div className="flex flex-col gap-3 mt-3">
+          {routine && (
+            <>
+              {routine.needsCare && (
+                <button className="btn btn-ghost" onClick={() => setMode(mode === 'reassign' ? 'none' : 'reassign')}><Icon name="swap" size={18} /> Hoy lo hace otra persona</button>
+              )}
+              {mode === 'reassign' && (
+                <div className="card p-3">
+                  <MemberPicker members={carers} value={undefined} onChange={(id) => id && addException({ action: 'reassign', caregiverId: id })} />
+                </div>
+              )}
+              <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'routine', editId: routine.id }); }}><Icon name="edit" size={18} /> Editar la rutina (todos los días)</button>
+            </>
           )}
-          <button className="btn btn-ghost" onClick={() => addException({ action: 'skip' })}><Icon name="skip" size={18} /> Hoy no se hace</button>
-          {routine.needsCare && (
-            <button className="btn btn-ghost" onClick={() => setMode(mode === 'reassign' ? 'none' : 'reassign')}><Icon name="swap" size={18} /> Hoy lo hace otra persona</button>
+          {commitment && (
+            <>
+              <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'commitment', editId: commitment.id }); }}><Icon name="edit" size={18} /> {commitment.repeatWeekly ? 'Editar el horario fijo (todos los días)' : S.edit}</button>
+              {commitment.repeatWeekly && (
+                <button className="btn btn-ghost" onClick={() => {
+                  upsert<Commitment>('commitments', { ...commitment, skipDates: [...(commitment.skipDates ?? []), occurrence], moves: commitment.moves?.filter((m) => m.from !== occurrence) });
+                  onClose();
+                }}><Icon name="skip" size={18} /> Quitar solo este día</button>
+              )}
+              <ConfirmButton onConfirm={() => { removeMany([{ coll: 'commitments', id: commitment.id }], `«${commitment.title}» borrado`); onClose(); }}><Icon name="trash" size={18} /> {commitment.repeatWeekly ? 'Borrar todas las semanas' : S.delete}</ConfirmButton>
+            </>
           )}
-          {mode === 'reassign' && (
-            <div className="card p-3">
-              <MemberPicker members={carers} value={undefined} onChange={(id) => id && addException({ action: 'reassign', caregiverId: id })} />
-            </div>
+          {b.sourceType === 'task' && (
+            <>
+              <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'task', editId: b.sourceId }); }}><Icon name="edit" size={18} /> {S.edit}</button>
+              <ConfirmButton onConfirm={() => { removeMany([{ coll: 'tasks', id: b.sourceId }], `«${b.title}» borrada`); onClose(); }}><Icon name="trash" size={18} /> {S.delete}</ConfirmButton>
+            </>
           )}
-          <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'routine', editId: routine.id }); }}><Icon name="edit" size={18} /> Editar la rutina (todos los días)</button>
-        </>
-      )}
-
-      {commitment && (
-        <>
-          {commitmentMove && (
-            <button className="btn btn-ghost" onClick={() => { upsert<Commitment>('commitments', { ...commitment, moves: commitment.moves!.filter((m) => m.from !== occurrence) }); onClose(); }}>
-              <Icon name="undo" size={18} /> Deshacer el cambio de este día
-            </button>
-          )}
-          <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'commitment', editId: commitment.id }); }}><Icon name="edit" size={18} /> {commitment.repeatWeekly ? 'Editar el horario fijo (todos los días)' : S.edit}</button>
-          {commitment.repeatWeekly && (
-            <button className="btn btn-ghost" onClick={() => {
-              upsert<Commitment>('commitments', { ...commitment, skipDates: [...(commitment.skipDates ?? []), occurrence], moves: commitment.moves?.filter((m) => m.from !== occurrence) });
-              onClose();
-            }}><Icon name="skip" size={18} /> Quitar solo este día</button>
-          )}
-          <ConfirmButton onConfirm={() => { removeMany([{ coll: 'commitments', id: commitment.id }], `«${commitment.title}» borrado`); onClose(); }}><Icon name="trash" size={18} /> {commitment.repeatWeekly ? 'Borrar todas las semanas' : S.delete}</ConfirmButton>
-        </>
-      )}
-
-      {b.sourceType === 'task' && (
-        <>
-          {b.suggested && (
-            <div className="rounded-2xl p-3" style={{ background: 'var(--brand-soft)' }}>
-              <p className="text-sm mb-2"><b>Sugerencia de la app.</b> Si te va bien, acéptala y se quedará a esta hora y con esta persona.</p>
-              <button className="btn btn-primary w-full" onClick={() => { acceptBlock(data, b); onClose(); }}><Icon name="check" size={18} /> Aceptar esta hora</button>
-            </div>
-          )}
-          <button className={`btn ${b.suggested ? 'btn-ghost' : 'btn-primary'}`} onClick={() => { toggleTaskDone(data, b); onClose(); }}>{b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}</button>
-          <button className="btn btn-ghost" onClick={() => { onClose(); ui.openEntry({ kind: 'task', editId: b.sourceId }); }}><Icon name="edit" size={18} /> {S.edit}</button>
-          <ConfirmButton onConfirm={() => { removeMany([{ coll: 'tasks', id: b.sourceId }], `«${b.title}» borrada`); onClose(); }}><Icon name="trash" size={18} /> {S.delete}</ConfirmButton>
-        </>
-      )}
+        </div>
+      </details>
     </div>
   );
 }

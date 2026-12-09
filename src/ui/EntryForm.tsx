@@ -11,7 +11,7 @@ import { remove, upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { Icon } from './icons';
 import { NumberInput } from './NumberInput';
-import { useMembers, type EntryKind, type EntryRequest } from './ctx';
+import { useMembers, useUi, type EntryKind, type EntryRequest } from './ctx';
 
 interface Draft {
   kind: EntryKind;
@@ -259,6 +259,8 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
   };
 
   const isTask = d.kind === 'task';
+  const [lib, setLib] = useState(false);
+  const ui = useUi();
   const q = d.title.trim().toLowerCase();
   const suggestions = useMemo(() => {
     if (req.editId || req.template) return [];
@@ -281,8 +283,9 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
         <input id="entry-title" className="field !min-h-12 text-[17px] font-semibold" value={d.title} autoFocus={!req.editId}
           onChange={(e) => set({ title: e.target.value })} placeholder={isTask ? '¿Qué hay que hacer?' : '¿Qué es? Gimnasio, médico…'} />
       </div>
-      {suggestions.length > 0 && (
+      {!req.editId && !req.template && (
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 mb-3">
+          <button type="button" className="chip text-sm shrink-0 font-semibold" onClick={() => setLib(true)}>📚 Biblioteca</button>
           {suggestions.map((t) => (
             <button type="button" key={t.id} className="chip text-sm shrink-0" onClick={() => set(templatePatch(t, d, data))}>
               {t.icon} {t.name}{t.start && t.end ? <span className="muted text-xs mono">{t.start}–{t.end}</span> : null}
@@ -290,6 +293,24 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
           ))}
         </div>
       )}
+      <Sheet open={lib} onClose={() => setLib(false)} title="Biblioteca">
+        <p className="text-sm muted mb-3">Toca una para rellenar el formulario. Con el lápiz la cambias o la borras.</p>
+        <div className="flex flex-col gap-2">
+          {data.templates.map((t) => (
+            <div key={t.id} className="card p-2.5 flex items-center gap-3">
+              <button type="button" className="min-w-0 flex-1 text-left flex items-center gap-3" onClick={() => { set(templatePatch(t, d, data)); setLib(false); }}>
+                <span className="text-2xl">{t.icon ?? defaultIcon(t.name, t.kind)}</span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{t.name}</span>
+                  <span className="block text-xs muted">{S.kinds[t.kind]} · {t.start && t.end ? `${t.start}–${t.end}` : `${t.durationMin ?? '?'} min`}</span>
+                </span>
+              </button>
+              <button type="button" className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-deep)' }} aria-label={`Editar ${t.name}`} onClick={() => ui.openTemplate(t)}><Icon name="edit" size={16} /></button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost mt-1" onClick={() => ui.openTemplate()}>+ Nueva actividad</button>
+        </div>
+      </Sheet>
 
       <Segmented value={isTask ? 'task' : 'fixed'} onChange={(k) => set({ kind: k === 'task' ? 'task' : 'commitment' })}
         options={[{ value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tarea (sin hora)' }]} />

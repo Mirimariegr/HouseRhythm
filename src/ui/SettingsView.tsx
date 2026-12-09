@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { HouseData } from '../core/model';
 import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
-import { ConfirmButton, Field, MemberPicker, Toggle } from './controls';
-import { FEATURE_INFO, setFeature, useFeatures } from './features';
+import { ConfirmButton, Field, MemberPicker, Sheet, Toggle } from './controls';
+import { FEATURE_INFO, setFeature, useFeatures, type Features } from './features';
 import { AvisosCard } from './Avisos';
 import { replayTour } from './Tour';
 import { SetPasswordView } from './Onboarding';
@@ -47,6 +47,7 @@ export function SettingsView({ data }: { data: HouseData }) {
   };
 
   const features = useFeatures();
+  const [tips, setTips] = useState<keyof Features | null>(null);
   const linkMe = () => {
     const me = data.members.find((m) => m.id === app.meId);
     if (me && app.userId) upsert('members', { ...me, userId: app.userId });
@@ -64,10 +65,11 @@ export function SettingsView({ data }: { data: HouseData }) {
         <p className="text-sm muted mb-3">Apaga lo que no uses y la app enseñará menos cosas. No se borra nada: si lo vuelves a encender, todo sigue ahí. Solo afecta a este móvil u ordenador.</p>
         <div className="flex flex-col gap-3">
           {FEATURE_INFO.map((f) => (
-            <Toggle key={f.key} checked={features[f.key]} onChange={(on) => setFeature(f.key, on)} label={f.label} hint={f.hint} />
+            <Toggle key={f.key} checked={features[f.key]} onChange={(on) => { setFeature(f.key, on); if (on) setTips(f.key); }} label={f.label} hint={f.hint} />
           ))}
         </div>
       </section>
+      <FeatureTips feature={tips} onClose={() => setTips(null)} />
       <section className="card p-4">
         <h2 className="text-lg font-bold mb-3">Casa</h2>
         <Field label="Nombre">
@@ -125,5 +127,27 @@ export function SettingsView({ data }: { data: HouseData }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** Al encender una función: cómo sacarle partido, en 2-4 frases. */
+export function FeatureTips({ feature, onClose }: { feature: keyof Features | null; onClose: () => void }) {
+  const f = FEATURE_INFO.find((x) => x.key === feature);
+  return (
+    <Sheet open={!!f} onClose={onClose} title={f ? `${f.label}: cómo sacarle partido` : ''}>
+      {f && (
+        <div className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-2.5">
+            {f.tips.map((t, i) => (
+              <li key={i} className="flex gap-3 text-[15px]">
+                <span className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-sm font-bold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>{i + 1}</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ol>
+          <button className="btn btn-primary mt-2" onClick={onClose}>Entendido</button>
+        </div>
+      )}
+    </Sheet>
   );
 }

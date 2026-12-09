@@ -1,3 +1,5 @@
+import { mealsToConfirm } from '../core/food';
+import { MealCheckCard } from './FoodView';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { addDays, fmt } from '../core/time';
 import { PendingForMe } from './Pending';
@@ -149,6 +151,8 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
           </ul>
         </section>
         ) });
+        const mealsDue = features.food ? mealsToConfirm(data.meals ?? [], me.id, today, nowMin) : [];
+        if (mealsDue.length > 0) slots.push({ key: 'meals', node: <MealCheckCard meals={mealsDue} memberId={me.id} /> });
         if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
         if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
         if (news.length > 0 && onDismiss) slots.push({ key: 'news', node: (

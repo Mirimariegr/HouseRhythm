@@ -5,6 +5,7 @@ import { builtinProducts, builtinTemplates, defaultLists, newHousehold } from '.
 import { normalize, type AnyItem, type Repo } from './data/repo';
 import { clearLocal, localRepo } from './data/localRepo';
 import { hasSupabase, supabase } from './data/supabaseClient';
+import { starterFeatures } from './ui/features';
 import { createHousehold, findHousehold, supabaseRepo } from './data/supabaseRepo';
 
 export type Status = 'loading' | 'auth' | 'setPassword' | 'onboarding' | 'claim' | 'ready' | 'error';
@@ -179,6 +180,7 @@ export async function createHouse(input: NewHouse) {
   const data = emptyHouse(h);
   data.members = [input.me, ...input.others].map((m, i) => ({ ...m, householdId: h.id, order: i, userId: i === 0 ? state.userId : undefined }));
   await r.replaceAll(data);
+  starterFeatures();
   setMe(input.me.id);
   await attach(r);
 }
@@ -186,7 +188,7 @@ export async function createHouse(input: NewHouse) {
 export function emptyHouse(h: Household): HouseData {
   return {
     household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [],
-    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [], goals: [],
+    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [], goals: [], foods: [], recipes: [], meals: [], body: [],
   };
 }
 
@@ -219,6 +221,10 @@ export async function replaceAll(incoming: HouseData) {
     prices: fix(incoming.prices),
     logs: fix(incoming.logs),
     goals: fix(incoming.goals ?? []),
+    foods: fix(incoming.foods ?? []),
+    recipes: fix(incoming.recipes ?? []),
+    meals: fix(incoming.meals ?? []),
+    body: fix(incoming.body ?? []),
   };
   await track(repo!.replaceAll(data));
   await attach(repo!);
@@ -250,7 +256,7 @@ export function upsert<T extends { id: string }>(coll: CollectionName, input: T)
     const rec = item as unknown as { createdBy?: string };
     item = { ...item, createdBy: rec.createdBy ?? state.meId, updatedBy: state.meId, updatedAt: new Date().toISOString() };
   }
-  const list = state.data[coll] as unknown as T[];
+  const list = (state.data[coll] ?? []) as unknown as T[];
   const i = list.findIndex((x) => x.id === item.id);
   const next = i >= 0 ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
   set({ data: { ...state.data, [coll]: next } });
@@ -259,7 +265,7 @@ export function upsert<T extends { id: string }>(coll: CollectionName, input: T)
 
 export function remove(coll: CollectionName, id: string) {
   if (!state.data) return;
-  const list = state.data[coll] as unknown as { id: string }[];
+  const list = (state.data[coll] ?? []) as unknown as { id: string }[];
   set({ data: { ...state.data, [coll]: list.filter((x) => x.id !== id) } });
   void track(repo!.remove(coll, id)).catch(() => {});
 }
@@ -370,7 +376,7 @@ export function hideToast() {
 export function removeMany(entries: { coll: CollectionName; id: string }[], label: string) {
   if (!state.data) return;
   const snapshot = entries
-    .map((e) => ({ coll: e.coll, item: (state.data![e.coll] as unknown as { id: string }[]).find((x) => x.id === e.id) }))
+    .map((e) => ({ coll: e.coll, item: ((state.data![e.coll] ?? []) as unknown as { id: string }[]).find((x) => x.id === e.id) }))
     .filter((x): x is { coll: CollectionName; item: { id: string } } => !!x.item);
   snapshot.forEach((x) => remove(x.coll, x.item.id));
   if (snapshot.length) showToast(label, () => { snapshot.forEach((x) => upsert(x.coll, x.item)); hideToast(); });

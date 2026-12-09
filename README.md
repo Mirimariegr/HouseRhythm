@@ -68,10 +68,17 @@ Un aviso unos minutos antes de cada bloque (a quien lo hace) y el domingo para o
 
 1. SQL Editor: ejecuta `supabase/migrations/0006_avisos.sql` (tablas, permisos y el temporizador de cada minuto).
 2. Edge Functions → Deploy a new function → Via Editor: llámala `push`, pega `supabase/functions/push/index.ts` y **desactiva «Verify JWT»** (la llama el temporizador, sin sesión).
-3. En la app: Ajustes → Avisos → «Generar claves». Copia las dos en Edge Functions → Secrets como `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`. La privada no va a ningún otro sitio.
+3. Las claves de los avisos (VAPID) se crean solas la primera vez y se guardan en un almacén privado de Supabase Storage.
 4. Cada persona, en su móvil y con su cuenta: Ajustes → «Activar avisos en este móvil». En iPhone, antes hay que añadir la app a la pantalla de inicio.
 
 La función usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase pone solo dentro de la función: nadie la copia ni la pega.
+
+## Comida (menú, kcal, peso)
+
+Se enciende en Ajustes → Funciones → «Comida» y sustituye la pestaña Compra (que queda dentro).
+
+1. SQL Editor: ejecuta `supabase/migrations/0007_comida.sql`. Crea `foods`, `recipes` y `meals` (de toda la casa) y `body` (peso, medidas y objetivo: **solo lo ve quien lo apunta**).
+2. Alimentos: una base de básicos sin marca, los que creáis vosotros y la búsqueda / escáner de códigos con [Open Food Facts](https://world.openfoodfacts.org) (gratuito, sin clave).
 
 ## Publicar en GitHub Pages
 

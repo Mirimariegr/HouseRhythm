@@ -55,3 +55,17 @@ export function fmtAmount(n: number, unit: Goal['unit']): string {
   const v = String(n).replace('.', ',');
   return unit === 'hours' ? `${v} h` : `${v} ${n === 1 ? 'vez' : 'veces'}`;
 }
+
+/** Racha: semanas seguidas cumplidas (la actual cuenta si ya está cumplida) y la mejor marca del último año. */
+export function goalStreak(goal: Goal, data: Pick<HouseData, 'logs'>, weekStart: DateStr): { current: number; best: number } {
+  const full = (ws: DateStr) => { const p = goalProgress(goal, data, ws); return p.target > 0 && p.done >= p.target; };
+  let current = full(weekStart) ? 1 : 0;
+  for (let ws = addDays(weekStart, -7), i = 0; i < 52 && full(ws); ws = addDays(ws, -7), i++) current++;
+  let best = current;
+  let run = 0;
+  for (let ws = addDays(weekStart, -7 * 52), i = 0; i <= 52; ws = addDays(ws, 7), i++) {
+    run = full(ws) ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return { current, best };
+}

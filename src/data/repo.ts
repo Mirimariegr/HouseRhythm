@@ -14,11 +14,11 @@ export interface Repo {
   subscribe(onChange: () => void): () => void;
 }
 
-export const COLLECTIONS: CollectionName[] = ['members', 'templates', 'routines', 'exceptions', 'commitments', 'tasks', 'notes', 'lists', 'products', 'trips', 'prices', 'logs', 'goals'];
+export const COLLECTIONS: CollectionName[] = ['members', 'templates', 'routines', 'exceptions', 'commitments', 'tasks', 'notes', 'lists', 'products', 'trips', 'prices', 'logs', 'goals', 'foods', 'recipes', 'meals', 'body'];
 
 /** Rellena colecciones que falten (datos guardados con versiones anteriores). */
 export function normalize(d: HouseData): HouseData {
   const out = { ...d } as HouseData;
-  for (const c of COLLECTIONS) if (!Array.isArray(out[c])) (out[c] as unknown[]) = [];
+  for (const c of COLLECTIONS) if (!Array.isArray(out[c])) (out as unknown as Record<string, unknown[]>)[c] = [];
   return out;
 }

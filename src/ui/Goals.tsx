@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Goal, HouseData } from '../core/model';
 import { uid } from '../core/ids';
-import { goalProgress, fmtAmount } from '../core/goals';
+import { goalProgress, goalStreak, fmtAmount } from '../core/goals';
 import { defaultIcon } from '../core/library';
 import { addDays } from '../core/time';
 import { shortDate } from '../i18n';
@@ -23,18 +23,19 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
-        <h3 className="text-lg font-bold">Objetivos de la semana</h3>
-        <button className="text-sm underline" onClick={() => setEdit('new')}>+ Objetivo</button>
+        <h3 className="text-lg font-bold">Retos de la semana</h3>
+        <button className="text-sm underline" onClick={() => setEdit('new')}>+ Reto</button>
       </div>
       {goals.length === 0 ? (
         <button className="panel p-4 w-full text-left text-sm muted" onClick={() => setEdit('new')}>
-          Para lo que es flexible: «Reliotek 8 h/semana» o «Deporte 6 veces» (correr, gym…). Vas sumando cuando lo haces y ves cuánto falta.
+          Un reto pequeño para la semana: «Correr 3 veces» o «Noruego 2 h». Vas sumando cuando lo haces, ves cuánto falta y cada semana cumplida suma a tu racha 🔥.
         </button>
       ) : (
         <ul className="flex flex-col gap-2">
           {goals.map((g) => {
             const p = goalProgress(g, data, weekStart);
             const full = p.done >= p.target;
+            const st = goalStreak(g, data, weekStart);
             return (
               <li key={g.id} className="card p-3">
                 <div className="flex items-center gap-3">
@@ -47,7 +48,9 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
                       <div className="h-full rounded-full transition-all" style={{ width: `${p.pct * 100}%`, background: full ? 'var(--sun)' : 'var(--brand)' }} />
                     </div>
                     <div className="text-xs muted mt-1">
-                      {full ? '¡Conseguido esta semana!' : `Faltan ${fmtAmount(p.left, g.unit)}`}
+                      {full ? '🎉 ¡Reto conseguido esta semana!' : `Faltan ${fmtAmount(p.left, g.unit)}`}
+                      {st.current > 1 && <b style={{ color: 'var(--sun-ink, var(--ink))' }}> · 🔥 {st.current} semanas seguidas</b>}
+                      {st.current <= 1 && st.best > 1 && ` · Mejor racha: ${st.best} semanas`}
                       {Object.keys(p.byVariant).length > 0 && ` · ${Object.entries(p.byVariant).map(([v, n]) => `${v} ${n}`).join(' · ')}`}
                     </div>
                   </button>
@@ -59,22 +62,27 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
           })}
         </ul>
       )}
-      <LogSheet goal={logFor} date={logDate} meId={meId} onClose={() => setLogFor(null)} />
+      <LogSheet goal={logFor} date={logDate} meId={meId} data={data} weekStart={weekStart} onClose={() => setLogFor(null)} />
       {edit && <GoalSheet data={data} goal={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </section>
   );
 }
 
-function LogSheet({ goal, date, meId, onClose }: { goal: Goal | null; date: string; meId: string | null; onClose: () => void }) {
+function LogSheet({ goal, date, meId, data, weekStart, onClose }: { goal: Goal | null; date: string; meId: string | null; data: HouseData; weekStart: string; onClose: () => void }) {
   const [variant, setVariant] = useState<string | undefined>();
   const [custom, setCustom] = useState(60);
   if (!goal) return <Sheet open={false} onClose={onClose} title="">{null}</Sheet>;
   const add = (minutes?: number, v?: string) => {
     const entry = { id: uid('ge'), date, minutes, variant: v ?? variant, by: meId ?? undefined };
-    upsert<Goal>('goals', { ...goal, entries: [...goal.entries, entry] });
+    const next = { ...goal, entries: [...goal.entries, entry] };
+    const before = goalProgress(goal, data, weekStart);
+    const after = goalProgress(next, data, weekStart);
+    upsert<Goal>('goals', next);
     onClose();
     setVariant(undefined);
-    showToast(`Apuntado en «${goal.title}»`, () => upsert<Goal>('goals', goal));
+    const won = before.done < before.target && after.done >= after.target;
+    const streak = won ? goalStreak(next, data, weekStart).current : 0;
+    showToast(won ? `🎉 ¡Reto «${goal.title}» conseguido!${streak > 1 ? ` 🔥 ${streak} semanas seguidas` : ''}` : `Apuntado en «${goal.title}» · faltan ${fmtAmount(after.left, goal.unit)}`, () => upsert<Goal>('goals', goal));
   };
   const variants = goal.variants?.filter((v) => v.trim()) ?? [];
   return (
@@ -124,10 +132,10 @@ function GoalSheet({ data, goal, onClose }: { data: HouseData; goal: Goal | null
     onClose();
   };
   return (
-    <Sheet open onClose={onClose} title={goal ? 'Editar objetivo' : 'Nuevo objetivo semanal'}>
+    <Sheet open onClose={onClose} title={goal ? 'Editar reto' : 'Nuevo reto semanal'}>
       <div className="flex flex-col gap-4">
         <Field label="Qué">
-          <input className="field" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Reliotek, Deporte, Noruego…" autoFocus={!goal} />
+          <input className="field" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Correr, Deporte, Noruego…" autoFocus={!goal} />
         </Field>
         <Field label="Cómo se mide">
           <Segmented value={d.unit} onChange={(unit) => setD({ ...d, unit, target: unit === 'hours' ? 8 : 6 })} options={[
@@ -147,7 +155,7 @@ function GoalSheet({ data, goal, onClose }: { data: HouseData; goal: Goal | null
           label="Sumar lo hecho en la agenda" hint="Si un plan con ese nombre (o una variante) se marca como hecho, cuenta solo." />
         <button className="btn btn-primary" disabled={!d.title.trim() || d.target <= 0} onClick={save}>Guardar</button>
         {goal && (
-          <ConfirmButton confirmLabel="¿Borrar? Podrás deshacerlo" onConfirm={() => { removeMany([{ coll: 'goals', id: goal.id }], 'Objetivo borrado'); onClose(); }}>
+          <ConfirmButton confirmLabel="¿Borrar? Podrás deshacerlo" onConfirm={() => { removeMany([{ coll: 'goals', id: goal.id }], 'Reto borrado'); onClose(); }}>
             <Icon name="trash" size={18} /> Borrar objetivo
           </ConfirmButton>
         )}

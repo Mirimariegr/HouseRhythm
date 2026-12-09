@@ -31,18 +31,9 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { title: 'Bienvenida a HouseRhythm', text: 'La agenda de toda la casa en un sitio: personas, mascotas y quién se encarga de qué. Te la enseño en un minuto.' },
-  { target: 'now', tab: 'now', title: 'Ahora', text: 'Lo que toca en este momento y cuánto queda. Debajo, solo lo siguiente. Lo demás puede esperar.' },
-  { target: 'days', tab: 'agenda', title: 'Tu semana', text: 'Toca un día para verlo. El punto amarillo es hoy; si sale uno rojo, hay algo que resolver ese día.' },
-  { target: 'filters', tab: 'agenda', title: 'Solo lo tuyo, o todo', text: 'Mira solo tu agenda o combina personas y mascotas: por ejemplo, tú y Sansa.' },
-  { target: 'fab', tab: 'agenda', title: 'Añadir algo', text: 'Con este botón añades lo que sea de dos formas: pidiéndoselo al organizador con tus palabras o rellenándolo tú. Puedes elegir con quién va cada cosa.' },
-  { target: 'weektools', tab: 'agenda', title: 'El organizador', text: 'Pídele que organice la semana, copie lo de la pasada o reparta tareas. Y aquí marcas una ausencia: te digo qué queda sin cubrir.' },
-  { target: 'nav-shop', tab: 'agenda', title: 'La compra', text: 'Listas compartidas con vuestros productos de siempre. Se pueden unir a una tarea para tacharlas en el súper.' },
-  { target: 'nav-tasks', tab: 'agenda', title: 'Tareas', text: 'Apunta tareas en un momento: sin asignar, para quien esté libre o para ti. Desde aquí también se reparten las pendientes.' },
-  { target: 'nav-more', tab: 'agenda', title: 'Familia y ajustes', text: 'En «Más» están la familia (añadir e invitar), la biblioteca de actividades y los ajustes.' },
-  { target: 'organizer', tab: 'agenda', title: 'El organizador', text: 'Cuéntale qué hay que organizar («mañana tengo médico a las 10, va Cristian») y te propone bloques. También puede proponer mover o quitar cosas, pero nada cambia hasta que tú lo confirmas.' },
-  { target: 'bell', tab: 'agenda', title: 'Avisos', text: 'Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo.' },
-  { title: '¡Lista!', text: 'Si quieres repetir este recorrido, está en Más → Ajustes.' },
+  { target: 'now', tab: 'now', title: '1. Ahora', text: 'Lo que toca en este momento y cuánto queda. Cuando acabes, toca «Hecho». Lo demás puede esperar.' },
+  { target: 'fab', tab: 'now', title: '2. Añadir algo', text: 'Con este botón añades lo que sea: díselo al organizador con tus palabras («el jueves tengo médico a las 10») o rellénalo tú.' },
+  { target: 'days', tab: 'agenda', title: '3. Tu semana', text: '¡Listo! Aquí ves la semana de toda la casa. Para que te avise el móvil y para encender extras (comida, compra, retos), ve a Más → Ajustes.' },
 ];
 
 /** Recorrido de bienvenida: resalta cada parte de la pantalla con una explicación corta. */
