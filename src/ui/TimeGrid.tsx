@@ -105,6 +105,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
   // Estirar o acortar desde un borde.
   const [resize, setResize] = useState<{ id: string; edge: 'top' | 'bottom'; start: number; end: number } | null>(null);
   const resizeRef = useRef<typeof resize>(null);
+  const resizeHold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const minuteAt = (clientY: number) => {
     const r = body.current!.getBoundingClientRect();
     return Math.round((from + (clientY - r.top) / PX) / SNAP) * SNAP;
@@ -156,7 +157,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
 
   return (
     <div className="card overflow-hidden select-none">
-      <div ref={scroller} className="overflow-auto overscroll-contain" style={{ maxHeight: tall ? 'calc(100dvh - 230px)' : 'min(68dvh, 620px)' }}>
+      <div ref={scroller} className="overflow-auto lg:overscroll-contain" style={{ maxHeight: tall ? 'calc(100dvh - 230px)' : 'min(68dvh, 620px)' }}>
         <div style={{ minWidth: 40 + columns.length * minColWidth }}>
           <div className="sticky top-0 z-20 flex border-b line" style={{ background: 'var(--card)' }}>
             <div className="w-10 shrink-0" />
@@ -268,17 +269,25 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                         <span key={edge} role="slider" aria-label={edge === 'top' ? 'Cambiar la hora de empezar' : 'Cambiar la hora de terminar'}
                           aria-valuetext={fmt(edge === 'top' ? b.start : b.end)}
                           className={`resize-handle absolute left-0 right-0 z-[2] flex justify-center ${edge === 'top' ? 'top-0 items-start' : 'bottom-0 items-end'}`}
-                          style={{ height: 10, cursor: 'ns-resize', touchAction: 'none' }}
+                          style={{ height: 10, cursor: 'ns-resize' }}
                           onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
                           onPointerDown={(e) => {
                             e.stopPropagation();
+                            const startResize = () => {
+                              const r = { id: b.id, edge, start: b.start, end: b.end };
+                              resizeRef.current = r;
+                              setResize(r);
+                              document.addEventListener('touchmove', blockTouchMove, { passive: false });
+                              if (e.pointerType !== 'mouse') navigator.vibrate?.(12);
+                            };
                             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                            const r = { id: b.id, edge, start: b.start, end: b.end };
-                            resizeRef.current = r;
-                            setResize(r);
-                            document.addEventListener('touchmove', blockTouchMove, { passive: false });
+                            // Con el dedo: mantener pulsado, para que deslizar siga siendo hacer scroll.
+                            if (e.pointerType === 'mouse') startResize();
+                            else resizeHold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(startResize, HOLD_MS) };
                           }}
                           onPointerMove={(e) => {
+                            const hold = resizeHold.current;
+                            if (hold && !resizeRef.current && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) { clearTimeout(hold.timer); resizeHold.current = null; }
                             const r = resizeRef.current;
                             if (!r) return;
                             const m = minuteAt(e.clientY);
@@ -290,7 +299,10 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                           }}
                           onPointerUp={(e) => {
                             e.stopPropagation();
+                            const tapped = resizeHold.current; // tocar sin mantener: abrir el bloque
+                            clearTimeout(tapped?.timer); resizeHold.current = null;
                             const r = resizeRef.current;
+                            if (!r) { if (tapped) onOpen(b); return; }
                             resizeRef.current = null;
                             setResize(null);
                             document.removeEventListener('touchmove', blockTouchMove);
@@ -299,7 +311,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                             const orig = c.items.find((x) => x.b.id === r?.id)?.b;
                             if (r && orig && (r.start !== orig.start || r.end !== orig.end)) onResize(orig, r.start, r.end);
                           }}
-                          onPointerCancel={() => { resizeRef.current = null; setResize(null); document.removeEventListener('touchmove', blockTouchMove); }}>
+                          onPointerCancel={() => { clearTimeout(resizeHold.current?.timer); resizeHold.current = null; resizeRef.current = null; setResize(null); document.removeEventListener('touchmove', blockTouchMove); }}>
                           <span className="block w-6 h-1 rounded-full mt-0.5 mb-0.5" style={{ background: `color-mix(in srgb, ${color} 70%, transparent)` }} />
                         </span>
                       ))}

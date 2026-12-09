@@ -40,6 +40,13 @@ export function remindersFor(data: Pick<HouseData, 'household' | 'members'>, day
       const doerId = b.caregiverId ?? b.memberId;
       const doer = people.get(doerId);
       if (!doer) continue;
+      // Al terminar: «¿Cómo ha ido?» (si lo ha pedido), salvo trayectos y si sigue otro trozo de lo mismo.
+      if (doer.askAfter && b.level !== 'travel' && !sorted.some((x) => x !== b && x.sourceId === b.sourceId && (x.caregiverId ?? x.memberId) === doerId && x.start >= b.end && x.start - b.end <= 15)) {
+        const endAt = localToUtc(day.date, b.end, tz).getTime();
+        if (endAt > now.getTime() && endAt <= until) {
+          push({ key: `${doerId}:after:${b.id}`, memberId: doerId, fireAt: new Date(endAt).toISOString(), title: `¿Cómo ha ido? ${b.icon ?? ''} ${b.title}`.replace(/\s+/g, ' ').trim(), body: 'Toca para apuntar si lo has hecho.', url: './' });
+        }
+      }
       const before = doer.reminderMin ?? DEFAULT_REMINDER_MIN;
       if (before <= 0) continue;
       // Un trozo que sigue a otro de lo mismo no vuelve a avisar.

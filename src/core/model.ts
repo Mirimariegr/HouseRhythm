@@ -40,6 +40,8 @@ export interface Member {
   reminderMin?: number;
   /** Aviso del domingo para organizar la semana (sin definir = sí). */
   weeklyReminder?: boolean;
+  /** Aviso al terminar cada bloque: «¿Cómo ha ido?» (sin definir = no). */
+  askAfter?: boolean;
 }
 
 export interface Absence {

@@ -1,11 +1,11 @@
-import type { HouseData, ScheduledBlock, WeekPlan } from '../core/model';
-import { fmt } from '../core/time';
+import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
+import { addDays, fmt } from '../core/time';
 import { PendingForMe } from './Pending';
 import { WeeklyReview, weeklyDue } from './WeeklyReview';
 import { useFeatures } from './features';
 import { useState, type ReactNode } from 'react';
 import { dayLabel, S } from '../i18n';
-import { setMe, useApp } from '../store';
+import { setMe, upsert, useApp } from '../store';
 import { usePushOn } from './Avisos';
 import { pushSupported } from '../data/push';
 import { Avatar } from './controls';
@@ -75,7 +75,9 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
   const upcoming = mine.filter((b) => b.start > nowMin && !b.done);
   const next = upcoming[0];
   const conflicts = day.blocks.filter((b) => b.severity === 'conflict' && b.end > nowMin);
-  const review = mine.filter((b) => b.end <= nowMin && b.level !== 'travel' && b.sourceType !== 'task' && !logOf(data, b)).slice(-4);
+  // Lo que ya pasó y nadie ha apuntado: rutinas y citas sin registro, y tareas sin marcar.
+  const pastAll = mine.filter((b) => b.end <= nowMin && b.level !== 'travel' && (b.sourceType === 'task' ? !b.done && !b.suggested : !logOf(data, b)));
+  const review = pastAll.filter((b, i) => pastAll.findIndex((x) => x.sourceId === b.sourceId && x.sourceType === b.sourceType) === i).slice(-5);
   const doneCount = mine.filter((b) => b.end <= nowMin || b.done).length;
 
   return (
@@ -122,25 +124,33 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         // Una cosa cada vez: lo más urgente arriba y el resto plegado (TDAH: menos ruido).
         const slots: { key: string; node: ReactNode }[] = [];
         if (data.tasks.some((t) => t.pendingFor === me.id && !t.done)) slots.push({ key: 'pending', node: <PendingForMe data={data} meId={me.id} /> });
-        if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
-        if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
-        if (features.howItWent && review.length > 0) slots.push({ key: 'review', node: (
+        if ((features.howItWent || review.some((b) => b.sourceType === 'task')) && review.length > 0) slots.push({ key: 'review', node: (
         <section className="card p-4">
-          <h3 className="font-bold mb-1">¿Cómo ha ido hoy?</h3>
+          <h3 className="font-bold mb-1">¿Cómo ha ido hoy? <span className="text-sm muted font-normal">· {review.length}</span></h3>
           <p className="text-xs muted mb-3">Un toque por cosa. Con esto la app (y el organizador) aprenden a ajustar vuestros horarios.</p>
           <ul className="flex flex-col gap-2.5">
-            {review.map((b) => (
+            {review.filter((b) => features.howItWent || b.sourceType === 'task').map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2">
                 <button className="min-w-0 text-left" onClick={() => ui.openBlock(b)}>
                   <span className="block text-sm font-semibold truncate">{b.icon} {b.title}</span>
                   <span className="block text-xs muted mono">{fmt(b.start)}–{fmt(b.end)}{b.caregiverId === me.id && b.memberId !== me.id ? ` · con ${byId.get(b.memberId)?.name}` : ''}</span>
                 </button>
-                <HowItWent data={data} b={b} compact />
+                {b.sourceType === 'task' ? (
+                  <span className="flex gap-1.5 shrink-0">
+                    <button className="btn btn-soft !min-h-9 !px-2.5 text-sm" aria-label="Hecha" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={16} /></button>
+                    <button className="btn btn-ghost !min-h-9 !px-2.5 text-sm" onClick={() => {
+                      const t = data.tasks.find((x) => x.id === b.sourceId);
+                      if (t) upsert<Task>('tasks', { ...t, date: addDays(today, 1), weekOf: undefined, accepted: false });
+                    }}>Mañana</button>
+                  </span>
+                ) : <HowItWent data={data} b={b} compact />}
               </li>
             ))}
           </ul>
         </section>
         ) });
+        if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
+        if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
         if (news.length > 0 && onDismiss) slots.push({ key: 'news', node: (
         <section>
           <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>

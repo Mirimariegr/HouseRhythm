@@ -19,7 +19,8 @@ const fnUrl = () => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/push`;
 export async function serverKey(): Promise<string | null | 'no-function'> {
   try {
     const r = await fetch(fnUrl(), { headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY } });
-    if (!r.ok) return 'no-function';
+    if (r.status === 404) return 'no-function';
+    if (!r.ok) return null;
     return ((await r.json()) as { publicKey: string | null }).publicKey;
   } catch {
     return 'no-function';
@@ -43,7 +44,7 @@ export async function enablePush(householdId: string, memberId: string): Promise
   if (needsInstallIOS()) throw new Error('En iPhone, primero añade la app a la pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y ábrela desde ahí.');
   const key = await serverKey();
   if (key === 'no-function') throw new Error('Falta desplegar la función «push» en Supabase.');
-  if (!key) throw new Error('Faltan las claves de avisos en Supabase (mira «Configurar avisos» más abajo).');
+  if (!key) throw new Error('La función «push» no ha podido preparar las claves. Vuelve a desplegarla con el código más reciente.');
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('Sin permiso para avisar. Actívalo en los ajustes del navegador para esta web.');
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`));
@@ -66,15 +67,6 @@ export async function sendTest(): Promise<number> {
   const { data, error } = await supabase!.functions.invoke('push', { body: { test: true } });
   if (error) throw new Error(error.message);
   return (data as { sent: number }).sent;
-}
-
-/** Claves VAPID nuevas, generadas en este navegador (la privada solo se ve en pantalla). */
-export async function generateVapid(): Promise<{ publicKey: string; privateKey: string }> {
-  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
-  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
-  const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
-  const url64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return { publicKey: url64(raw), privateKey: jwk.d! };
 }
 
 let lastSync = '';

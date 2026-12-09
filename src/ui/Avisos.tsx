@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { DEFAULT_REMINDER_MIN } from '../core/reminders';
-import { currentSubscription, disablePush, enablePush, generateVapid, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
+import { currentSubscription, disablePush, enablePush, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
 import { upsert } from '../store';
 import { Toggle } from './controls';
 
@@ -64,6 +64,10 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
               ))}
             </div>
           </div>
+          <div className="mt-3">
+            <Toggle checked={!!me.askAfter} onChange={(v) => setMember({ askAfter: v })} label="Al terminar: «¿Cómo ha ido?»"
+              hint="Un aviso al acabar cada cosa para apuntar si la hiciste. Al tocarlo se abre la app con la pregunta." />
+          </div>
           {me.canCare && (
             <div className="mt-3">
               <Toggle checked={me.weeklyReminder !== false} onChange={(v) => setMember({ weeklyReminder: v })} label="Domingo: organizar la semana"
@@ -80,45 +84,23 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
   );
 }
 
-/** Puesta en marcha (una vez) en Supabase: SQL, función «push» y claves. */
+/** Puesta en marcha (una vez) en Supabase: el SQL y la función «push». Las claves se crean solas. */
 function ServerSetup() {
   const [state, setState] = useState<'checking' | 'ok' | 'no-function' | 'no-keys'>('checking');
-  const [keys, setKeys] = useState<{ publicKey: string; privateKey: string } | null>(null);
-  const [copied, setCopied] = useState('');
   useEffect(() => { void serverKey().then((k) => setState(k === 'no-function' ? 'no-function' : k ? 'ok' : 'no-keys')); }, []);
   if (state === 'checking' || state === 'ok') return null;
-  const copy = (t: string, what: string) => { void navigator.clipboard?.writeText(t); setCopied(what); setTimeout(() => setCopied(''), 2000); };
   return (
     <details className="mt-4 rounded-xl p-3 warn-bg" open>
-      <summary className="font-semibold cursor-pointer">Configurar avisos (una sola vez, en Supabase)</summary>
-      <ol className="text-sm mt-2 flex flex-col gap-2 list-decimal pl-5">
-        {state === 'no-function' && (
-          <>
-            <li>En Supabase → <b>SQL Editor</b>, ejecuta <span className="mono">supabase/migrations/0006_avisos.sql</span>.</li>
-            <li>En <b>Edge Functions → Deploy a new function → Via Editor</b>, llámala <span className="mono">push</span>, pega <span className="mono">supabase/functions/push/index.ts</span> y <b>desactiva «Verify JWT»</b>.</li>
-          </>
-        )}
-        <li>
-          Genera las claves de avisos y pégalas en <b>Edge Functions → Secrets</b>, con estos nombres:
-          {!keys ? (
-            <button className="btn btn-ghost w-full mt-2 !min-h-10 text-sm" onClick={() => void generateVapid().then(setKeys)}>Generar claves</button>
-          ) : (
-            <div className="flex flex-col gap-2 mt-2">
-              {([['VAPID_PUBLIC_KEY', keys.publicKey], ['VAPID_PRIVATE_KEY', keys.privateKey]] as const).map(([k, v]) => (
-                <div key={k} className="card p-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mono text-xs font-bold">{k}</span>
-                    <button className="text-xs underline" onClick={() => copy(v, k)}>{copied === k ? 'Copiada' : 'Copiar'}</button>
-                  </div>
-                  <div className="mono text-[11px] break-all muted">{v}</div>
-                </div>
-              ))}
-              <p className="text-xs">La privada solo se ve aquí: no la pegues en ningún chat ni en GitHub, solo en los Secrets de Supabase.</p>
-            </div>
-          )}
-        </li>
-        <li>Recarga esta página y pulsa «Activar avisos en este móvil».</li>
-      </ol>
+      <summary className="font-semibold cursor-pointer">Falta un paso en Supabase (una sola vez)</summary>
+      {state === 'no-function' ? (
+        <ol className="text-sm mt-2 flex flex-col gap-2 list-decimal pl-5">
+          <li>En Supabase → <b>SQL Editor</b>, ejecuta <span className="mono">supabase/migrations/0006_avisos.sql</span>.</li>
+          <li>En <b>Edge Functions → Deploy a new function → Via Editor</b>, llámala <span className="mono">push</span>, pega <span className="mono">supabase/functions/push/index.ts</span> y <b>desactiva «Verify JWT»</b>.</li>
+          <li>Recarga esta página. Las claves de los avisos se crean solas.</li>
+        </ol>
+      ) : (
+        <p className="text-sm mt-2">La función «push» está, pero no ha podido preparar las claves. Vuelve a desplegarla con el código más reciente y recarga.</p>
+      )}
     </details>
   );
 }

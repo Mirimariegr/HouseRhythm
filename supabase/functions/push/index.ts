@@ -8,8 +8,9 @@
 // Despliegue: crea la función «push» con este código y DESACTIVA «Verify JWT»
 // (la llama el temporizador de la base de datos, que no tiene sesión).
 //
-// Secretos (Supabase → Edge Functions → Secrets), los genera la app en Ajustes → Avisos:
-//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+// Claves de avisos (VAPID): se crean solas la primera vez y se guardan en un almacén privado
+// de Supabase Storage («push-config»), al que solo llega esta función. No hay que configurar nada.
+// (Si alguien prefiere ponerlas a mano: secretos VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY.)
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo dentro de la función:
 // nadie tiene que copiarlos ni pegarlos en ningún sitio.
 import webpush from 'npm:web-push@3.6.7';
@@ -26,18 +27,44 @@ const json = (body: unknown, status = 200) =>
 type Sub = { endpoint: string; p256dh: string; auth: string };
 type Row = { household_id: string; key: string; member_id: string; title: string; body: string; url: string | null };
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+type Keys = { publicKey: string; privateKey: string };
+type Db = ReturnType<typeof createClient>;
+const BUCKET = 'push-config';
+let cached: Keys | null = null;
+
+/** Claves de avisos: de los secretos si existen; si no, del almacén privado (y si no hay, se crean). */
+async function vapidKeys(db: Db): Promise<Keys> {
+  if (cached) return cached;
   const pub = Deno.env.get('VAPID_PUBLIC_KEY');
   const priv = Deno.env.get('VAPID_PRIVATE_KEY');
-  if (req.method === 'GET') return json({ publicKey: pub ?? null });
-  if (!pub || !priv) return json({ error: 'Faltan los secretos VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY.' }, 500);
+  if (pub && priv) return (cached = { publicKey: pub, privateKey: priv });
+  const read = async () => {
+    const { data, error } = await db.storage.from(BUCKET).download('vapid.json');
+    return error || !data ? null : (JSON.parse(await data.text()) as Keys);
+  };
+  const found = await read();
+  if (found) return (cached = found);
+  await db.storage.createBucket(BUCKET, { public: false }).catch(() => {});
+  const fresh = webpush.generateVAPIDKeys() as Keys;
+  const { error } = await db.storage.from(BUCKET).upload('vapid.json', new Blob([JSON.stringify(fresh)], { type: 'application/json' }), { upsert: false });
+  if (error) {
+    const again = await read(); // otra ejecución las creó a la vez
+    if (again) return (cached = again);
+    throw new Error(`No he podido guardar las claves de avisos: ${error.message}`);
+  }
+  return (cached = fresh);
+}
 
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const url = Deno.env.get('SUPABASE_URL');
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !service) return json({ error: 'La función no tiene acceso a la base de datos.' }, 500);
   const db = createClient(url, service, { auth: { persistSession: false } });
-  webpush.setVapidDetails('https://mirimariegr.github.io/HouseRhythm/', pub, priv);
+  let keys: Keys;
+  try { keys = await vapidKeys(db); } catch (e) { return json({ error: (e as Error).message, publicKey: null }, 500); }
+  if (req.method === 'GET') return json({ publicKey: keys.publicKey });
+  webpush.setVapidDetails('https://mirimariegr.github.io/HouseRhythm/', keys.publicKey, keys.privateKey);
 
   const send = async (subs: Sub[], payload: Record<string, unknown>) => {
     let ok = 0;

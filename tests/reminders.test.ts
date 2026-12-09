@@ -40,3 +40,12 @@ describe('remindersFor', () => {
     expect(r[0].url).toBe('./?organizar=1');
   });
 });
+
+describe('aviso al terminar', () => {
+  it('solo si la persona lo pide', () => {
+    const ana = { ...person('ana', 0), userId: 'u1', askAfter: true };
+    const d = input({ members: [ana, pet('perro', 1)], routines: [routine('paseo', 'perro', '12:00', '12:30', { preferredCaregiverId: 'ana', caregiverFixed: true })] });
+    const r = remindersFor({ ...d, household: { ...d.household, timezone: 'UTC' } }, buildWeek(d).days, new Date('2026-12-02T08:00:00Z'), 12);
+    expect(r.filter((x) => x.title.startsWith('¿Cómo ha ido?')).map((x) => x.fireAt)).toEqual(['2026-12-02T12:30:00.000Z']);
+  });
+});
