@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToList, baseFoods, copyMenu, dayTotals, estimateKcal, fromOpenFoodFacts, itemFromFood, itemFromRecipe, mealsToConfirm, recipeNutrients, scaleItem, searchFoods, shoppingFromMeals } from '../src/core/food';
+import { addToList, applyMenuProposals, baseFoods, menuWarnings, copyMenu, dayTotals, estimateKcal, fromOpenFoodFacts, itemFromFood, itemFromRecipe, mealsToConfirm, recipeNutrients, scaleItem, searchFoods, shoppingFromMeals } from '../src/core/food';
 import type { Meal, Recipe, ShoppingList } from '../src/core/model';
 
 const H = 'h1';
@@ -73,5 +73,31 @@ describe('comida', () => {
     expect(food).toMatchObject({ id: 'off-123', name: 'Yogur', brand: 'Marca', kcal: 60, protein: 4, per: 'g', portion: 125 });
     expect(fromOpenFoodFacts({ product_name: 'Sin datos' }, H)).toBeNull();
     expect(estimateKcal({ sex: 'f', age: 35, heightCm: 165, weightKg: 65, activity: 1.375 })).toBe(1850);
+  });
+});
+
+describe('planes y organizador de comidas', () => {
+  const members = [
+    { id: 'a', householdId: H, name: 'A', kind: 'person' as const, color: '#000', isPriority: false, canCare: true, order: 0, diet: { kcal: 2000, protein: 100 } },
+    { id: 'b', householdId: H, name: 'B', kind: 'person' as const, color: '#000', isPriority: false, canCare: true, order: 1 },
+  ];
+  it('avisa si faltan kcal o proteína en días con menú', () => {
+    const meals: Meal[] = (['desayuno', 'comida', 'cena'] as const).map((slot) => ({ id: slot, householdId: H, date: '2026-12-10', slot, memberIds: ['a', 'b'], planned: true, items: [itemFromFood(f('Arroz cocido'), 100)] }));
+    meals.push({ id: 'x', householdId: H, date: '2026-12-11', slot: 'cena', memberIds: ['a'], planned: true, items: [itemFromFood(f('Pan de barra'), 50)] });
+    const body = [{ id: 'g', householdId: H, memberId: 'b', kind: 'goal' as const, date: 'x', kcalTarget: 300 }];
+    const w = menuWarnings({ members, body, meals }, '2026-12-07', '2026-12-09');
+    expect(w.map((x) => `${x.memberId} ${x.kind}`)).toEqual(['a low', 'a protein', 'b high']);
+    expect(menuWarnings({ members, body, meals }, '2026-12-07', '2026-12-11')).toEqual([]); // solo la cena: aún no se avisa
+  });
+  it('mete las propuestas en el menú, juntando con lo que ya hay', () => {
+    const meals: Meal[] = [{ id: 'm', householdId: H, date: '2026-12-10', slot: 'cena', memberIds: ['a'], planned: true, items: [] }];
+    const out = applyMenuProposals({ household: data.household, members, meals, recipes: [], foods: [] }, [
+      { date: '2026-12-10', slot: 'cena', memberIds: ['a'], recipeId: null, name: 'Tortilla', icon: '🍳', amount: 1, unit: 'ración', kcal: 350, protein: 20, carbs: 10, fat: 25, reason: '' },
+      { date: '2026-12-10', slot: 'cena', memberIds: ['a', 'zz'], recipeId: null, name: 'Yogur', icon: null, amount: 125, unit: 'g', kcal: 76, protein: null, carbs: null, fat: null, reason: '' },
+      { date: '2026-12-11', slot: 'comida', memberIds: ['a', 'b'], recipeId: null, name: 'Paella', icon: null, amount: 1, unit: 'ración', kcal: 600, protein: null, carbs: null, fat: null, reason: '' },
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out.find((m) => m.id === 'm')!.items.map((i) => i.name)).toEqual(['Tortilla', 'Yogur']);
+    expect(out.find((m) => m.id !== 'm')!.memberIds).toEqual(['a', 'b']);
   });
 });

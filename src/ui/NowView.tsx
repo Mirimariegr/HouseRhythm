@@ -1,4 +1,4 @@
-import { mealsToConfirm } from '../core/food';
+import { mealsToConfirm, menuWarnings } from '../core/food';
 import { MealCheckCard } from './FoodView';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { addDays, fmt } from '../core/time';
@@ -153,6 +153,14 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         ) });
         const mealsDue = features.food ? mealsToConfirm(data.meals ?? [], me.id, today, nowMin) : [];
         if (mealsDue.length > 0) slots.push({ key: 'meals', node: <MealCheckCard meals={mealsDue} memberId={me.id} /> });
+        const dietWarn = features.food ? menuWarnings(data, today, today).filter((w) => w.date === today && w.memberId === me.id) : [];
+        if (dietWarn.length > 0) slots.push({ key: 'diet', node: (
+          <section className="rounded-2xl p-4 warn-bg">
+            <h3 className="font-bold">🥗 El menú de hoy no cuadra con tu plan</h3>
+            <p className="text-sm mt-1">{dietWarn.map((w) => w.text).join(' · ')}.</p>
+            <button className="btn btn-ghost w-full !min-h-10 text-sm mt-2" onClick={() => ui.goto('shop')}>Ver el menú</button>
+          </section>
+        ) });
         if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
         if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
         if (news.length > 0 && onDismiss) slots.push({ key: 'news', node: (

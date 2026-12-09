@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { BodyEntry, HouseData, Ingredient, Meal, MealItem, MealSlot, Member, Recipe, ShoppingList } from '../core/model';
-import { SLOTS, addToList, allFoods, copyMenu, dayTotals, estimateKcal, ingredientFrom, itemFromFood, itemFromRecipe, recipeNutrients, scaleItem, shoppingFromMeals, weekAverage } from '../core/food';
+import type { BodyEntry, DietPlan, HouseData, Ingredient, Meal, MealItem, MealSlot, Member, Recipe, ShoppingList } from '../core/model';
+import { SLOTS, addToList, kcalTargetOf, menuWarnings, allFoods, copyMenu, dayTotals, estimateKcal, ingredientFrom, itemFromFood, itemFromRecipe, recipeNutrients, scaleItem, shoppingFromMeals, weekAverage } from '../core/food';
 import { fmtAmount } from '../core/shopping';
 import { uid } from '../core/ids';
 import { addDays } from '../core/time';
@@ -13,6 +13,7 @@ import { FoodPicker, type Picked } from './FoodPicker';
 import { ShopView } from './ShopView';
 import { startOf } from './AgendaView';
 import { useFeatures } from './features';
+import { MenuOrganizer } from './MenuOrganizer';
 
 type Tab = 'menu' | 'today' | 'progress' | 'shop';
 
@@ -54,11 +55,15 @@ function MenuTab({ data, today, meId }: { data: HouseData; today: string; meId: 
   const [openMeal, setOpenMeal] = useState<string | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [recipesOpen, setRecipesOpen] = useState(false);
+  const [dietFor, setDietFor] = useState<Member | null>(null);
+  const [suggest, setSuggest] = useState<string | null>(null);
   const meals = data.meals ?? [];
   const people = eaters(data);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const weekMeals = meals.filter((m) => m.planned && m.date >= week && m.date <= addDays(week, 6));
   const prevMeals = meals.filter((m) => m.planned && m.date >= addDays(week, -7) && m.date < week);
+  const warnings = menuWarnings(data, week, today);
+  const nameOf = (id: string) => data.members.find((m) => m.id === id)?.name ?? '';
 
   const add = (p: Picked) => {
     if (!adding) return;
@@ -82,10 +87,31 @@ function MenuTab({ data, today, meId }: { data: HouseData; today: string; meId: 
         <div className="flex-1 text-center font-bold">{week === startOf(today) ? 'Esta semana' : `Semana del ${shortDate(week)}`}</div>
         <button className="w-10 h-10 rounded-full panel flex items-center justify-center" aria-label="Semana siguiente" onClick={() => setWeek(addDays(week, 7))}><Icon name="right" size={18} /></button>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button className="btn btn-primary !min-h-11 text-sm" disabled={!weekMeals.length} onClick={() => setShopOpen(true)}>🛒 Lista de la compra</button>
-        <button className="btn btn-soft !min-h-11 text-sm" onClick={() => setRecipesOpen(true)}>📖 Recetas</button>
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1" aria-label="Plan de cada persona">
+        {people.map((p) => {
+          const k = kcalTargetOf(data, p.id);
+          return (
+            <button key={p.id} className="chip text-sm shrink-0" onClick={() => setDietFor(p)}>
+              <Avatar member={p} size={20} /> {p.name} <span className="muted text-xs">{k ? `${k} kcal` : 'sin plan'}</span>
+            </button>
+          );
+        })}
       </div>
+      <div className="grid grid-cols-3 gap-2">
+        <button className="btn btn-primary !min-h-11 text-sm !px-2" onClick={() => setSuggest('')}>✨ Sugerir</button>
+        <button className="btn btn-soft !min-h-11 text-sm !px-2" disabled={!weekMeals.length} onClick={() => setShopOpen(true)}>🛒 Compra</button>
+        <button className="btn btn-soft !min-h-11 text-sm !px-2" onClick={() => setRecipesOpen(true)}>📖 Recetas</button>
+      </div>
+      {warnings.length > 0 && (
+        <section className="rounded-2xl p-3 warn-bg">
+          <h3 className="font-bold text-sm">⚠️ El menú no cuadra con el plan</h3>
+          <ul className="text-sm mt-1 flex flex-col gap-0.5">
+            {warnings.slice(0, 4).map((w) => <li key={w.date + w.memberId + w.kind}><span className="capitalize">{dayLabel(w.date).split(' ')[0]}</span> · {nameOf(w.memberId)}: {w.text}</li>)}
+            {warnings.length > 4 && <li className="muted">y {warnings.length - 4} más</li>}
+          </ul>
+          <button className="btn btn-ghost w-full !min-h-9 text-sm mt-2" onClick={() => setSuggest('Ajusta el menú de esta semana para que cuadre con el plan de cada persona: completa lo que falta y avisa de lo que sobra.')}>✨ Que el organizador lo ajuste</button>
+        </section>
+      )}
       {weekMeals.length === 0 && prevMeals.length > 0 && (
         <button className="btn btn-ghost" onClick={repeat}><Icon name="copy" size={18} /> Repetir el menú de la semana pasada</button>
       )}
@@ -116,6 +142,16 @@ function MenuTab({ data, today, meId }: { data: HouseData; today: string; meId: 
               );
             })}
           </div>
+          {weekMeals.some((m) => m.date === d) && (
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 pt-1.5 border-t line text-xs">
+              {people.map((p) => {
+                const k = dayTotals(meals, p.id, d).planned.kcal;
+                const t = kcalTargetOf(data, p.id);
+                const w = warnings.find((x) => x.date === d && x.memberId === p.id && x.kind !== 'protein');
+                return <span key={p.id} className={w ? 'font-semibold' : 'muted'} style={w ? { color: 'var(--warn)' } : undefined}>{p.name} {k}{t ? `/${t}` : ''} kcal{w ? ' ⚠️' : ''}</span>;
+              })}
+            </div>
+          )}
         </section>
       ))}
       <button className="text-sm underline self-center" onClick={() => setAdding({ date: today >= week && today <= addDays(week, 6) ? today : week, slot: 'picoteo' })}>+ Añadir un picoteo</button>
@@ -126,6 +162,8 @@ function MenuTab({ data, today, meId }: { data: HouseData; today: string; meId: 
       <MealSheet data={data} mealId={openMeal} meId={meId} onClose={() => setOpenMeal(null)} />
       <ShopFromMenu data={data} open={shopOpen} week={week} today={today} meId={meId} onClose={() => setShopOpen(false)} />
       <RecipesSheet data={data} open={recipesOpen} onClose={() => setRecipesOpen(false)} />
+      <DietSheet data={data} member={dietFor} onClose={() => setDietFor(null)} />
+      <MenuOrganizer data={data} open={suggest !== null} initial={suggest ?? ''} week={week} today={today} onClose={() => setSuggest(null)} />
     </div>
   );
 }
@@ -341,17 +379,13 @@ function useMe(data: HouseData, meId: string | null): [string | undefined, (id: 
   return [sel ?? meId ?? people[0]?.id, setSel, people];
 }
 
-function kcalGoal(data: HouseData, memberId?: string): BodyEntry | undefined {
-  return (data.body ?? []).find((b) => b.kind === 'goal' && b.memberId === memberId);
-}
-
 function TodayTab({ data, today, meId }: { data: HouseData; today: string; meId: string | null }) {
   const [date, setDate] = useState(today);
   const [who, setWho, people] = useMe(data, meId);
   const [adding, setAdding] = useState<MealSlot | null>(null);
   const meals = (data.meals ?? []).filter((m) => m.date === date && who && m.memberIds.includes(who));
   const t = who ? dayTotals(data.meals ?? [], who, date) : undefined;
-  const goal = kcalGoal(data, who)?.kcalTarget;
+  const goal = who ? kcalTargetOf(data, who) : undefined;
   const pct = goal && t ? Math.min(1, t.eaten.kcal / goal) : 0;
   if (!who) return <p className="panel p-3 text-sm">Añade a alguien de la familia para apuntar comidas.</p>;
   const add = (p: Picked) => {
@@ -427,17 +461,20 @@ const MEASURES: { key: 'waist' | 'hip' | 'chest' | 'arm' | 'thigh'; label: strin
 function ProgressTab({ data, today, meId }: { data: HouseData; today: string; meId: string | null }) {
   const [logOpen, setLogOpen] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
+  const [dietOpen, setDietOpen] = useState(false);
   if (!meId) return <p className="panel p-3 text-sm">El progreso es personal: entra con tu cuenta (o elige quién eres) para verlo.</p>;
   const mine = (data.body ?? []).filter((b) => b.memberId === meId);
   const logs = mine.filter((b) => b.kind === 'log').sort((a, b) => b.date.localeCompare(a.date));
   const goal = mine.find((b) => b.kind === 'goal');
+  const me = data.members.find((m) => m.id === meId);
+  const target = kcalTargetOf(data, meId);
   const weights = logs.filter((l) => l.weightKg).slice(0, 60).reverse();
   const last = weights[weights.length - 1];
   const first = weights[0];
   const avgs = [0, 1, 2, 3].map((i) => ({ week: addDays(startOf(today), -7 * i), ...weekAverage(data.meals ?? [], meId, addDays(startOf(today), -7 * i)) }));
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs muted flex items-center gap-1.5">🔒 Solo lo ves tú. El resto de la casa no ve tu peso, tus medidas ni tu objetivo.</p>
+      <p className="text-xs muted flex items-center gap-1.5">🔒 Tu peso, tus medidas y tu peso objetivo solo los ves tú. Las kcal de tu plan las ve la casa para organizar el menú.</p>
       <section className="card p-4">
         <div className="flex items-baseline justify-between">
           <h3 className="font-bold">Peso</h3>
@@ -449,7 +486,7 @@ function ProgressTab({ data, today, meId }: { data: HouseData; today: string; me
               <span className="text-3xl font-bold mono">{String(last.weightKg).replace('.', ',')}</span><span className="muted">kg</span>
               {first && first !== last && <span className="text-sm muted">({last.weightKg! - first.weightKg! > 0 ? '+' : ''}{String(Math.round((last.weightKg! - first.weightKg!) * 10) / 10).replace('.', ',')} kg desde el {shortDate(first.date)})</span>}
             </div>
-            {goal?.weightTarget && <p className="text-sm mt-1">Objetivo: {String(goal.weightTarget).replace('.', ',')} kg</p>}
+            <button className="text-sm mt-1 underline" onClick={() => setGoalOpen(true)}>{goal?.weightTarget ? `Objetivo: ${String(goal.weightTarget).replace('.', ',')} kg` : 'Poner peso objetivo'}</button>
             {weights.length > 1 && <WeightChart points={weights.map((w) => ({ date: w.date, v: w.weightKg! }))} target={goal?.weightTarget} />}
           </>
         ) : <p className="text-sm muted mt-2">Apunta tu peso cuando quieras. Una vez por semana, el mismo día y a la misma hora, es suficiente.</p>}
@@ -457,10 +494,10 @@ function ProgressTab({ data, today, meId }: { data: HouseData; today: string; me
 
       <section className="card p-4">
         <div className="flex items-baseline justify-between">
-          <h3 className="font-bold">Objetivo diario</h3>
-          <button className="text-sm underline" onClick={() => setGoalOpen(true)}>{goal?.kcalTarget ? 'Cambiar' : 'Ponerlo'}</button>
+          <h3 className="font-bold">Mi plan diario</h3>
+          <button className="text-sm underline" onClick={() => setDietOpen(true)}>{target ? 'Cambiar' : 'Ponerlo'}</button>
         </div>
-        <p className="text-sm mt-1">{goal?.kcalTarget ? <><b>{goal.kcalTarget} kcal</b> al día</> : 'Sin objetivo. Puedes calcularlo aproximado.'}</p>
+        <p className="text-sm mt-1">{target ? <><b>{target} kcal</b> al día{me?.diet?.protein ? ` · ${me.diet.protein} g proteína` : ''}</> : 'Sin objetivo. Puedes calcularlo aproximado.'}</p>
         <div className="grid grid-cols-4 gap-2 mt-3">
           {avgs.map((a, i) => (
             <div key={a.week} className="panel p-2 text-center">
@@ -504,7 +541,8 @@ function ProgressTab({ data, today, meId }: { data: HouseData; today: string; me
       )}
 
       <BodyLogSheet open={logOpen} data={data} meId={meId} today={today} last={logs[0]} onClose={() => setLogOpen(false)} />
-      <GoalSheet open={goalOpen} data={data} meId={meId} today={today} goal={goal} weight={last?.weightKg} onClose={() => setGoalOpen(false)} />
+      <GoalSheet open={goalOpen} data={data} meId={meId} today={today} goal={goal} onClose={() => setGoalOpen(false)} />
+      <DietSheet data={data} member={dietOpen ? me ?? null : null} onClose={() => setDietOpen(false)} />
     </div>
   );
 }
@@ -546,48 +584,86 @@ function BodyLogSheet({ open, data, meId, today, last, onClose }: { open: boolea
   );
 }
 
-function GoalSheet({ open, data, meId, today, goal, weight, onClose }: { open: boolean; data: HouseData; meId: string; today: string; goal?: BodyEntry; weight?: number; onClose: () => void }) {
-  const [kcal, setKcal] = useState(goal?.kcalTarget ?? 0);
+/** Peso objetivo (privado). */
+function GoalSheet({ open, data, meId, today, goal, onClose }: { open: boolean; data: HouseData; meId: string; today: string; goal?: BodyEntry; onClose: () => void }) {
   const [wt, setWt] = useState(goal?.weightTarget ?? 0);
-  const [calc, setCalc] = useState({ sex: 'f' as 'f' | 'm', age: 35, heightCm: 165, weightKg: weight ?? 65, activity: 1.375 });
-  useEffect(() => { if (open) { setKcal(goal?.kcalTarget ?? 0); setWt(goal?.weightTarget ?? 0); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const maint = estimateKcal(calc);
+  useEffect(() => { if (open) setWt(goal?.weightTarget ?? 0); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Sheet open={open} onClose={onClose} title="Objetivo diario">
+    <Sheet open={open} onClose={onClose} title="Peso objetivo">
       <div className="flex flex-col gap-1">
-        <Field label="Kcal al día"><NumberInput className="field !w-32" value={kcal} onValue={setKcal} /></Field>
-        <Field label="Peso objetivo (kg, opcional)"><NumberInput className="field !w-32" value={wt} decimals onValue={setWt} /></Field>
-        <details className="panel p-3 my-2">
-          <summary className="text-sm font-semibold cursor-pointer">Calcularlo aproximado</summary>
-          <div className="flex flex-col gap-1 mt-2">
-            <Segmented value={calc.sex} onChange={(sex) => setCalc({ ...calc, sex })} options={[{ value: 'f', label: 'Mujer' }, { value: 'm', label: 'Hombre' }]} />
-            <div className="grid grid-cols-3 gap-2">
-              <Field label="Edad"><NumberInput className="field" value={calc.age} onValue={(age) => setCalc({ ...calc, age })} /></Field>
-              <Field label="Altura (cm)"><NumberInput className="field" value={calc.heightCm} onValue={(heightCm) => setCalc({ ...calc, heightCm })} /></Field>
-              <Field label="Peso (kg)"><NumberInput className="field" value={calc.weightKg} decimals onValue={(weightKg) => setCalc({ ...calc, weightKg })} /></Field>
-            </div>
-            <Field label="Actividad">
-              <select className="field" value={calc.activity} onChange={(e) => setCalc({ ...calc, activity: Number(e.target.value) })}>
-                <option value={1.2}>Poca (sentada casi todo el día)</option>
-                <option value={1.375}>Ligera (camino o deporte 1-3 días)</option>
-                <option value={1.55}>Moderada (deporte 3-5 días)</option>
-                <option value={1.725}>Mucha (deporte casi a diario)</option>
-              </select>
-            </Field>
-            <p className="text-sm">Para <b>mantener</b>: unas <b>{maint} kcal</b>. Para bajar poco a poco, unas {maint - 400}.</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn btn-soft !min-h-9 text-sm" onClick={() => setKcal(maint)}>Usar {maint}</button>
-              <button className="btn btn-soft !min-h-9 text-sm" onClick={() => setKcal(maint - 400)}>Usar {maint - 400}</button>
-            </div>
-            <p className="text-xs muted">Es una estimación general (Mifflin-St Jeor), no un consejo médico. Si tienes alguna condición de salud, pregúntale a tu médico o nutricionista.</p>
-          </div>
-        </details>
+        <p className="text-sm muted">🔒 Solo lo ves tú.</p>
+        <Field label="Peso objetivo (kg)"><NumberInput className="field !w-32" value={wt} decimals onValue={setWt} /></Field>
         <button className="btn btn-primary mt-2" onClick={() => {
-          upsert<BodyEntry>('body', { ...(goal ?? { id: uid('bgoal'), householdId: data.household.id, memberId: meId, kind: 'goal' as const }), date: today, kcalTarget: kcal || undefined, weightTarget: wt || undefined });
+          upsert<BodyEntry>('body', { ...(goal ?? { id: uid('bgoal'), householdId: data.household.id, memberId: meId, kind: 'goal' as const }), date: today, weightTarget: wt || undefined });
           onClose();
         }}>Guardar</button>
       </div>
     </Sheet>
+  );
+}
+
+/** Calculadora orientativa de kcal para mantener o bajar poco a poco. */
+function KcalCalc({ weight, onUse }: { weight?: number; onUse: (kcal: number) => void }) {
+  const [calc, setCalc] = useState({ sex: 'f' as 'f' | 'm', age: 35, heightCm: 165, weightKg: weight ?? 65, activity: 1.375 });
+  const maint = estimateKcal(calc);
+  return (
+    <details className="panel p-3 my-2">
+      <summary className="text-sm font-semibold cursor-pointer">Calcularlo aproximado</summary>
+      <div className="flex flex-col gap-1 mt-2">
+        <Segmented value={calc.sex} onChange={(sex) => setCalc({ ...calc, sex })} options={[{ value: 'f', label: 'Mujer' }, { value: 'm', label: 'Hombre' }]} />
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Edad"><NumberInput className="field" value={calc.age} onValue={(age) => setCalc({ ...calc, age })} /></Field>
+          <Field label="Altura (cm)"><NumberInput className="field" value={calc.heightCm} onValue={(heightCm) => setCalc({ ...calc, heightCm })} /></Field>
+          <Field label="Peso (kg)"><NumberInput className="field" value={calc.weightKg} decimals onValue={(weightKg) => setCalc({ ...calc, weightKg })} /></Field>
+        </div>
+        <Field label="Actividad">
+          <select className="field" value={calc.activity} onChange={(e) => setCalc({ ...calc, activity: Number(e.target.value) })}>
+            <option value={1.2}>Poca (sentada casi todo el día)</option>
+            <option value={1.375}>Ligera (camino o deporte 1-3 días)</option>
+            <option value={1.55}>Moderada (deporte 3-5 días)</option>
+            <option value={1.725}>Mucha (deporte casi a diario)</option>
+          </select>
+        </Field>
+        <p className="text-sm">Para <b>mantener</b>: unas <b>{maint} kcal</b>. Para bajar poco a poco, unas {maint - 400}.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn btn-soft !min-h-9 text-sm" onClick={() => onUse(maint)}>Usar {maint}</button>
+          <button className="btn btn-soft !min-h-9 text-sm" onClick={() => onUse(maint - 400)}>Usar {maint - 400}</button>
+        </div>
+        <p className="text-xs muted">Es una estimación general (Mifflin-St Jeor), no un consejo médico. Si hay alguna condición de salud, mejor preguntar a un médico o nutricionista.</p>
+      </div>
+    </details>
+  );
+}
+
+/** Plan de comida de una persona: lo ve y lo puede cambiar cualquiera de la casa. */
+export function DietSheet({ data, member, onClose }: { data: HouseData; member: Member | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!member} onClose={onClose} title={member ? `Plan de ${member.name}` : ''}>
+      {member && <DietForm key={member.id} data={data} member={member} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function DietForm({ data, member, onClose }: { data: HouseData; member: Member; onClose: () => void }) {
+  const [d, setD] = useState<DietPlan>(() => ({ ...(member.diet ?? {}), kcal: member.diet?.kcal ?? kcalTargetOf(data, member.id) }));
+  const set = (p: Partial<DietPlan>) => setD((x) => ({ ...x, ...p }));
+  const weight = (data.body ?? []).filter((b) => b.memberId === member.id && b.weightKg).sort((a, b) => b.date.localeCompare(a.date))[0]?.weightKg;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm muted mb-2">Lo ve toda la casa, para poder organizar el menú y que el organizador avise si faltan o sobran kcal. El peso y las medidas siguen siendo privados.</p>
+      <Field label="Kcal al día"><NumberInput className="field !w-32" value={d.kcal ?? 0} onValue={(kcal) => set({ kcal: kcal || undefined })} /></Field>
+      <KcalCalc weight={weight} onUse={(kcal) => set({ kcal })} />
+      <Field label="Gramos al día (opcional)">
+        <div className="grid grid-cols-3 gap-2">
+          <label className="text-xs font-semibold">Proteína<NumberInput className="field mt-1" value={d.protein ?? 0} onValue={(protein) => set({ protein: protein || undefined })} /></label>
+          <label className="text-xs font-semibold">Hidratos<NumberInput className="field mt-1" value={d.carbs ?? 0} onValue={(carbs) => set({ carbs: carbs || undefined })} /></label>
+          <label className="text-xs font-semibold">Grasa<NumberInput className="field mt-1" value={d.fat ?? 0} onValue={(fat) => set({ fat: fat || undefined })} /></label>
+        </div>
+      </Field>
+      <Field label="No come / alergias"><input className="field" value={d.avoid ?? ''} onChange={(e) => set({ avoid: e.target.value || undefined })} placeholder="Sin lactosa, no le gusta el pescado" /></Field>
+      <Field label="Notas"><input className="field" value={d.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} placeholder="Cena ligera los días de gimnasio" /></Field>
+      <button className="btn btn-primary mt-2" onClick={() => { upsert<Member>('members', { ...member, diet: d }); onClose(); }}>Guardar plan</button>
+    </div>
   );
 }
 

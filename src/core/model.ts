@@ -42,6 +42,20 @@ export interface Member {
   weeklyReminder?: boolean;
   /** Aviso al terminar cada bloque: «¿Cómo ha ido?» (sin definir = no). */
   askAfter?: boolean;
+  /** Plan de comida (lo ve y lo puede cambiar cualquiera de la casa, para organizar el menú). */
+  diet?: DietPlan;
+}
+
+/** Objetivos diarios y preferencias de comida de una persona. */
+export interface DietPlan {
+  kcal?: number;
+  /** Gramos al día (opcionales). */
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  /** Alergias o lo que no come («sin lactosa, no le gusta el pescado»). */
+  avoid?: string;
+  notes?: string;
 }
 
 export interface Absence {

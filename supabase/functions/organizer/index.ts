@@ -1,6 +1,7 @@
 // HouseRhythm · Organizador (Supabase Edge Function, Deno)
 //
 // Un experto en organizar agendas familiares que SOLO propone: añadir, asignar, mover o quitar.
+// Con mode = "menu", propone comidas para el menú de la semana según el plan de cada persona.
 // La respuesta está limitada por un esquema JSON y la función no toca la base de datos:
 // la app enseña las propuestas y la persona decide cuáles aplicar (y puede deshacerlas).
 //
@@ -83,6 +84,61 @@ const SCHEMA = {
   },
 };
 
+// ───── Modo «menú»: propone comidas para el menú de la semana ─────
+const MENU_SYSTEM = `Eres el organizador de comidas de HouseRhythm: una persona experta en nutrición práctica y en organizar el menú semanal de una familia, con mucha experiencia ayudando a personas con TDAH (pocas decisiones, recetas sencillas, repetir lo que funciona, cocinar una vez para dos días).
+
+Solo PROPONES comidas para el menú; la persona elige cuáles añadir. No eres médico: no diagnostiques ni prometas resultados; si alguien menciona una enfermedad o un trastorno alimentario, sugiere con cariño consultar a un profesional y no hagas planes restrictivos.
+
+Recibes en el contexto:
+- "people": cada persona con su "diet" (kcal y gramos de proteína/hidratos/grasa al día, lo que evita o no le gusta, notas) y los días que está fuera ("away").
+- "week": por día, lo que ya hay en el menú y las kcal previstas por persona.
+- "warnings": días en que a alguien le faltan o le sobran kcal o le falta proteína.
+- "recipes": las recetas de la casa con sus kcal por ración (úsalas por su id cuando encajen: "recipeId").
+
+Cómo trabajas:
+- Cada elemento de "meals" es UNA cosa en UNA comida: día (YYYY-MM-DD), "slot" (desayuno, comida, merienda, cena, picoteo), quiénes la comen ("memberIds", solo ids del contexto), nombre, cantidad y unidad por persona, y kcal y macros POR PERSONA (estimación realista para esa cantidad).
+- Si es una receta de la casa, pon su "recipeId", unit = "ración" y amount = raciones por persona. Si no, recipeId = null y usa g, ml o ud (o "ración" para un plato sin receta).
+- Respeta lo que cada persona evita. No propongas nada a quien está fuera ese día.
+- Completa los huecos sin cambiar lo que ya está, salvo que te lo pidan. Para cuadrar las kcal, añade o ajusta raciones de forma sencilla (un yogur, un puñado de frutos secos, más ración de arroz…).
+- Si personas con objetivos distintos comen lo mismo, propón el mismo plato con cantidades distintas en elementos separados.
+- Pocas propuestas y útiles (máximo unas 20). Platos reconocibles y fáciles; repite cenas o comidas si ayuda.
+- En "reply" resume en 1–3 frases (y avisa de lo importante: «a Cristian le faltan unas 400 kcal el jueves»). En cada elemento, "reason" en una frase.
+- Si falta algo imprescindible, pregúntalo en "question" y no inventes.
+- Responde en el idioma del usuario (normalmente español).`;
+
+const MENU_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'question', 'meals'],
+  properties: {
+    reply: { type: 'string' },
+    question: nullable({ type: 'string' }),
+    meals: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['date', 'slot', 'memberIds', 'recipeId', 'name', 'icon', 'amount', 'unit', 'kcal', 'protein', 'carbs', 'fat', 'reason'],
+        properties: {
+          date: { type: 'string', format: 'date' },
+          slot: { type: 'string', enum: ['desayuno', 'comida', 'merienda', 'cena', 'picoteo'] },
+          memberIds: { type: 'array', items: { type: 'string' } },
+          recipeId: nullable({ type: 'string' }),
+          name: { type: 'string' },
+          icon: nullable({ type: 'string' }),
+          amount: { type: 'number' },
+          unit: { type: 'string', enum: ['ración', 'g', 'ml', 'ud'] },
+          kcal: { type: 'integer' },
+          protein: nullable({ type: 'number' }),
+          carbs: nullable({ type: 'number' }),
+          fat: nullable({ type: 'number' }),
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
 type Turn = { role: 'user' | 'assistant'; content: string };
 
 Deno.serve(async (req) => {
@@ -101,7 +157,8 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
     if (!apiKey) return json({ error: 'Falta el secreto ANTHROPIC_API_KEY en Supabase.' }, 500);
 
-    const { message, context, history } = (await req.json()) as { message: string; context: unknown; history?: Turn[] };
+    const { message, context, history, mode } = (await req.json()) as { message: string; context: unknown; history?: Turn[]; mode?: 'menu' };
+    const menu = mode === 'menu';
     if (!message || typeof message !== 'string' || message.length > 4000) return json({ error: 'Mensaje no válido.' }, 400);
 
     const client = new Anthropic({ apiKey });
@@ -112,8 +169,8 @@ Deno.serve(async (req) => {
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: SYSTEM,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+      system: menu ? MENU_SYSTEM : SYSTEM,
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: menu ? MENU_SCHEMA : SCHEMA } },
       messages: [
         ...turns.map((t) => ({ role: t.role, content: t.content })),
         { role: 'user', content: `Contexto de la casa (JSON):\n${JSON.stringify(context)}\n\nPetición:\n${message}` },
@@ -121,7 +178,7 @@ Deno.serve(async (req) => {
     });
 
     if (response.stop_reason === 'refusal') {
-      return json({ reply: 'No puedo ayudar con esa petición. Prueba a contarme qué necesitas organizar.', question: null, blocks: [] });
+      return json({ reply: 'No puedo ayudar con esa petición. Prueba a contarme qué necesitas organizar.', question: null, blocks: [], meals: [] });
     }
     if (response.stop_reason === 'max_tokens') {
       return json({ error: 'La propuesta era demasiado larga. Pide menos cosas a la vez.' }, 502);

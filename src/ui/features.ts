@@ -12,10 +12,11 @@ export interface Features {
 
 export const FEATURE_INFO: { key: keyof Features; label: string; hint: string; tips: string[] }[] = [
   { key: 'food', label: '🥗 Comida', hint: 'Menú de la semana, kcal, peso y medidas, y la compra que sale sola del menú.', tips: [
-    'Empieza por el menú: arrastra o añade 3 o 4 comidas de la semana, no hace falta llenarla entera.',
+    'Toca el nombre de cada persona arriba del menú para poner su plan (kcal, proteína, lo que no come). Cualquiera de la casa puede organizarlo.',
+    'Empieza con 3 o 4 comidas, o pulsa ✨ Sugerir y el organizador te propone el menú según el plan de cada uno.',
     'Pulsa «Hacer la lista de la compra» y los ingredientes del menú pasan a tu lista.',
     'Al comer, toca ✓. Si comes algo distinto, añádelo en «Hoy» y se suma a las kcal.',
-    'El peso y las medidas solo los ves tú, aunque compartáis casa.',
+    'Si a alguien le faltan o le sobran kcal, el menú te avisa. El peso y las medidas solo los ve cada uno.',
   ] },
   { key: 'shop', label: '🛒 Compra', hint: 'Listas de la compra y la pestaña Compra.', tips: [
     'Ten una lista por tienda («la del súper», «la de la fruta»). Los productos habituales se quedan guardados.',

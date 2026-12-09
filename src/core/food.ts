@@ -254,3 +254,116 @@ export function fromOpenFoodFacts(p: {
     barcode: p.code, category: 'Otros', source: 'off',
   };
 }
+
+/** Objetivo diario de kcal: el del plan de la casa o, si no hay, el privado de la persona. */
+export function kcalTargetOf(data: Pick<HouseData, 'members' | 'body'>, memberId: Id): number | undefined {
+  const m = data.members.find((x) => x.id === memberId);
+  return m?.diet?.kcal ?? (data.body ?? []).find((b) => b.kind === 'goal' && b.memberId === memberId)?.kcalTarget;
+}
+
+export interface MenuWarning {
+  date: DateStr;
+  memberId: Id;
+  kind: 'low' | 'high' | 'protein';
+  planned: number;
+  target: number;
+  /** kcal (o g de proteína) que faltan (+) o sobran (−). */
+  gap: number;
+  text: string;
+}
+
+/**
+ * Avisos del menú: días con desayuno, comida y cena que se quedan cortos (<85 %), días que se pasan (>115 %)
+ * del objetivo de cada persona, o con poca proteína (<80 %). Solo desde «from».
+ */
+export function menuWarnings(data: Pick<HouseData, 'members' | 'body' | 'meals'>, weekStart: DateStr, from: DateStr): MenuWarning[] {
+  const out: MenuWarning[] = [];
+  const meals = data.meals ?? [];
+  for (const m of data.members) {
+    if (m.kind !== 'person' || m.inactive) continue;
+    const target = kcalTargetOf(data, m.id);
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(weekStart, i);
+      if (date < from) continue;
+      const day = mealsFor(meals, m.id, date).filter((x) => x.planned && x.eaten?.[m.id] !== 'no');
+      if (!day.length) continue;
+      const t = dayTotals(meals, m.id, date).planned;
+      // «Faltan» solo cuando el día ya está planificado (desayuno, comida y cena): si no, es que aún no se ha rellenado.
+      const full = ['desayuno', 'comida', 'cena'].every((s) => day.some((x) => x.slot === s));
+      if (target) {
+        if (full && t.kcal < target * 0.85) out.push({ date, memberId: m.id, kind: 'low', planned: t.kcal, target, gap: target - t.kcal, text: `faltan unas ${Math.round((target - t.kcal) / 10) * 10} kcal` });
+        else if (t.kcal > target * 1.15) out.push({ date, memberId: m.id, kind: 'high', planned: t.kcal, target, gap: target - t.kcal, text: `se pasa unas ${Math.round((t.kcal - target) / 10) * 10} kcal` });
+      }
+      const p = m.diet?.protein;
+      if (p && full && t.protein < p * 0.8) out.push({ date, memberId: m.id, kind: 'protein', planned: t.protein, target: p, gap: p - t.protein, text: `poca proteína (${t.protein} de ${p} g)` });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Lo que el organizador sabe para proponer comidas de la semana. */
+export function menuContext(data: Pick<HouseData, 'household' | 'members' | 'body' | 'meals' | 'recipes' | 'foods'>, weekStart: DateStr, today: DateStr) {
+  const meals = data.meals ?? [];
+  const people = data.members.filter((m) => m.kind === 'person' && !m.inactive);
+  const foods = allFoods(data);
+  return {
+    today,
+    weekStart,
+    people: people.map((m) => ({
+      id: m.id, name: m.name, diet: { ...(m.diet ?? {}), kcal: kcalTargetOf(data, m.id) ?? null },
+      away: Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).filter((d) => (m.absences ?? []).some((a) => a.from <= d && d <= a.to)),
+    })),
+    week: Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((date) => ({
+      date,
+      meals: meals.filter((m) => m.planned && m.date === date).map((m) => ({ slot: m.slot, memberIds: m.memberIds, items: m.items.map((i) => `${i.name} (${i.amount} ${i.unit}, ${i.kcal} kcal)`) })),
+      kcalByPerson: Object.fromEntries(people.map((p) => [p.id, dayTotals(meals, p.id, date).planned.kcal])),
+    })),
+    warnings: menuWarnings(data, weekStart, today).map((w) => ({ date: w.date, memberId: w.memberId, text: w.text })),
+    recipes: (data.recipes ?? []).map((r) => ({ id: r.id, name: r.name, kcalPerServing: recipeNutrients(r, foods).kcal })),
+  };
+}
+
+/** Comida propuesta por el organizador (una cosa en una comida). */
+export interface ProposedMeal {
+  date: DateStr;
+  slot: MealSlot;
+  memberIds: Id[];
+  recipeId: Id | null;
+  name: string;
+  icon: string | null;
+  amount: number;
+  unit: MealItem['unit'];
+  kcal: number;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+  reason: string;
+}
+
+/** Mete las propuestas elegidas en el menú (juntándolas con la comida que ya hay para esas personas). */
+export function applyMenuProposals(data: Pick<HouseData, 'household' | 'members' | 'meals' | 'recipes' | 'foods'>, picks: ProposedMeal[]): Meal[] {
+  const ids = new Set(data.members.map((m) => m.id));
+  const recipes = new Map((data.recipes ?? []).map((r) => [r.id, r]));
+  const changed = new Map<Id, Meal>();
+  const all = [...(data.meals ?? [])];
+  for (const p of picks) {
+    const who = p.memberIds.filter((id) => ids.has(id));
+    if (!who.length || !(p.amount > 0)) continue;
+    const r = p.recipeId ? recipes.get(p.recipeId) : undefined;
+    const item: MealItem = r
+      ? itemFromRecipe(r, allFoods(data), p.amount)
+      : { id: uid('mi'), name: p.name, icon: p.icon ?? undefined, amount: p.amount, unit: p.unit, kcal: Math.max(0, Math.round(p.kcal)), protein: p.protein ?? undefined, carbs: p.carbs ?? undefined, fat: p.fat ?? undefined };
+    const key = [...who].sort().join(',');
+    const ex = all.find((m) => m.planned && m.date === p.date && m.slot === p.slot && [...m.memberIds].sort().join(',') === key);
+    if (ex) {
+      const next = { ...ex, items: [...ex.items, item] };
+      all[all.indexOf(ex)] = next;
+      changed.set(next.id, next);
+    } else {
+      const m: Meal = { id: uid('meal'), householdId: data.household.id, date: p.date, slot: p.slot, memberIds: who, items: [item], planned: true };
+      all.push(m);
+      changed.set(m.id, m);
+    }
+  }
+  return [...changed.values()];
+}
