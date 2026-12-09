@@ -90,17 +90,21 @@ function ServerSetup() {
   useEffect(() => { void serverKey().then((k) => setState(k === 'no-function' ? 'no-function' : k ? 'ok' : 'no-keys')); }, []);
   if (state === 'checking' || state === 'ok') return null;
   return (
-    <details className="mt-4 rounded-xl p-3 warn-bg" open>
-      <summary className="font-semibold cursor-pointer">Falta un paso en Supabase (una sola vez)</summary>
-      {state === 'no-function' ? (
-        <ol className="text-sm mt-2 flex flex-col gap-2 list-decimal pl-5">
-          <li>En Supabase → <b>SQL Editor</b>, ejecuta <span className="mono">supabase/migrations/0006_avisos.sql</span>.</li>
-          <li>En <b>Edge Functions → Deploy a new function → Via Editor</b>, llámala <span className="mono">push</span>, pega <span className="mono">supabase/functions/push/index.ts</span> y <b>desactiva «Verify JWT»</b>.</li>
-          <li>Recarga esta página. Las claves de los avisos se crean solas.</li>
-        </ol>
-      ) : (
-        <p className="text-sm mt-2">La función «push» está, pero no ha podido preparar las claves. Vuelve a desplegarla con el código más reciente y recarga.</p>
-      )}
-    </details>
+    <div className="mt-4 rounded-xl p-3 warn-bg">
+      <p className="text-sm font-semibold">Los avisos aún no están listos en el servidor.</p>
+      <p className="text-sm mt-1">No tienes que hacer nada: lo prepara una sola vez quien gestiona la app, y después funcionan para toda la familia.</p>
+      <details className="mt-2">
+        <summary className="text-xs muted cursor-pointer">Para quien gestiona la app</summary>
+        {state === 'no-function' ? (
+          <ol className="text-sm mt-2 flex flex-col gap-2 list-decimal pl-5">
+            <li>En Supabase → <b>SQL Editor</b>, ejecuta <span className="mono">supabase/migrations/0006_avisos.sql</span>.</li>
+            <li>En <b>Edge Functions → Deploy a new function → Via Editor</b>, llámala <span className="mono">push</span>, pega <span className="mono">supabase/functions/push/index.ts</span> y <b>desactiva «Verify JWT»</b>.</li>
+            <li>Recarga esta página. Las claves de los avisos se crean solas.</li>
+          </ol>
+        ) : (
+          <p className="text-sm mt-2">La función «push» está, pero no ha podido preparar las claves. Vuelve a desplegarla con el código más reciente y recarga.</p>
+        )}
+      </details>
+    </div>
   );
 }
