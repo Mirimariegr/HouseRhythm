@@ -28,13 +28,22 @@ export function MicButton({ value, onText, onError }: { value: string; onText: (
   if (!C) return null;
 
   const toggle = () => {
-    if (on) { rec.current?.stop(); return; }
+    if (on) {
+      // Parar ya: algunos móviles tardan o no terminan solos, así que se corta del todo al poco.
+      const r = rec.current;
+      setOn(false);
+      r?.stop();
+      setTimeout(() => { if (rec.current === r) { r?.abort(); rec.current = null; } }, 1200);
+      return;
+    }
+    rec.current?.abort();
     const r = new C();
     r.lang = 'es-ES';
-    r.continuous = true;
+    r.continuous = false; // frase a frase: el modo continuo repite palabras en Android y en iPhone no para
     r.interimResults = true;
     base.current = value ? `${value.trim()} ` : '';
     r.onresult = (e) => {
+      if (rec.current !== r) return;
       let finalText = '';
       let interim = '';
       for (let i = 0; i < e.results.length; i++) {
@@ -46,9 +55,9 @@ export function MicButton({ value, onText, onError }: { value: string; onText: (
     };
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onError?.('No tengo permiso para el micrófono. Puedes usar el micrófono del teclado.');
-      setOn(false);
+      if (rec.current === r) { rec.current = null; setOn(false); }
     };
-    r.onend = () => setOn(false);
+    r.onend = () => { if (rec.current === r) { rec.current = null; setOn(false); } };
     rec.current = r;
     try { r.start(); setOn(true); } catch { setOn(false); }
   };

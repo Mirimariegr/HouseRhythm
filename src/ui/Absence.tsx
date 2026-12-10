@@ -12,7 +12,7 @@ import { Icon } from './icons';
 /** «Marcar ausencia»: quién, desde, hasta. Al guardar, avisa de lo que queda sin cubrir. */
 export function AbsenceSheet({ open, onClose, data, today, memberId }: { open: boolean; onClose: () => void; data: HouseData; today: string; memberId?: string }) {
   return (
-    <Sheet open={open} onClose={onClose} title="Marcar una ausencia">
+    <Sheet open={open} onClose={onClose} title="Ausencias">
       {open && <AbsenceForm data={data} today={today} initial={memberId} onClose={onClose} />}
     </Sheet>
   );
@@ -45,8 +45,29 @@ function AbsenceForm({ data, today, initial, onClose }: { data: HouseData; today
     setSaved({ m: next, a });
   };
 
+  // Las que siguen vigentes (hoy o más adelante), para poder quitarlas.
+  const current = sorted.flatMap((x) => (x.absences ?? []).filter((a) => a.to >= today).map((a) => ({ m: x, a })));
+  const remove = (x: Member, a: Absence) => {
+    const fresh = data.members.find((y) => y.id === x.id) ?? x;
+    upsert<Member>('members', { ...fresh, absences: (fresh.absences ?? []).filter((y) => y.id !== a.id) });
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      {current.length > 0 && (
+        <Field label="Ausencias marcadas">
+          <ul className="flex flex-col gap-1.5">
+            {current.map(({ m: x, a }) => (
+              <li key={a.id} className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-deep)' }}>
+                <Avatar member={x} size={24} />
+                <span className="text-sm flex-1"><b>{x.name}</b> · {a.from === a.to ? shortDate(a.from) : `del ${shortDate(a.from)} al ${shortDate(a.to)}`}{a.note ? ` · ${a.note}` : ''}</span>
+                <button type="button" className="btn btn-ghost !min-h-8 !px-3 text-sm" onClick={() => remove(x, a)}>Quitar</button>
+              </li>
+            ))}
+          </ul>
+        </Field>
+      )}
+      <p className="text-sm font-semibold -mb-2">Marcar una nueva</p>
       <Field label="¿Quién?">
         <div className="flex flex-wrap gap-2">
           {sorted.map((x) => (

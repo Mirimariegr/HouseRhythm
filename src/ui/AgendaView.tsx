@@ -155,7 +155,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
           </button>
         ))}
         <button className="card px-3 py-2.5 text-left text-sm font-semibold flex items-center gap-2" onClick={() => ui.openAbsence(single)}>
-          <span>✈️</span> Marcar una ausencia
+          <span>✈️</span> Ausencias: marcar o quitar
         </button>
       </section>
     </>
