@@ -63,6 +63,7 @@ select cron.schedule(
   $$ select net.http_post(
        url := 'https://owthgfmvwqbsbgxgggcu.supabase.co/functions/v1/push',
        headers := '{"Content-Type": "application/json"}'::jsonb,
-       body := '{"run": "due"}'::jsonb
+       body := '{"run": "due"}'::jsonb,
+       timeout_milliseconds := 30000
      ) $$
 );
