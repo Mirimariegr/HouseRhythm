@@ -117,7 +117,7 @@ export async function diagnosePush(householdId: string, memberId: string, linked
   const q = () => supabase!.from('push_queue').select('fire_at, title', { count: 'exact' }).eq('household_id', householdId).eq('member_id', memberId);
   const [next, late, sent] = await Promise.all([
     q().is('sent_at', null).gt('fire_at', iso(now)).order('fire_at').limit(1),
-    q().is('sent_at', null).lt('fire_at', iso(now - 3 * 60_000)).gt('fire_at', iso(now - 2 * 86400_000)).order('fire_at', { ascending: false }).limit(1),
+    q().is('sent_at', null).lt('fire_at', iso(now - 3 * 60_000)).gt('fire_at', iso(now - 15 * 60_000)).order('fire_at', { ascending: false }).limit(1),
     supabase!.from('push_queue').select('sent_at').eq('household_id', householdId).not('sent_at', 'is', null).order('sent_at', { ascending: false }).limit(1),
   ]);
   if (next.error) {
@@ -129,7 +129,7 @@ export async function diagnosePush(householdId: string, memberId: string, linked
     ? { ok: true, text: `Hay ${next.count} avisos preparados para ti. El próximo: ${hhmm(next.data[0].fire_at)} · ${next.data[0].title}` }
     : { ok: false, text: 'No hay avisos preparados para ti en los próximos días.', fix: 'Revisa «¿Cuánto antes?» (no «Sin avisos») y que tengas cosas asignadas a ti.' });
   if (late.data?.length) {
-    out.push({ ok: false, text: `Hay ${late.count} avisos que ya tocaban y el servidor no ha enviado (el último: ${hhmm(late.data[0].fire_at)}).`, fix: 'El temporizador de Supabase no llama a «push»: vuelve a ejecutar 0006_avisos.sql y comprueba que «push» tiene «Verify JWT» desactivado.' });
+    out.push({ ok: false, text: `Hay ${late.count} avisos de hace unos minutos que el servidor no ha enviado (el último: ${hhmm(late.data[0].fire_at)}).`, fix: 'El temporizador de Supabase no llama a «push»: vuelve a ejecutar 0006_avisos.sql y comprueba que «push» tiene «Verify JWT» desactivado.' });
   } else if (sent.data?.length) {
     out.push({ ok: true, text: `El servidor envía avisos (el último, ${hhmm(sent.data[0].sent_at as string)}).` });
   }
