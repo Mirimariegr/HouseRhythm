@@ -49,6 +49,8 @@ begin
   create policy "casa: editar" on public.push_queue for update using (public.is_household_member(household_id));
   create policy "casa: borrar" on public.push_queue for delete using (public.is_household_member(household_id));
   grant select, insert, update, delete on public.push_queue to authenticated;
+  -- La función «push» entra como service_role: necesita permiso explícito en estas dos tablas.
+  grant select, insert, update, delete on public.push_queue, public.push_subscriptions to service_role;
 end $$;
 
 -- Cada minuto: enviar los avisos que tocan.
