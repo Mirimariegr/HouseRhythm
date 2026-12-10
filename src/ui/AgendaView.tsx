@@ -36,6 +36,11 @@ interface Props {
 
 export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate, today, nowMin, filter, setFilter, meId }: Props) {
   const ui = useUi();
+  // Doble toque en un hueco: «Añadirlo yo» con el día, la hora y la persona ya puestos.
+  const create = (date: string, start: number, memberId?: string) => {
+    navigator.vibrate?.(10);
+    ui.openEntry({ kind: 'commitment', date, memberId, start: fmt(start) });
+  };
   const { sorted, byId, people } = useMembers(data);
   const wide = useWide();
   const [mode, setMode] = useState<'day' | 'week' | 'month'>(() => (window.matchMedia?.('(min-width: 1024px)').matches ? 'week' : 'day'));
@@ -236,12 +241,12 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               🐾 {hidePets ? 'Rutinas de mascotas ocultas' : 'Ocultar rutinas de mascotas'}
             </button>
           )}
-          <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} />
+          <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} onCreate={create} />
         </>
       ) : mode === 'month' ? (
         <MonthView data={data} filter={filter} byId={byId} today={today} month={month} setMonth={setMonth} onPickDay={pickDay} />
       ) : dayView === 'grid' ? (
-        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onExternalDrop={wide ? placeTask : undefined} tall={wide} />
+        <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onExternalDrop={wide ? placeTask : undefined} tall={wide} onCreate={create} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
           <p className="display text-lg font-semibold mb-1">Día despejado</p>

@@ -74,7 +74,9 @@ interface Drag {
  * Rejilla de horas con columnas (personas o días). Mantén pulsado un bloque para arrastrarlo
  * a otra hora (u otro día, si las columnas son días).
  */
-export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWidth = 98, hint, onExternalDrop, tall, wrap }: {
+export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWidth = 98, hint, onExternalDrop, tall, wrap, onCreate }: {
+  /** Doble toque en un hueco vacío: crear algo en esa columna a esa hora. */
+  onCreate?: (col: GridColumn, start: number) => void;
   /** Cambiar la duración arrastrando el borde de arriba o de abajo. */
   onResize?: (b: ScheduledBlock, start: number, end: number) => void;
   /** Columnas estrechas (semana): el título ocupa varias líneas y la hora va debajo si cabe. */
@@ -111,6 +113,18 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
     return Math.round((from + (clientY - r.top) / PX) / SNAP) * SNAP;
   };
   const justDropped = useRef(false);
+  const lastTap = useRef<{ t: number; x: number; y: number; col: string } | null>(null);
+  const tapEmpty = (e: React.PointerEvent, c: GridColumn) => {
+    if (!onCreate || e.target !== e.currentTarget || drag || resize) return;
+    const now = Date.now();
+    const p = lastTap.current;
+    if (p && p.col === c.key && now - p.t < 400 && Math.abs(p.x - e.clientX) < 30 && Math.abs(p.y - e.clientY) < 30) {
+      lastTap.current = null;
+      const r = body.current!.getBoundingClientRect();
+      const raw = from + (e.clientY - r.top) / PX;
+      onCreate(c, Math.max(0, Math.min(23 * 60 + 30, Math.floor(raw / 30) * 30)));
+    } else lastTap.current = { t: now, x: e.clientX, y: e.clientY, col: c.key };
+  };
   const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; started: boolean; moved: boolean } | null>(null);
   const firstStart = all.length ? Math.min(...all.map((b) => b.start)) : from;
   const focus = nowLine && columns.some((c) => c.date === nowLine.date) && nowLine.min >= from && nowLine.min <= to ? nowLine.min - 45 : firstStart - 15;
@@ -190,7 +204,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
             </div>
             {hours.map((h) => <span key={h} className="absolute left-10 right-0 h-px" style={{ top: y(h), background: 'var(--line)' }} />)}
             {columns.map((c, ci) => (
-              <div key={c.key} className="relative flex-1 min-w-0 border-l line">
+              <div key={c.key} className="relative flex-1 min-w-0 border-l line" onPointerUp={(e) => tapEmpty(e, c)} style={onCreate ? { touchAction: 'manipulation' } : undefined}>
                 {c.blocked && (
                   <div className="absolute inset-0 z-[1] pointer-events-none" aria-label={c.blocked}
                     style={{ background: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 14%, transparent) 0 6px, transparent 6px 14px)' }}>
@@ -374,7 +388,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
           </div>
         </div>
       </div>
-      <p className="text-xs muted px-3 py-2 border-t line">{hint ?? 'Mantén pulsado un bloque para moverlo. Toca para ver detalles.'}</p>
+      <p className="text-xs muted px-3 py-2 border-t line">{hint ?? `Mantén pulsado un bloque para moverlo. Toca para ver detalles.${onCreate ? ' Toca dos veces un hueco para añadir.' : ''}`}</p>
     </div>
   );
 }

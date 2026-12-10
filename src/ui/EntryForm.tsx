@@ -61,7 +61,7 @@ function addMin(t: string, m: number) {
 function fromRequest(req: EntryRequest, data: HouseData, fallbackDate: string): Draft {
   const base: Draft = {
     kind: req.kind ?? 'commitment', memberId: req.memberId, title: req.title ?? '', icon: req.icon, listId: req.listId, date: req.date ?? fallbackDate,
-    start: '', end: '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, interruptibleDays: [], endDate: '', checklist: [], checklistMode: 'reset', needsCare: false,
+    start: req.start ?? '', end: req.start ? addMin(req.start, 60) : '', repeatWeekly: false, travelBefore: 0, travelAfter: 0, interruptible: false, interruptibleDays: [], endDate: '', checklist: [], checklistMode: 'reset', needsCare: false,
     weekdays: [], durationMin: 30, hasDate: !!req.date && !req.editId && !req.weekOnly, repeatWeekdays: [], windowStart: '08:00', windowEnd: '21:00',
     splittable: false, firstStep: '', saveAsTemplate: false, fallback: req.kind === 'routine',
     repeat: req.kind === 'routine' ? 'daily' : 'once', assignMode: 'none', candidates: [],

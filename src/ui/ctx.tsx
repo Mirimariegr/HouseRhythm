@@ -17,6 +17,8 @@ export interface EntryRequest {
   weekOnly?: boolean;
   title?: string;
   icon?: string;
+  /** Hora de inicio («HH:MM»): al tocar dos veces un hueco de la agenda. */
+  start?: string;
 }
 
 export interface Ui {
