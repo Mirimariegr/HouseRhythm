@@ -20,7 +20,7 @@ const REVIEW_DEFAULT_MIN = 17 * 60;
  * Avisos de las próximas `hours` horas: unos minutos antes de cada bloque de quien lo hace
  * (si tiene cuenta) y el del domingo para organizar la semana. Puro: no toca nada.
  */
-export function remindersFor(data: Pick<HouseData, 'household' | 'members'>, days: DayPlan[], now: Date, hours = 36): Reminder[] {
+export function remindersFor(data: Pick<HouseData, 'household' | 'members'>, days: DayPlan[], now: Date, hours = 24 * 8): Reminder[] {
   const tz = data.household.timezone;
   const until = now.getTime() + hours * 3600_000;
   const people = new Map(data.members.filter((m) => m.kind === 'person' && m.userId && !m.inactive).map((m) => [m.id, m]));

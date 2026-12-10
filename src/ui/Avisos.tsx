@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { DEFAULT_REMINDER_MIN } from '../core/reminders';
-import { currentSubscription, disablePush, enablePush, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
-import { upsert } from '../store';
+import { currentSubscription, diagnosePush, disablePush, enablePush, type PushCheck, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
+import { upsert, useApp } from '../store';
 import { Toggle } from './controls';
 
 /** ¿Este móvil tiene los avisos activados? */
@@ -19,6 +19,8 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [checks, setChecks] = useState<PushCheck[] | null>(null);
+  const userId = useApp().userId;
   if (!pushSupported()) {
     return (
       <section className="card p-4">
@@ -33,6 +35,10 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
   };
   const min = me?.reminderMin ?? DEFAULT_REMINDER_MIN;
   const setMember = (p: Partial<Member>) => me && upsert<Member>('members', { ...me, ...p });
+  // Los avisos se preparan para las fichas unidas a una cuenta: si la mía no lo está, la uno.
+  const canLink = !!me && !me.userId && !!userId && !data.members.some((m) => m.userId === userId);
+  const linkMe = () => { if (canLink) setMember({ userId }); };
+  const check = () => run(async () => { if (me) setChecks(await diagnosePush(data.household.id, me.id, !!me.userId)); }, '');
 
   return (
     <section className="card p-4">
@@ -54,7 +60,7 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
               </div>
             </div>
           ) : (
-            <button className="btn btn-primary w-full" disabled={busy || on === null} onClick={() => run(() => enablePush(data.household.id, me.id), 'Listo. Te avisaré antes de cada cosa.')}>Activar avisos en este móvil</button>
+            <button className="btn btn-primary w-full" disabled={busy || on === null} onClick={() => run(async () => { linkMe(); await enablePush(data.household.id, me.id); }, 'Listo. Te avisaré antes de cada cosa.')}>Activar avisos en este móvil</button>
           )}
           <div className="mt-4">
             <div className="text-xs font-semibold mb-1.5">¿Cuánto antes?</div>
@@ -74,6 +80,19 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
                 hint="A la hora de tu plan «Organizar la semana» o, si no lo tienes, el domingo a las 17:00. Abre directamente el organizador." />
             </div>
           )}
+          <button className="btn btn-ghost w-full !min-h-10 text-sm mt-3" disabled={busy} onClick={check}>🔍 ¿No te llegan? Comprobar</button>
+          {checks && (
+            <ul className="mt-2 flex flex-col gap-2 text-sm">
+              {checks.map((c, i) => (
+                <li key={i} className="flex gap-2">
+                  <span>{c.ok ? '✅' : '⚠️'}</span>
+                  <span>{c.text}{c.fix && <span className="block muted text-xs mt-0.5">{c.fix}</span>}</span>
+                </li>
+              ))}
+              {checks.every((c) => c.ok) && <li className="text-xs muted">Todo parece bien. Si aun así no llegan: en Android, quita el ahorro de batería para el navegador; en iPhone, abre la app desde el icono de la pantalla de inicio y revisa que «Concentración» no silencie los avisos.</li>}
+            </ul>
+          )}
+          {canLink && <button className="btn btn-ghost w-full !min-h-10 text-sm mt-2" onClick={linkMe}>Unir mi ficha a mi cuenta</button>}
           {msg && <p className="text-sm font-semibold mt-2" style={{ color: 'var(--brand)' }}>{msg}</p>}
           {err && <p className="text-sm conflict font-semibold mt-2">{err}</p>}
           <p className="text-xs muted mt-3">Cada persona los activa en su propio móvil, con su cuenta. Solo llegan a quien tiene cuenta.</p>

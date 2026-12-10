@@ -85,3 +85,53 @@ export async function syncReminders(householdId: string, reminders: Reminder[]):
   })), { onConflict: 'household_id,key', ignoreDuplicates: true });
   if (error) lastSync = '';
 }
+
+export interface PushCheck { ok: boolean; text: string; fix?: string }
+
+/** Revisa paso a paso por qué no llegan los avisos a este móvil. */
+export async function diagnosePush(householdId: string, memberId: string, linked: boolean): Promise<PushCheck[]> {
+  const out: PushCheck[] = [];
+  const key = await serverKey();
+  out.push(key && key !== 'no-function'
+    ? { ok: true, text: 'El servidor de avisos responde.' }
+    : { ok: false, text: key === 'no-function' ? 'No encuentro la función «push» en Supabase.' : 'La función «push» no responde bien.', fix: 'Despliega «push» con el código más reciente y «Verify JWT» desactivado.' });
+  const perm = 'Notification' in window ? Notification.permission : 'denied';
+  out.push(perm === 'granted'
+    ? { ok: true, text: 'Este móvil permite avisos de la app.' }
+    : { ok: false, text: 'Este móvil no da permiso a la app para avisar.', fix: 'Ajustes del móvil → Notificaciones → HouseRhythm (o el navegador) → Permitir.' });
+  const sub = await currentSubscription();
+  if (!sub) {
+    out.push({ ok: false, text: 'Este móvil no está suscrito.', fix: 'Pulsa «Activar avisos en este móvil».' });
+  } else {
+    const { data } = await supabase!.from('push_subscriptions').select('member_id').eq('endpoint', sub.endpoint).maybeSingle();
+    out.push(!data
+      ? { ok: false, text: 'El móvil está suscrito, pero el servidor no lo tiene apuntado.', fix: 'Pulsa «Desactivar» y vuelve a activarlos.' }
+      : data.member_id !== memberId
+        ? { ok: false, text: 'Este móvil está apuntado a otra persona de la casa.', fix: 'Pulsa «Desactivar» y vuelve a activarlos con tu nombre elegido.' }
+        : { ok: true, text: 'El servidor sabe que este móvil es tuyo.' });
+  }
+  if (!linked) out.push({ ok: false, text: 'Tu ficha no está unida a tu cuenta, así que no se preparan avisos para ti.', fix: 'Pulsa «Unir mi ficha a mi cuenta» aquí abajo.' });
+
+  const now = Date.now();
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const q = () => supabase!.from('push_queue').select('fire_at, title', { count: 'exact' }).eq('household_id', householdId).eq('member_id', memberId);
+  const [next, late, sent] = await Promise.all([
+    q().is('sent_at', null).gt('fire_at', iso(now)).order('fire_at').limit(1),
+    q().is('sent_at', null).lt('fire_at', iso(now - 3 * 60_000)).gt('fire_at', iso(now - 2 * 86400_000)).order('fire_at', { ascending: false }).limit(1),
+    supabase!.from('push_queue').select('sent_at').eq('household_id', householdId).not('sent_at', 'is', null).order('sent_at', { ascending: false }).limit(1),
+  ]);
+  if (next.error) {
+    out.push({ ok: false, text: 'No puedo leer la cola de avisos.', fix: 'Ejecuta 0006_avisos.sql en Supabase.' });
+    return out;
+  }
+  const hhmm = (s: string) => new Date(s).toLocaleString('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  out.push(next.data?.length
+    ? { ok: true, text: `Hay ${next.count} avisos preparados para ti. El próximo: ${hhmm(next.data[0].fire_at)} · ${next.data[0].title}` }
+    : { ok: false, text: 'No hay avisos preparados para ti en los próximos días.', fix: 'Revisa «¿Cuánto antes?» (no «Sin avisos») y que tengas cosas asignadas a ti.' });
+  if (late.data?.length) {
+    out.push({ ok: false, text: `Hay ${late.count} avisos que ya tocaban y el servidor no ha enviado (el último: ${hhmm(late.data[0].fire_at)}).`, fix: 'El temporizador de Supabase no llama a «push»: vuelve a ejecutar 0006_avisos.sql y comprueba que «push» tiene «Verify JWT» desactivado.' });
+  } else if (sent.data?.length) {
+    out.push({ ok: true, text: `El servidor envía avisos (el último, ${hhmm(sent.data[0].sent_at as string)}).` });
+  }
+  return out;
+}

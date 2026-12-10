@@ -64,7 +64,7 @@ Un asistente experto en organizar agendas que **solo propone**: añadir, asignar
 
 ## Avisos en el móvil (Web Push)
 
-Un aviso unos minutos antes de cada bloque (a quien lo hace) y el domingo para organizar la semana. La app calcula los avisos de las próximas 36 horas y los guarda en `push_queue`; cada minuto Supabase llama a la función `push`, que envía los que tocan.
+Un aviso unos minutos antes de cada bloque (a quien lo hace) y el domingo para organizar la semana. La app calcula los avisos de las próximas 8 días y los guarda en `push_queue`; cada minuto Supabase llama a la función `push`, que envía los que tocan.
 
 1. SQL Editor: ejecuta `supabase/migrations/0006_avisos.sql` (tablas, permisos y el temporizador de cada minuto).
 2. Edge Functions → Deploy a new function → Via Editor: llámala `push`, pega `supabase/functions/push/index.ts` y **desactiva «Verify JWT»** (la llama el temporizador, sin sesión).
