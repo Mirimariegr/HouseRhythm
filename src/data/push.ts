@@ -50,6 +50,7 @@ export async function enablePush(householdId: string, memberId: string): Promise
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`));
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
+  if (sub && !(await sameKey(sub, key))) { await sub.unsubscribe(); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   const { error } = await supabase!.from('push_subscriptions').upsert({ endpoint: j.endpoint, household_id: householdId, member_id: memberId, p256dh: j.keys.p256dh, auth: j.keys.auth });
@@ -63,10 +64,38 @@ export async function disablePush(): Promise<void> {
   await sub.unsubscribe();
 }
 
-export async function sendTest(): Promise<number> {
+export interface TestResult { sent: number; devices?: number; errors?: { service: string; status?: number; reason: string }[]; keyMismatch?: boolean }
+
+/** ¿La suscripción de este móvil se hizo con la clave que tiene ahora el servidor? */
+async function sameKey(sub: PushSubscription, key: string): Promise<boolean> {
+  const k = sub.options?.applicationServerKey;
+  if (!k) return true;
+  const a = new Uint8Array(k);
+  const b = b64(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+export async function sendTest(): Promise<TestResult> {
   const { data, error } = await supabase!.functions.invoke('push', { body: { test: true } });
   if (error) throw new Error(error.message);
-  return (data as { sent: number }).sent;
+  const r = data as TestResult & { publicKey?: string };
+  const sub = await currentSubscription();
+  if (sub && r.publicKey) r.keyMismatch = !(await sameKey(sub, r.publicKey));
+  return r;
+}
+
+/** Explica en cristiano lo que ha contestado el servicio de avisos del móvil. */
+export function explainTest(r: TestResult): string | null {
+  if (r.keyMismatch) return 'Este móvil se suscribió con unas claves antiguas. Pulsa «Desactivar» y vuelve a activarlos.';
+  if (!r.devices) return 'El servidor no tiene ningún móvil tuyo apuntado. Pulsa «Desactivar» y vuelve a activarlos.';
+  if (r.sent > 0) return null;
+  const e = r.errors?.[0];
+  if (!e) return 'No ha llegado a ningún móvil.';
+  const apple = e.service.includes('apple');
+  if (e.status === 403 && /Vapid|mismatch/i.test(e.reason)) return 'Las claves no coinciden. Pulsa «Desactivar» y vuelve a activarlos.';
+  if (e.status === 403) return `${apple ? 'Apple' : 'El servicio de avisos'} rechaza la firma (${e.reason || '403'}). Vuelve a desplegar la función «push» con el código más reciente.`;
+  if (e.status === 404 || e.status === 410) return 'La suscripción de este móvil ha caducado. Pulsa «Desactivar» y vuelve a activarlos.';
+  return `No se ha podido enviar (${e.status ?? ''} ${e.reason}).`.replace(/\s+/g, ' ');
 }
 
 let lastSync = '';
@@ -104,7 +133,10 @@ export async function diagnosePush(householdId: string, memberId: string, linked
     out.push({ ok: false, text: 'Este móvil no está suscrito.', fix: 'Pulsa «Activar avisos en este móvil».' });
   } else {
     const { data } = await supabase!.from('push_subscriptions').select('member_id').eq('endpoint', sub.endpoint).maybeSingle();
-    out.push(!data
+    const stale = key && key !== 'no-function' && !(await sameKey(sub, key));
+    out.push(stale
+      ? { ok: false, text: 'Este móvil se suscribió con unas claves antiguas del servidor.', fix: 'Pulsa «Desactivar» y vuelve a activarlos.' }
+      : !data
       ? { ok: false, text: 'El móvil está suscrito, pero el servidor no lo tiene apuntado.', fix: 'Pulsa «Desactivar» y vuelve a activarlos.' }
       : data.member_id !== memberId
         ? { ok: false, text: 'Este móvil está apuntado a otra persona de la casa.', fix: 'Pulsa «Desactivar» y vuelve a activarlos con tu nombre elegido.' }

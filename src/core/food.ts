@@ -367,3 +367,37 @@ export function applyMenuProposals(data: Pick<HouseData, 'household' | 'members'
   }
   return [...changed.values()];
 }
+
+export interface MacroTargets { kcal: number; protein: number; carbs: number; fat: number; estimated: boolean }
+
+/**
+ * Objetivo de macros de una persona: los de su plan si los tiene; si solo hay kcal,
+ * un reparto orientativo (20 % proteína, 50 % hidratos, 30 % grasa).
+ */
+export function macroTargets(data: Pick<HouseData, 'members' | 'body'>, memberId: Id): MacroTargets | undefined {
+  const kcal = kcalTargetOf(data, memberId);
+  if (!kcal) return undefined;
+  const d = data.members.find((m) => m.id === memberId)?.diet;
+  return {
+    kcal,
+    protein: d?.protein ?? Math.round((kcal * 0.2) / 4),
+    carbs: d?.carbs ?? Math.round((kcal * 0.5) / 4),
+    fat: d?.fat ?? Math.round((kcal * 0.3) / 9),
+    estimated: !(d?.protein && d?.carbs && d?.fat),
+  };
+}
+
+/** Suma de kcal y macros de una lista de platos o alimentos. */
+export function sumItems(items: Pick<MealItem, 'kcal' | 'protein' | 'carbs' | 'fat'>[]): Totals {
+  const t = zero();
+  addItems(t, items as MealItem[]);
+  return { kcal: Math.round(t.kcal), protein: r1(t.protein), carbs: r1(t.carbs), fat: r1(t.fat) };
+}
+
+/** Reparto de las kcal entre proteína, hidratos y grasa (en %). */
+export function macroSplit(t: Pick<Totals, 'protein' | 'carbs' | 'fat'>) {
+  const p = t.protein * 4, c = t.carbs * 4, f = t.fat * 9;
+  const all = p + c + f;
+  if (!all) return { protein: 0, carbs: 0, fat: 0 };
+  return { protein: Math.round((p / all) * 100), carbs: Math.round((c / all) * 100), fat: Math.round((f / all) * 100) };
+}

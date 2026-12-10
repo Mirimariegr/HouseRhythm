@@ -64,17 +64,24 @@ Deno.serve(async (req) => {
   let keys: Keys;
   try { keys = await vapidKeys(db); } catch (e) { return json({ error: (e as Error).message, publicKey: null }, 500); }
   if (req.method === 'GET') return json({ publicKey: keys.publicKey });
-  webpush.setVapidDetails('https://mirimariegr.github.io/HouseRhythm/', keys.publicKey, keys.privateKey);
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://mirimariegr.github.io/HouseRhythm/', keys.publicKey, keys.privateKey);
 
+  // Qué ha contestado Apple / Google / Mozilla: sirve para saber por qué no llega.
+  const errors: { service: string; status?: number; reason: string }[] = [];
   const send = async (subs: Sub[], payload: Record<string, unknown>) => {
     let ok = 0;
     for (const s of subs) {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 600 });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
         ok++;
       } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+        const err = e as { statusCode?: number; body?: string; message?: string };
+        const code = err.statusCode;
+        errors.push({ service: new URL(s.endpoint).host, status: code, reason: String(err.body || err.message || '').slice(0, 200) });
+        // Suscripción caducada o hecha con otras claves: se borra y el móvil tendrá que volver a activarlos.
+        if (code === 404 || code === 410 || (code === 403 && /VapidPkHashMismatch|mismatch/i.test(String(err.body)))) {
+          await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+        }
       }
     }
     return ok;
@@ -90,7 +97,7 @@ Deno.serve(async (req) => {
     const user = (await who.json()) as { id: string };
     const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', user.id);
     const n = await send((subs ?? []) as Sub[], { title: '🔔 Prueba de HouseRhythm', body: 'Así te llegarán los avisos.', tag: 'prueba', url: './' });
-    return json({ sent: n });
+    return json({ sent: n, devices: subs?.length ?? 0, errors, publicKey: keys.publicKey });
   }
 
   // Lo que toca ahora (con 15 min de margen por si el temporizador se retrasa).
@@ -112,5 +119,5 @@ Deno.serve(async (req) => {
   }
   // Limpieza: lo de hace más de dos días.
   await db.from('push_queue').delete().lt('fire_at', new Date(now.getTime() - 2 * 86400_000).toISOString());
-  return json({ due: due?.length ?? 0, sent });
+  return json({ due: due?.length ?? 0, sent, errors });
 });

@@ -101,3 +101,18 @@ describe('planes y organizador de comidas', () => {
     expect(out.find((m) => m.id !== 'm')!.memberIds).toEqual(['a', 'b']);
   });
 });
+
+import { macroSplit, macroTargets, sumItems } from '../src/core/food';
+describe('macros', () => {
+  it('objetivos del plan o reparto orientativo', () => {
+    const base = { body: [], members: [{ id: 'a', diet: { kcal: 2000 } }, { id: 'b', diet: { kcal: 1800, protein: 120, carbs: 150, fat: 60 } }] } as never;
+    expect(macroTargets(base, 'a')).toEqual({ kcal: 2000, protein: 100, carbs: 250, fat: 67, estimated: true });
+    expect(macroTargets(base, 'b')?.estimated).toBe(false);
+    expect(macroTargets(base, 'x')).toBeUndefined();
+  });
+  it('suma y reparto', () => {
+    const t = sumItems([{ kcal: 100, protein: 10, carbs: 10 }, { kcal: 90, fat: 10 }]);
+    expect(t).toEqual({ kcal: 190, protein: 10, carbs: 10, fat: 10 });
+    expect(macroSplit(t)).toEqual({ protein: 24, carbs: 24, fat: 53 });
+  });
+});

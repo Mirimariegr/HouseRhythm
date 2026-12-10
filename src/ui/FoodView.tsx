@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { BodyEntry, DietPlan, HouseData, Ingredient, Meal, MealItem, MealSlot, Member, Recipe, ShoppingList } from '../core/model';
-import { SLOTS, addToList, kcalTargetOf, menuWarnings, allFoods, copyMenu, dayTotals, estimateKcal, ingredientFrom, itemFromFood, itemFromRecipe, recipeNutrients, scaleItem, shoppingFromMeals, weekAverage } from '../core/food';
+import { SLOTS, macroSplit, macroTargets, sumItems, type Totals, addToList, kcalTargetOf, menuWarnings, allFoods, copyMenu, dayTotals, estimateKcal, ingredientFrom, itemFromFood, itemFromRecipe, recipeNutrients, scaleItem, shoppingFromMeals, weekAverage } from '../core/food';
 import { fmtAmount } from '../core/shopping';
 import { uid } from '../core/ids';
 import { addDays } from '../core/time';
@@ -15,7 +15,7 @@ import { startOf } from './AgendaView';
 import { useFeatures } from './features';
 import { MenuOrganizer } from './MenuOrganizer';
 
-type Tab = 'menu' | 'today' | 'progress' | 'shop';
+type Tab = 'menu' | 'today' | 'calc' | 'progress' | 'shop';
 
 /** Comida: menú de la semana, lo de hoy (kcal), progreso (peso y medidas, privado) y la compra. */
 export function FoodView({ data, meId, today, listId, setListId }: { data: HouseData; meId: string | null; today: string; listId: string | null; setListId: (id: string) => void }) {
@@ -23,7 +23,7 @@ export function FoodView({ data, meId, today, listId, setListId }: { data: House
   const [tab, setTab] = useState<Tab>(listId ? 'shop' : 'menu');
   useEffect(() => { if (listId) setTab('shop'); }, [listId]);
   const opts: { value: Tab; label: string }[] = [
-    { value: 'menu', label: 'Menú' }, { value: 'today', label: 'Hoy' }, { value: 'progress', label: 'Progreso' },
+    { value: 'menu', label: 'Menú' }, { value: 'today', label: 'Hoy' }, { value: 'calc', label: 'Calcular' }, { value: 'progress', label: 'Progreso' },
     ...(features.shop ? [{ value: 'shop' as Tab, label: 'Compra' }] : []),
   ];
   return (
@@ -31,6 +31,7 @@ export function FoodView({ data, meId, today, listId, setListId }: { data: House
       <Segmented value={tab} onChange={setTab} options={opts} />
       {tab === 'menu' && <MenuTab data={data} today={today} meId={meId} />}
       {tab === 'today' && <TodayTab data={data} today={today} meId={meId} />}
+      {tab === 'calc' && <CalcTab data={data} today={today} meId={meId} onLogged={() => setTab('today')} />}
       {tab === 'progress' && <ProgressTab data={data} today={today} meId={meId} />}
       {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={today} />}
     </div>
@@ -416,9 +417,8 @@ function TodayTab({ data, today, meId }: { data: HouseData; today: string; meId:
               <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: t.eaten.kcal > goal * 1.1 ? 'var(--sun)' : 'var(--brand)' }} />
             </div>
           )}
-          <div className="text-xs muted mt-2">
-            Menú previsto del día: {t.planned.kcal} kcal{t.eaten.protein + t.eaten.carbs + t.eaten.fat > 0 && ` · comido: ${t.eaten.protein} g proteína · ${t.eaten.carbs} g hidratos · ${t.eaten.fat} g grasa`}
-          </div>
+          <MacroBars t={t.eaten} target={who ? macroTargets(data, who) : undefined} />
+          <div className="text-xs muted mt-2">Menú previsto del día: {t.planned.kcal} kcal</div>
           {!goal && meId === who && <p className="text-xs mt-1">Pon tu objetivo diario en <b>Progreso</b> para ver cuánto te queda.</p>}
           {goal && t.eaten.kcal <= goal && <p className="text-sm mt-1">Te quedan <b>{goal - t.eaten.kcal} kcal</b>.</p>}
         </section>
@@ -428,7 +428,7 @@ function TodayTab({ data, today, meId }: { data: HouseData; today: string; meId:
         return (
           <section key={s.id} className="card p-3">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="font-bold">{s.icon} {s.label}</h3>
+              <h3 className="font-bold">{s.icon} {s.label}{here.length > 0 && <span className="text-sm font-normal muted mono"> · {sumItems(here.filter((m) => m.eaten?.[who] !== 'no').flatMap((m) => m.items)).kcal} kcal</span>}</h3>
               <button className="text-sm font-semibold flex items-center gap-1" style={{ color: 'var(--brand)' }} onClick={() => setAdding(s.id)}><Icon name="plus" size={16} /> Añadir</button>
             </div>
             {here.length === 0 && <p className="text-sm muted">Nada apuntado.</p>}
@@ -436,7 +436,10 @@ function TodayTab({ data, today, meId }: { data: HouseData; today: string; meId:
               <div key={m.id} className="py-1.5 flex flex-col gap-1.5">
                 {m.items.map((it) => (
                   <div key={it.id} className={`flex items-center gap-2 text-[15px] ${m.eaten?.[who] === 'no' ? 'line-through muted' : ''}`}>
-                    <span className="flex-1 min-w-0 truncate">{it.icon} {it.name} <span className="text-xs muted">{itemLabel(it)}</span></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate">{it.icon} {it.name} <span className="text-xs muted">{itemLabel(it)}</span></span>
+                      <MacroLine i={it} />
+                    </span>
                     <span className="mono text-sm">{it.kcal}</span>
                     {!m.planned && <button className="w-7 h-7 rounded-full flex items-center justify-center" aria-label={`Quitar ${it.name}`} onClick={() => { const items = m.items.filter((x) => x.id !== it.id); if (items.length) upsert<Meal>('meals', { ...m, items }); else remove('meals', m.id); }}><Icon name="x" size={14} /></button>}
                   </div>
@@ -448,6 +451,147 @@ function TodayTab({ data, today, meId }: { data: HouseData; today: string; meId:
         );
       })}
       <FoodPicker open={!!adding} data={data} onClose={() => setAdding(null)} onPick={add} title={adding ? `${slotOf(adding).label} · ${date === today ? 'hoy' : dayLabel(date)}` : ''} />
+    </div>
+  );
+}
+
+const MACROS: { key: 'protein' | 'carbs' | 'fat'; label: string; short: string; color: string }[] = [
+  { key: 'protein', label: 'Proteína', short: 'P', color: '#c2553f' },
+  { key: 'carbs', label: 'Hidratos', short: 'H', color: '#d9a13b' },
+  { key: 'fat', label: 'Grasa', short: 'G', color: '#4f86b8' },
+];
+const g = (n?: number) => (n == null ? '–' : String(Math.round(n * 10) / 10).replace('.', ','));
+
+/** «P 12 · H 30 · G 5» bajo cada alimento. */
+function MacroLine({ i }: { i: Pick<MealItem, 'protein' | 'carbs' | 'fat'> }) {
+  if (i.protein == null && i.carbs == null && i.fat == null) return null;
+  return <span className="block text-[11px] muted whitespace-nowrap">{MACROS.map((m) => `${m.short} ${g(i[m.key])}`).join(' · ')}</span>;
+}
+
+/** Proteína, hidratos y grasa del día frente al objetivo. */
+function MacroBars({ t, target }: { t: Totals; target?: ReturnType<typeof macroTargets> }) {
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {MACROS.map((m) => {
+        const v = t[m.key];
+        const goal = target?.[m.key];
+        return (
+          <div key={m.key}>
+            <div className="flex justify-between text-sm">
+              <span className="font-semibold">{m.label}</span>
+              <span className="mono">{g(v)}{goal ? ` / ${goal}` : ''} g</span>
+            </div>
+            <div className="h-2 rounded-full overflow-hidden mt-0.5" style={{ background: 'var(--bg-deep)' }}>
+              <div className="h-full rounded-full" style={{ width: `${goal ? Math.min(100, (v / goal) * 100) : 0}%`, background: m.color }} />
+            </div>
+          </div>
+        );
+      })}
+      {target?.estimated && <p className="text-xs muted">Objetivos orientativos a partir de tus kcal. Puedes poner los tuyos en Progreso → «Mi plan diario».</p>}
+    </div>
+  );
+}
+
+/** Reparto de las kcal en una barra: proteína, hidratos y grasa. */
+function SplitBar({ t }: { t: Totals }) {
+  const s = macroSplit(t);
+  if (!s.protein && !s.carbs && !s.fat) return null;
+  return (
+    <div className="mt-3">
+      <div className="h-3 rounded-full overflow-hidden flex" aria-label="Reparto de kcal">
+        {MACROS.map((m) => <div key={m.key} style={{ width: `${s[m.key]}%`, background: m.color }} />)}
+      </div>
+      <div className="flex justify-between text-xs mt-1">
+        {MACROS.map((m) => <span key={m.key}><span style={{ color: m.color }}>●</span> {m.label} {s[m.key]} %</span>)}
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Calcular (un plato) ─────────────
+
+type PlateRow = { id: string; p: Picked };
+const PLATE_KEY = 'houserhythm:plato';
+const loadPlate = (): PlateRow[] => { try { return JSON.parse(localStorage.getItem(PLATE_KEY) || '[]'); } catch { return []; } };
+
+/** Calculadora: pesa lo que vas a comer y ve kcal, proteína, hidratos y grasa. Se puede apuntar en «Hoy». */
+function CalcTab({ data, today, meId, onLogged }: { data: HouseData; today: string; meId: string | null; onLogged: () => void }) {
+  const [rows, setRows] = useState<PlateRow[]>(loadPlate);
+  const [picking, setPicking] = useState(false);
+  const [slot, setSlot] = useState<MealSlot>(() => {
+    const h = new Date().getHours();
+    return h < 12 ? 'desayuno' : h < 17 ? 'comida' : h < 20 ? 'merienda' : 'cena';
+  });
+  const [who, setWho, people] = useMe(data, meId);
+  useEffect(() => { try { localStorage.setItem(PLATE_KEY, JSON.stringify(rows)); } catch { /* sin almacenamiento */ } }, [rows]);
+  const items = rows.map((r) => ({ r, it: toItem(data, r.p) }));
+  const total = sumItems(items.map((x) => x.it));
+  const setAmount = (id: string, v: number) => setRows(rows.map((r) => r.id !== id ? r : { ...r, p: r.p.kind === 'food' ? { ...r.p, amount: v } : { ...r.p, servings: v } }));
+  const log = () => {
+    if (!who || !rows.length) return;
+    upsert<Meal>('meals', { id: uid('meal'), householdId: data.household.id, date: today, slot, memberIds: [who], items: items.map((x) => x.it), planned: false });
+    setRows([]);
+    showToast(`Apuntado en ${slotOf(slot).label.toLowerCase()} de hoy`);
+    onLogged();
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="card p-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-3xl font-bold mono">{total.kcal}</span>
+          <span className="text-sm muted">kcal en el plato</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+          {MACROS.map((m) => (
+            <div key={m.key} className="rounded-xl p-2" style={{ background: 'var(--bg-deep)' }}>
+              <div className="text-lg font-bold mono" style={{ color: m.color }}>{g(total[m.key])} g</div>
+              <div className="text-xs muted">{m.label}</div>
+            </div>
+          ))}
+        </div>
+        <SplitBar t={total} />
+      </section>
+
+      <section className="card p-3">
+        <h3 className="font-bold mb-1">🍽️ Lo que vas a comer</h3>
+        {rows.length === 0 && <p className="text-sm muted">Añade alimentos o recetas y pon cuánto: gramos, mililitros o unidades. Lo calculo al momento.</p>}
+        <div className="flex flex-col">
+          {items.map(({ r, it }) => {
+            const per = r.p.kind === 'food' ? r.p.food.per : 'ración';
+            const amount = r.p.kind === 'food' ? r.p.amount : r.p.servings;
+            return (
+              <div key={r.id} className="flex items-center gap-2 py-2 border-t line first:border-t-0">
+                <div className="flex-1 min-w-0">
+                  <div className="truncate text-[15px]">{it.icon} {it.name}</div>
+                  <MacroLine i={it} />
+                </div>
+                <NumberInput className="field !w-[4.5rem] !min-h-9 text-right" value={amount} onValue={(v) => setAmount(r.id, v)} fallback={1} decimals aria-label={`Cantidad de ${it.name}`} />
+                <span className="text-xs muted w-9">{per === 'ud' ? 'ud' : per === 'ración' ? 'rac.' : per}</span>
+                <span className="mono text-sm w-12 text-right">{it.kcal}</span>
+                <button className="w-7 h-7 rounded-full flex items-center justify-center" aria-label={`Quitar ${it.name}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><Icon name="x" size={14} /></button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex gap-2 mt-2">
+          <button className="btn btn-soft flex-1" onClick={() => setPicking(true)}><Icon name="plus" size={18} /> Añadir alimento</button>
+          {rows.length > 0 && <button className="btn btn-ghost" onClick={() => setRows([])}>Vaciar</button>}
+        </div>
+      </section>
+
+      {rows.length > 0 && who && (
+        <section className="card p-3 flex flex-col gap-2">
+          <h3 className="font-bold">Apuntarlo en hoy</h3>
+          {!meId && people.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">{people.map((p) => <button key={p.id} className="chip text-sm shrink-0" aria-pressed={p.id === who} onClick={() => setWho(p.id)}><Avatar member={p} size={18} /> {p.name}</button>)}</div>
+          )}
+          <div className="flex gap-1.5 flex-wrap">
+            {SLOTS.map((s) => <button key={s.id} className="chip text-sm" aria-pressed={slot === s.id} onClick={() => setSlot(s.id)}>{s.icon} {s.label}</button>)}
+          </div>
+          <button className="btn btn-primary" onClick={log}>Apuntar {total.kcal} kcal</button>
+        </section>
+      )}
+      <FoodPicker open={picking} data={data} onClose={() => setPicking(false)} onPick={(p) => setRows([...rows, { id: uid('pl'), p }])} title="Añadir al plato" />
     </div>
   );
 }

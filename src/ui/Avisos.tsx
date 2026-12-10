@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { HouseData, Member } from '../core/model';
 import { DEFAULT_REMINDER_MIN } from '../core/reminders';
-import { currentSubscription, diagnosePush, disablePush, enablePush, type PushCheck, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
+import { currentSubscription, diagnosePush, explainTest, disablePush, enablePush, type PushCheck, needsInstallIOS, pushSupported, sendTest, serverKey } from '../data/push';
 import { upsert, useApp } from '../store';
 import { Toggle } from './controls';
 
@@ -55,7 +55,7 @@ export function AvisosCard({ data, me }: { data: HouseData; me?: Member }) {
             <div className="flex flex-col gap-2">
               <p className="text-sm font-semibold" style={{ color: 'var(--brand)' }}>✓ Activados en este móvil para {me.name}.</p>
               <div className="flex gap-2">
-                <button className="btn btn-ghost flex-1 !min-h-10 text-sm" disabled={busy} onClick={() => run(async () => { const n = await sendTest(); if (!n) throw new Error('No ha llegado a ningún móvil. Desactiva y vuelve a activar.'); }, 'Enviado. Debería llegarte en unos segundos.')}>Enviar uno de prueba</button>
+                <button className="btn btn-ghost flex-1 !min-h-10 text-sm" disabled={busy} onClick={() => run(async () => { const r = await sendTest(); const why = explainTest(r); if (why) throw new Error(why); }, 'Enviado: el servicio de avisos del móvil lo ha aceptado. Debería llegarte en unos segundos. Si no aparece, mira que el móvil no esté en «No molestar» o «Concentración».')}>Enviar uno de prueba</button>
                 <button className="btn btn-ghost flex-1 !min-h-10 text-sm" disabled={busy} onClick={() => run(disablePush, 'Avisos desactivados en este móvil.')}>Desactivar</button>
               </div>
             </div>
