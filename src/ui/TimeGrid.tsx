@@ -5,7 +5,7 @@ import { fmt } from '../core/time';
 const PX = 1.1; // píxeles por minuto
 const MIN_H = 20;
 const SNAP = 15;
-const HOLD_MS = 350;
+const HOLD_MS = 450;
 
 export interface GridItem {
   b: ScheduledBlock;
@@ -235,12 +235,16 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                       onContextMenu={(e) => it.draggable && e.preventDefault()}
                       onPointerDown={(e) => {
                         if (!it.draggable || !onDrop) return;
-                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        // Con el dedo no se «captura» el toque hasta que empieza a arrastrar: si no, en iPhone no se puede hacer scroll.
+                        const el = e.currentTarget as HTMLElement;
+                        const id = e.pointerId;
+                        const capture = () => { try { el.setPointerCapture(id); } catch { /* el toque ya acabó */ } };
                         const p = { x: e.clientX, y: e.clientY, started: false, moved: false } as NonNullable<typeof press.current>;
                         press.current = p;
-                        if (e.pointerType !== 'mouse') {
+                        if (e.pointerType === 'mouse') capture();
+                        else {
                           p.timer = setTimeout(() => {
-                            if (press.current === p && !p.moved) { p.started = true; begin(it, ci, p.x, p.y); }
+                            if (press.current === p && !p.moved) { capture(); p.started = true; begin(it, ci, p.x, p.y); }
                           }, HOLD_MS);
                         }
                       }}
@@ -287,14 +291,16 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                           onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
                           onPointerDown={(e) => {
                             e.stopPropagation();
+                            const el = e.currentTarget as HTMLElement;
+                            const id = e.pointerId;
                             const startResize = () => {
+                              try { el.setPointerCapture(id); } catch { /* el toque ya acabó */ }
                               const r = { id: b.id, edge, start: b.start, end: b.end };
                               resizeRef.current = r;
                               setResize(r);
                               document.addEventListener('touchmove', blockTouchMove, { passive: false });
                               if (e.pointerType !== 'mouse') navigator.vibrate?.(12);
                             };
-                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                             // Con el dedo: mantener pulsado, para que deslizar siga siendo hacer scroll.
                             if (e.pointerType === 'mouse') startResize();
                             else resizeHold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(startResize, HOLD_MS) };
