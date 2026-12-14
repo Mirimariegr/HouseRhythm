@@ -16,15 +16,19 @@ export function Avatar({ member, size = 32, faded = false }: { member?: Member; 
   );
 }
 
+let openSheets = 0;
+
 export function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
+    openSheets++;
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      // Con varias fichas abiertas, la página no vuelve a desplazarse hasta cerrar la última.
+      if (--openSheets <= 0) { openSheets = 0; document.body.style.overflow = ''; }
     };
   }, [open, onClose]);
   if (!open) return null;

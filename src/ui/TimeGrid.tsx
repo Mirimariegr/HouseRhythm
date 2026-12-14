@@ -6,6 +6,8 @@ const PX = 1.1; // píxeles por minuto
 const MIN_H = 20;
 const SNAP = 15;
 const HOLD_MS = 450;
+/** Mientras se arrastra, el dedo no hace scroll. Fuera del componente: tiene que ser siempre la misma función para poder quitarla. */
+const blockTouchMove = (e: TouchEvent) => e.preventDefault();
 
 export interface GridItem {
   b: ScheduledBlock;
@@ -66,6 +68,8 @@ function lay(items: GridItem[]): Placed[] {
 interface Drag {
   item: GridItem;
   col: number;
+  /** Columna de la que salió (para saber si se ha pasado a otra persona). */
+  fromCol: number;
   minute: number;
   grabOffset: number; // minutos entre el inicio del bloque y donde se agarró
 }
@@ -87,7 +91,8 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
   tall?: boolean;
   nowLine?: { date: string; min: number };
   onOpen: (b: ScheduledBlock) => void;
-  onDrop?: (b: ScheduledBlock, date: string, start: number) => void;
+  /** toKey: la columna de destino si es otra (en la vista por personas, a quién se pasa). */
+  onDrop?: (b: ScheduledBlock, date: string, start: number, toKey?: string) => void;
   minColWidth?: number;
   hint?: string;
 }) {
@@ -144,7 +149,6 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
     return { col, minute };
   };
 
-  const blockTouchMove = (e: TouchEvent) => e.preventDefault();
   const endDrag = () => {
     document.removeEventListener('touchmove', blockTouchMove);
     dragRef.current = null;
@@ -154,12 +158,14 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
   const begin = (item: GridItem, col: number, _clientX: number, clientY: number) => {
     const r = body.current!.getBoundingClientRect();
     const grab = Math.max(0, from + (clientY - r.top) / PX - item.b.start);
-    const d: Drag = { item, col, minute: item.b.start, grabOffset: grab };
+    const d: Drag = { item, col, fromCol: col, minute: item.b.start, grabOffset: grab };
     dragRef.current = d;
     setDrag(d);
     document.addEventListener('touchmove', blockTouchMove, { passive: false });
     if ('vibrate' in navigator) navigator.vibrate?.(12);
   };
+
+  useEffect(() => () => document.removeEventListener('touchmove', blockTouchMove), []);
 
   const autoScroll = (clientY: number) => {
     const el = scroller.current;
@@ -274,7 +280,8 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                           justDropped.current = true;
                           setTimeout(() => (justDropped.current = false), 400);
                           endDrag();
-                          if (d.minute !== b.start || columns[d.col].date !== b.date) onDrop?.(b, columns[d.col].date, d.minute);
+                          const toKey = d.col !== d.fromCol ? columns[d.col].key : undefined;
+                          if (d.minute !== b.start || columns[d.col].date !== b.date || toKey) onDrop?.(b, columns[d.col].date, d.minute, toKey);
                         }
                       }}
                       onPointerCancel={() => { clearTimeout(press.current?.timer); press.current = null; endDrag(); }}

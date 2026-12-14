@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isRepeating, moveBlock, type Scope } from './core/moveBlock';
+import { handOverProblem, isRepeating, moveBlock, type Scope } from './core/moveBlock';
 import { addDays, fmt } from './core/time';
 import { remindersFor } from './core/reminders';
 import { syncReminders } from './data/push';
 import { dayLabel } from './i18n';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
-import { dismiss, dismissedFor, hideToast, setMe, upsert, useApp } from './store';
+import { dismiss, dismissedFor, hideToast, setMe, showToast, upsert, useApp } from './store';
 import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { FocusOverlay } from './ui/Focus';
@@ -90,11 +90,17 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [orgLabel, setOrgLabel] = useState<string | undefined>();
   const [orgAdd, setOrgAdd] = useState(false);
   const [tripId, setTripId] = useState<string | null>(null);
-  const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number; toDoer?: string } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
-  const applyMove = (b: ScheduledBlock, date: string, start: number, scope: Scope, end?: number) => {
-    for (const c of moveBlock(dataRef.current, b, date, start, scope, end)) upsert(c.coll, c.item);
+  const applyMove = (b: ScheduledBlock, date: string, start: number, scope: Scope, end?: number, toDoer?: string) => {
+    if (toDoer) {
+      const why = handOverProblem(dataRef.current, b, toDoer, scope);
+      if (why) return showToast(why);
+    }
+    for (const c of moveBlock(dataRef.current, b, date, start, scope, end, toDoer)) upsert(c.coll, c.item);
+    const name = toDoer && dataRef.current.members.find((m) => m.id === toDoer)?.name;
+    if (name && (b.caregiverId ?? b.memberId) !== toDoer) showToast(`«${b.title}» lo hace ${name}${scope === 'all' ? ' a partir de ahora' : ''}`);
   };
   // «Añadir»: directo al organizador, con «Añadirlo yo» y «Marcar ausencia» a un toque.
   const [addReq, setAddReq] = useState<EntryRequest | undefined>();
@@ -143,9 +149,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setListId(id);
       setTab('shop');
     },
-    requestMove: (b, date, start, end) => {
-      if (isRepeating(dataRef.current, b)) setPendingMove({ b, date, start, end });
-      else applyMove(b, date, start, 'one', end);
+    requestMove: (b, date, start, end, toDoer) => {
+      if (toDoer && (b.caregiverId ?? b.memberId) === toDoer) toDoer = undefined;
+      if (toDoer) { const why = handOverProblem(dataRef.current, b, toDoer, 'all'); if (why) return showToast(why); }
+      if (isRepeating(dataRef.current, b)) setPendingMove({ b, date, start, end, toDoer });
+      else applyMove(b, date, start, 'one', end, toDoer);
     },
     openTrip: (id) => {
       setBlock(null);
@@ -342,10 +350,12 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         {pendingMove && (
           <div className="flex flex-col gap-3">
             <p className="text-[15px]">
-              <b>{pendingMove.b.icon} {pendingMove.b.title}</b> se repite. Lo pasas de <b className="first-letter:uppercase">{dayLabel(pendingMove.b.date)} {fmt(pendingMove.b.start)}</b> a <b>{dayLabel(pendingMove.date)} {fmt(pendingMove.start)}</b>.
+              <b>{pendingMove.b.icon} {pendingMove.b.title}</b> se repite.{' '}
+              {(pendingMove.date !== pendingMove.b.date || pendingMove.start !== pendingMove.b.start) && <>Lo pasas de <b className="first-letter:uppercase">{dayLabel(pendingMove.b.date)} {fmt(pendingMove.b.start)}</b> a <b>{dayLabel(pendingMove.date)} {fmt(pendingMove.start)}</b>. </>}
+              {pendingMove.toDoer && <>Lo hará <b>{data.members.find((m) => m.id === pendingMove.toDoer)?.name}</b>.</>}
             </p>
-            <button className="btn btn-primary" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'one', pendingMove.end); setPendingMove(null); }}>Solo este día</button>
-            <button className="btn btn-ghost" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'all', pendingMove.end); setPendingMove(null); }}>Todos los días (cambiar el horario fijo)</button>
+            <button className="btn btn-primary" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'one', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>Solo este día</button>
+            <button className="btn btn-ghost" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'all', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>{pendingMove.toDoer ? 'Todos los días' : 'Todos los días (cambiar el horario fijo)'}</button>
             <button className="text-sm underline muted" onClick={() => setPendingMove(null)}>Cancelar</button>
           </div>
         )}

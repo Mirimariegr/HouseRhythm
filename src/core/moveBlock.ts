@@ -35,13 +35,34 @@ export function canMove(data: HouseData, b: ScheduledBlock): boolean {
   return true;
 }
 
+/**
+ * ¿Se puede pasar este bloque a otra persona arrastrándolo a su columna?
+ * Devuelve el motivo si no se puede, o null si sí.
+ */
+export function handOverProblem(data: HouseData, b: ScheduledBlock, toId: string, scope: Scope = 'one'): string | null {
+  const to = data.members.find((m) => m.id === toId);
+  const owner = data.members.find((m) => m.id === b.memberId);
+  if (!to || to.kind !== 'person') return 'Solo se puede pasar a una persona.';
+  if ((b.caregiverId ?? b.memberId) === toId) return null;
+  if (b.sourceType === 'task') return null;
+  const needsCare = b.sourceType === 'routine'
+    ? !!data.routines.find((r) => r.id === b.sourceId)?.needsCare
+    : !!data.commitments.find((c) => c.id === b.sourceId)?.needsCare;
+  if (!needsCare) return `«${b.title}» es de ${owner?.name ?? 'otra persona'}: solo se pueden pasar tareas y acompañamientos (pasear, llevar…).`;
+  if (b.memberId === toId) return `${to.name} no puede acompañarse a sí mismo.`;
+  if (b.sourceType === 'commitment' && scope === 'one' && data.commitments.find((c) => c.id === b.sourceId)?.repeatWeekly) {
+    return 'En una cita que se repite, quién acompaña se cambia para todas las semanas.';
+  }
+  return null;
+}
+
 const shift = (t: string, delta: number) => fmt(Math.min(24 * 60, Math.max(0, toMin(t) + delta)));
 
 /**
  * Cambia un bloque a otro día y/o hora.
  * scope 'one': solo esta vez (si se repite). scope 'all': cambia el horario fijo para todas.
  */
-export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, toStart: number, scope: Scope, toEnd?: number): Change[] {
+export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, toStart: number, scope: Scope, toEnd?: number, toDoer?: string): Change[] {
   const src = sourceOf(data, b);
   if (!src) return [];
   const len = (toEnd ?? toStart + (b.end - b.start)) - toStart;
@@ -52,11 +73,12 @@ export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, to
   if (b.sourceType === 'task') {
     const t = src as Task;
     const doer = b.caregiverId ?? b.memberId;
-    return [{ coll: 'tasks', item: { ...t, date: toDate, weekOf: undefined, windowStart: start, windowEnd: end, accepted: true, ...(toEnd !== undefined ? { durationMin: Math.max(5, len) } : {}), assigneeId: t.memberId === doer ? t.assigneeId : doer, autoAssign: false } }];
+    return [{ coll: 'tasks', item: { ...t, date: toDate, weekOf: undefined, windowStart: start, windowEnd: end, accepted: true, ...(toEnd !== undefined ? { durationMin: Math.max(5, len) } : {}), assigneeId: toDoer ?? (t.memberId === doer ? t.assigneeId : doer), autoAssign: false } }];
   }
 
   if (b.sourceType === 'commitment') {
-    const c = src as Commitment;
+    const c0 = src as Commitment;
+    const c = toDoer && c0.needsCare ? { ...c0, caregiverId: toDoer, caregiverFixed: true } : c0;
     if (!c.repeatWeekly) {
       return [{ coll: 'commitments', item: { ...c, date: toDate, start, end } }];
     }
@@ -82,12 +104,16 @@ export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, to
   const r = src as Routine;
   if (scope === 'one') {
     const old = data.exceptions.find((e) => e.routineId === r.id && e.date === occurrence);
-    const item: RoutineException = { id: old?.id ?? uid('ex'), householdId: r.householdId, routineId: r.id, date: occurrence, action: 'move', newDate: toDate, newStart: start, newEnd: end };
+    const same = toDate === occurrence && toStart === b.start && (toEnd === undefined || toEnd === b.end);
+    const carer = toDoer && r.needsCare ? toDoer : old?.caregiverId;
+    const item: RoutineException = same && carer
+      ? { id: old?.id ?? uid('ex'), householdId: r.householdId, routineId: r.id, date: occurrence, action: 'reassign', caregiverId: carer }
+      : { id: old?.id ?? uid('ex'), householdId: r.householdId, routineId: r.id, date: occurrence, action: 'move', newDate: toDate, newStart: start, newEnd: end, ...(carer ? { caregiverId: carer } : {}) };
     return [{ coll: 'exceptions', item }];
   }
   const dayDelta = daysBetween(occurrence, toDate);
   const delta = toStart - b.start;
-  const next: Routine = { ...r, start: shift(r.start, delta), end: toEnd !== undefined ? end : shift(r.end, delta) };
+  const next: Routine = { ...r, start: shift(r.start, delta), end: toEnd !== undefined ? end : shift(r.end, delta), ...(toDoer && r.needsCare ? { preferredCaregiverId: toDoer, caregiverFixed: true } : {}) };
   if (dayDelta !== 0 && r.weekdays.length) {
     const from = weekday(occurrence);
     const to = weekday(toDate);
