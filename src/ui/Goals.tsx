@@ -49,7 +49,7 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
                     </div>
                     <div className="text-xs muted mt-1">
                       {full ? '🎉 ¡Reto conseguido esta semana!' : `Faltan ${fmtAmount(p.left, g.unit)}`}
-                      {st.current > 1 && <b style={{ color: 'var(--sun-ink, var(--ink))' }}> · 🔥 {st.current} semanas seguidas</b>}
+                      {st.current > 1 && <> <span className="sticker text-xs ml-1">🔥 {st.current} semanas</span></>}
                       {st.current <= 1 && st.best > 1 && ` · Mejor racha: ${st.best} semanas`}
                       {Object.keys(p.byVariant).length > 0 && ` · ${Object.entries(p.byVariant).map(([v, n]) => `${v} ${n}`).join(' · ')}`}
                     </div>

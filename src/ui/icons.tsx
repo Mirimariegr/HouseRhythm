@@ -52,9 +52,36 @@ export function Icon({ name, size = 20, className = '', strokeWidth = 1.8 }: { n
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="15" fill="var(--brand)" />
-      <path d="M15 31 32 17l17 14v15a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3Z" fill="none" stroke="var(--bg)" strokeWidth="3.5" strokeLinejoin="round" />
-      <path d="M21 39h5l3-6 4 10 3-5h7" fill="none" stroke="var(--sun)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="64" height="64" rx="18" fill="var(--brand)" />
+      <path d="M16 32 32 18l16 14v14a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4Z" fill="#fff7ee" />
+      <path d="M12 32 32 14l20 18" fill="none" stroke="#f2c27a" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="26.5" cy="37" r="2.4" fill="#3b2a22" />
+      <circle cx="37.5" cy="37" r="2.4" fill="#3b2a22" />
+      <path d="M27.5 43q4.5 4 9 0" fill="none" stroke="#3b2a22" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Casi, la casita de la app: saluda en «Ahora». */
+export function Casi({ size = 56, mood = 'happy' }: { size?: number; mood?: 'happy' | 'calm' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M9 31 32 11l23 20v23a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4Z" fill="var(--sun)" />
+      <path d="M5 32 32 8l27 24" fill="none" stroke="var(--brand)" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      {mood === 'calm' ? (
+        <>
+          <path d="M20 39q4 3 8 0M36 39q4 3 8 0" fill="none" stroke="#3b2a22" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M28 47q4 2.5 8 0" fill="none" stroke="#3b2a22" strokeWidth="2.8" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="24" cy="38" r="3.2" fill="#3b2a22" />
+          <circle cx="40" cy="38" r="3.2" fill="#3b2a22" />
+          <path d="M25 46q7 6 14 0" fill="none" stroke="#3b2a22" strokeWidth="3" strokeLinecap="round" />
+        </>
+      )}
+      <circle cx="18.5" cy="45" r="3.2" fill="var(--brand)" opacity=".35" />
+      <circle cx="45.5" cy="45" r="3.2" fill="var(--brand)" opacity=".35" />
     </svg>
   );
 }

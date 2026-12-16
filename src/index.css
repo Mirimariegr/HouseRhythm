@@ -1,52 +1,57 @@
 @import 'tailwindcss';
 
 /*
-  HouseRhythm · identidad visual
-  Agenda de papel de una casa: hoja ligeramente verdosa, tinta oscura, verde pino como color de la casa
-  y un amarillo «sol» reservado para lo que toca AHORA (foco TDAH). Horas en tipografía mono, como un horario impreso.
+  HouseRhythm · identidad «Hogar»
+  Cálida y cercana, como una compañera de piso que echa una mano: fondo crema, coral para lo importante,
+  salvia para la calma (modo foco) y amarillo mantequilla para lo que toca AHORA. Letra redondeada (Nunito),
+  esquinas muy suaves e iconos dentro de «burbujas». Textos cercanos y sin presión.
 */
 @theme {
-  --color-brand: #1f5c50;
-  --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --font-sans: 'Figtree', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --color-brand: #c95f43;
+  --font-display: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  --font-sans: 'Nunito Variable', 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light;
-  --bg: #f3f5f2;
-  --bg-deep: #e9ede8;
+  --bg: #fff7ee;
+  --bg-deep: #f6ecdf;
   --card: #ffffff;
-  --ink: #18211e;
-  --muted: #5d6a64;
-  --line: #dfe5e0;
-  --brand: #1f5c50;
-  --brand-soft: #dcebe5;
+  --ink: #3b2a22;
+  --muted: #7a6457;
+  --line: #f0e2d3;
+  --brand: #c95f43;
+  --brand-soft: #fce4d8;
   --on-brand: #ffffff;
-  --sun: #f2b33d;
-  --sun-soft: #fdf0d2;
-  --on-sun: #3a2a05;
-  --conflict: #c93c3c;
-  --conflict-bg: #fbe9e7;
-  --warn: #9a6200;
-  --warn-bg: #fcf1dc;
-  --shadow: 0 1px 2px rgba(24, 33, 30, 0.06), 0 4px 14px rgba(24, 33, 30, 0.06);
+  --sun: #f2c27a;
+  --sun-soft: #fff0d6;
+  --on-sun: #3b2a22;
+  --sage: #5e9078;
+  --sage-soft: #e2efe7;
+  --conflict: #c4372f;
+  --conflict-bg: #fde8e4;
+  --warn: #94600a;
+  --warn-bg: #fff0d6;
+  --shadow: 0 1px 2px rgba(120, 70, 40, 0.05), 0 8px 22px rgba(201, 95, 67, 0.08);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #111715;
-    --bg-deep: #0c110f;
-    --card: #19211e;
-    --ink: #e9efeb;
-    --muted: #97a59e;
-    --line: #2a3530;
-    --brand: #6cc0a8;
-    --brand-soft: #1d3a33;
-    --on-brand: #0d1a16;
-    --sun: #f5c25c;
-    --sun-soft: #3a2e14;
-    --on-sun: #2a1e04;
+    --bg: #1e1814;
+    --bg-deep: #17120f;
+    --card: #2a221d;
+    --ink: #f6ece3;
+    --muted: #bba898;
+    --line: #3a2f28;
+    --brand: #f0927a;
+    --brand-soft: #4a2b22;
+    --on-brand: #2a140d;
+    --sun: #f2c27a;
+    --sun-soft: #3d3122;
+    --on-sun: #2a1e10;
+    --sage: #8fc2a8;
+    --sage-soft: #223229;
     --conflict: #f07a72;
     --conflict-bg: #3b1a19;
     --warn: #f0b955;
@@ -56,18 +61,20 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111715;
-  --bg-deep: #0c110f;
-  --card: #19211e;
-  --ink: #e9efeb;
-  --muted: #97a59e;
-  --line: #2a3530;
-  --brand: #6cc0a8;
-  --brand-soft: #1d3a33;
-  --on-brand: #0d1a16;
-  --sun: #f5c25c;
-  --sun-soft: #3a2e14;
-  --on-sun: #2a1e04;
+  --bg: #1e1814;
+  --bg-deep: #17120f;
+  --card: #2a221d;
+  --ink: #f6ece3;
+  --muted: #bba898;
+  --line: #3a2f28;
+  --brand: #f0927a;
+  --brand-soft: #4a2b22;
+  --on-brand: #2a140d;
+  --sun: #f2c27a;
+  --sun-soft: #3d3122;
+  --on-sun: #2a1e10;
+  --sage: #8fc2a8;
+  --sage-soft: #223229;
   --conflict: #f07a72;
   --conflict-bg: #3b1a19;
   --warn: #f0b955;
@@ -80,27 +87,28 @@ html, body { background: var(--bg); color: var(--ink); }
 body {
   margin: 0;
   font-family: var(--font-sans);
+  font-weight: 550;
   font-size: 15px;
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
-.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1, h2, h3, .display { font-family: var(--font-display); font-weight: 850; letter-spacing: -0.005em; text-wrap: balance; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: 0; }
+.eyebrow { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 button { cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-.card { background: var(--card); border-radius: 1.1rem; box-shadow: var(--shadow); }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem; }
+.card { background: var(--card); border-radius: 1.6rem; box-shadow: var(--shadow); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 1.3rem; }
 .muted { color: var(--muted); }
 .line { border-color: var(--line); }
 .field {
   width: 100%;
   min-height: 2.9rem;
-  border-radius: 0.8rem;
+  border-radius: 1rem;
   border: 1.5px solid var(--line);
   background: var(--card);
   padding: 0.55rem 0.8rem;
@@ -127,9 +135,9 @@ input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-dat
 input, select, textarea { min-width: 0; }
 .btn {
   min-height: 2.9rem;
-  border-radius: 0.9rem;
-  padding: 0.55rem 1.1rem;
-  font-weight: 650;
+  border-radius: 999px;
+  padding: 0.55rem 1.2rem;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -139,7 +147,7 @@ input, select, textarea { min-width: 0; }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; }
 .btn-primary { background: var(--brand); color: var(--on-brand); }
-.btn-ghost { background: var(--card); border: 1.5px solid var(--line); }
+.btn-ghost { background: color-mix(in srgb, var(--ink) 6%, var(--card)); border: 1.5px solid transparent; }
 .btn-soft { background: var(--brand-soft); color: var(--brand); }
 .btn-danger { color: var(--conflict); border: 1.5px solid var(--line); background: var(--card); }
 .chip {
@@ -153,7 +161,7 @@ input, select, textarea { min-width: 0; }
   gap: 0.4rem;
   white-space: nowrap;
   flex-shrink: 0;
-  font-weight: 550;
+  font-weight: 700;
   transition: background 0.15s, border-color 0.15s;
 }
 .chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -180,3 +188,8 @@ input, select, textarea { min-width: 0; }
 .resize-handle > span { opacity: 0; transition: opacity 0.15s; }
 button:hover > .resize-handle > span, .resize-handle:active > span { opacity: 1; }
 @media (hover: none) { .resize-handle > span { opacity: 0.55; } }
+
+/* «Burbuja»: icono dentro de un cuadradito redondeado de color suave. */
+.blob { display: inline-flex; align-items: center; justify-content: center; border-radius: 30%; flex-shrink: 0; line-height: 1; }
+/* Pegatina (solo en Retos): borde y sombra marcados, un poco de juego. */
+.sticker { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--sun); color: var(--on-sun); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); border-radius: 0.9rem; padding: 0.15rem 0.6rem; font-weight: 850; transform: rotate(-2deg); }

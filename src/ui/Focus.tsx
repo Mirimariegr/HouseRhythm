@@ -134,29 +134,29 @@ export function FocusOverlay({ data, plan }: { data: HouseData; plan: { days: { 
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center" role="dialog" aria-modal="true" aria-label={`Foco: ${s.title}`}
-      style={{ background: warn ? 'var(--sun-soft)' : 'var(--bg)' }}>
+      style={{ background: warn ? 'var(--sun-soft)' : 'linear-gradient(180deg, var(--sage-soft) 0%, var(--bg) 75%)' }}>
       <div className="w-full max-w-sm flex flex-col items-center gap-4">
-        <div className="eyebrow" style={{ color: warn ? 'var(--warn)' : 'var(--brand)' }}>{over ? 'Se acabó el tiempo' : warn ? 'Quedan 5 minutos: ve cerrando' : 'Ahora solo esto'}</div>
-        {s.icon && <div className="text-6xl leading-none">{s.icon}</div>}
-        <h2 className="display text-3xl font-bold leading-tight">{s.title}</h2>
+        <div className="text-sm font-bold" style={{ color: warn ? 'var(--warn)' : 'var(--sage)' }}>{over ? 'Se acabó el tiempo' : warn ? 'Quedan 5 minutos: ve cerrando' : 'Solo esto, ahora.'}</div>
+        <h2 className="display text-3xl font-black leading-tight">{s.title}</h2>
         {s.firstStep && !warn && (
           <div className="rounded-2xl p-3 text-sm w-full" style={{ background: 'var(--card)' }}>
             <div className="eyebrow mb-0.5">Primer paso</div>{s.firstStep}
           </div>
         )}
-        <div className="relative w-56 h-56 my-2">
+        <div className="relative w-64 h-64 my-2">
           <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" aria-hidden>
-            <circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" strokeWidth="7" />
-            {pct > 0.5 && <circle cx="50" cy="50" r="45" fill="none" stroke={warn ? 'var(--sun)' : 'var(--brand)'} strokeWidth="7" strokeLinecap="round"
-              strokeDasharray={`${(pct / 100) * 282.7} 282.7`} />}
+            <circle cx="50" cy="50" r="45" fill="none" stroke="color-mix(in srgb, var(--sage) 18%, transparent)" strokeWidth="6" />
+            {pct > 0.5 && <circle cx="50" cy="50" r="45" fill="none" stroke={warn ? 'var(--sun)' : 'var(--sage)'} strokeWidth="6" strokeLinecap="round"
+              strokeDasharray={`${(pct / 100) * 282.7} 282.7`} style={{ transition: 'stroke-dasharray 1s linear' }} />}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="mono text-5xl font-medium" role="timer" aria-live="off">{over ? '0:00' : mmss(left)}</span>
+            {s.icon && <span className="text-5xl leading-none mb-1">{s.icon}</span>}
+            <span className="mono text-4xl" role="timer" aria-live="off">{over ? '0:00' : mmss(left)}</span>
             {check && <span className="text-sm muted mt-1">✅ {check[0]}/{check[1]}</span>}
           </div>
         </div>
         <div className="flex flex-col gap-2 w-full">
-          <button className="btn btn-primary" onClick={finish}>{s.sourceType === 'task' ? 'Hecho' : 'Terminar'}</button>
+          <button className="btn" style={{ background: 'var(--sage)', color: 'var(--card)' }} onClick={finish}>{s.sourceType === 'task' ? 'Ya está' : 'Terminar'}</button>
           {(warn || over) && <button className="btn btn-ghost" onClick={() => add(10)}>10 minutos más</button>}
           <div className="grid grid-cols-2 gap-2">
             {block && <button className="btn btn-ghost" onClick={() => { setSmall(true); ui.openBlock(block); }}>{check ? 'Checklist' : 'Detalles'}</button>}
@@ -179,7 +179,7 @@ export function StartButton({ data, block, nowMin, className = '' }: { data: Hou
   return (
     <button className={`btn btn-primary ${className}`} disabled={running}
       onClick={() => startFocus(data, block, minutes)}>
-      ▶ {running ? 'En marcha' : 'Empezar'}
+      {running ? 'En marcha' : '¡Vamos!'}
     </button>
   );
 }

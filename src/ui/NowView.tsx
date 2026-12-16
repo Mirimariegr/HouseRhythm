@@ -16,7 +16,7 @@ import { badgesFor } from './blockInfo';
 import { useMembers, useUi } from './ctx';
 import { toggleTaskDone } from './doneToggle';
 import { acceptBlock } from './accept';
-import { Icon } from './icons';
+import { Casi, Icon } from './icons';
 import { HowItWent } from './HowItWent';
 import { logOf } from './logs';
 import { NewsList, type NewsItem } from './News';
@@ -84,12 +84,12 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <header className="flex items-end justify-between gap-3 pt-1">
+      <header className="flex items-center gap-3 pt-1">
+        <Casi size={58} />
         <div className="min-w-0">
-          <div className="eyebrow first-letter:uppercase">{dayLabel(today)}</div>
-          <h2 className="text-[1.45rem] min-[380px]:text-[1.7rem] font-bold leading-tight">{greeting(nowMin)}, {me.name}</h2>
+          <div className="text-sm font-bold muted first-letter:uppercase">{dayLabel(today)} · <span className="mono">{fmt(nowMin)}</span></div>
+          <h2 className="text-[1.5rem] min-[380px]:text-[1.75rem] font-black leading-tight">¡{greeting(nowMin)}, {me.name}!</h2>
         </div>
-        <div className="mono text-2xl min-[380px]:text-3xl font-medium shrink-0">{fmt(nowMin)}</div>
       </header>
 
       {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
@@ -237,15 +237,15 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
   const pct = Math.max(0, Math.min(100, ((total - left) / total) * 100));
   const check = badgesFor(data, b).check;
   return (
-    <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--sun-soft)', boxShadow: 'inset 0 0 0 2px var(--sun)' }}>
+    <section className="card p-5" style={{ boxShadow: '0 10px 30px color-mix(in srgb, var(--brand) 16%, transparent)' }}>
       <div className="flex items-center justify-between">
-        <span className="eyebrow" style={{ color: 'var(--warn)' }}>Ahora</span>
+        <span className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora toca</span>
         <span className="mono text-sm muted">{fmt(b.start)} – {fmt(b.end)}</span>
       </div>
       <div className="flex items-center gap-3 mt-3">
-        {b.icon && <span className="text-[2.4rem] leading-none">{b.icon}</span>}
+        {b.icon && <span className="blob w-16 h-16 text-[2.1rem]" style={{ background: 'var(--brand-soft)' }}>{b.icon}</span>}
         <div className="min-w-0">
-          <div className="display text-[1.75rem] font-bold leading-tight">{b.title}</div>
+          <div className="display text-[1.65rem] font-black leading-tight">{b.title}</div>
           {care && member && (
             <div className="flex items-center gap-1.5 mt-1 font-semibold" style={{ color: member.color }}>
               <Avatar member={member} size={22} /> {member.kind === 'pet' ? `Con ${member.name}` : `Vas con ${member.name}`}
@@ -254,19 +254,19 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
         </div>
       </div>
       {task?.firstStep && (
-        <div className="mt-4 rounded-2xl p-3 text-sm" style={{ background: 'var(--card)' }}>
-          <div className="eyebrow mb-0.5">{S.firstStep}</div>
+        <div className="mt-4 rounded-2xl p-3 text-[15px] font-bold" style={{ background: 'var(--sun-soft)' }}>
+          <div className="text-xs font-bold mb-0.5" style={{ color: 'var(--warn)' }}>Para arrancar</div>
           {task.firstStep}
         </div>
       )}
-      <div className="mt-4 h-2.5 rounded-full overflow-hidden" style={{ background: 'color-mix(in srgb, var(--sun) 30%, transparent)' }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
+      <div className="mt-4 h-2.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-deep)' }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - left}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--sun)' }} />
       </div>
       <div className="text-right text-sm font-bold mt-1.5">{S.leftMin(left)}</div>
       <StartButton data={data} block={b} nowMin={nowMin} className="w-full mt-3" />
       <div className="flex gap-2 mt-2">
         {b.sourceType === 'task' && (
-          <button className="btn btn-ghost flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Hecho</button>
+          <button className="btn btn-ghost flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Ya está</button>
         )}
         <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>
           {check ? <span className="whitespace-nowrap">✅ <span className="mono">{check[0]}/{check[1]}</span> · Ver</span> : 'Ver detalles'}
