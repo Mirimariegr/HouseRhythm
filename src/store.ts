@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { CollectionName, HouseData, Household, Member, Task } from './core/model';
 import { applyPendingFor } from './core/pending';
+import { repairTimes } from './core/repair';
 import { builtinProducts, builtinTemplates, defaultLists, newHousehold } from './core/library';
 import { normalize, type AnyItem, type Repo } from './data/repo';
 import { clearLocal, localRepo } from './data/localRepo';
@@ -67,13 +68,22 @@ export const getState = () => state;
 
 let attachSeq = 0;
 
+/** Carga y, si hay horas estropeadas, las arregla (y guarda el arreglo) para no dejar la app en blanco. */
+async function loadSafe(r: Repo): Promise<HouseData | null> {
+  const raw = await r.load();
+  if (!raw) return raw;
+  const { data, fixed } = repairTimes(raw);
+  for (const f of fixed) void r.upsert(f.coll, f.item as unknown as AnyItem).catch(() => {});
+  return data;
+}
+
 async function attach(r: Repo) {
   // Al entrar pueden llegar dos avisos de sesión casi a la vez: solo cuenta el último.
   const seq = ++attachSeq;
   repo = r;
   unsubscribe?.();
   unsubscribe = null;
-  const data = await r.load();
+  const data = await loadSafe(r);
   if (seq !== attachSeq) return;
   if (!data || !data.household) {
     set({ status: 'onboarding', data: null });
@@ -85,7 +95,7 @@ async function attach(r: Repo) {
   set({ status: needsClaim ? 'claim' : 'ready', data, meId });
   (unsubscribe as (() => void) | null)?.(); // por si otro attach se suscribió mientras cargaba
   unsubscribe = r.subscribe(async () => {
-    const fresh = await r.load();
+    const fresh = await loadSafe(r);
     if (fresh) set({ data: fresh });
   });
 }
@@ -244,7 +254,7 @@ async function track<T>(p: Promise<T>): Promise<T> {
   } catch (e) {
     alert(`No se ha podido guardar: ${(e as Error).message}`);
     if (repo) {
-      const fresh = await repo.load();
+      const fresh = await loadSafe(repo);
       if (fresh) set({ data: fresh });
     }
     throw e;

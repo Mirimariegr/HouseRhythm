@@ -45,7 +45,7 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
       return { b, caring, color: owner?.color ?? '#888', sub: b.caregiverId ? `con ${byId.get(caring ? b.memberId : b.caregiverId)?.name}` : owner?.name, draggable: canMove(data, b) };
     }),
   }));
-  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={onDrop} onResize={onResize} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} onCreate={onCreate && ((c, s) => onCreate(c.date, s, viewer))} tall={tall} wrap
+  return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={(b, date, start) => onDrop(b, date, start)} onResize={onResize} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} onCreate={onCreate && ((c, s) => onCreate(c.date, s, viewer))} tall={tall} wrap
     hint="Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero. Toca dos veces un hueco para añadir." />;
 }
 

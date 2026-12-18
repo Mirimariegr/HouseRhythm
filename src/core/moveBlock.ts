@@ -62,7 +62,9 @@ const shift = (t: string, delta: number) => fmt(Math.min(24 * 60, Math.max(0, to
  * Cambia un bloque a otro día y/o hora.
  * scope 'one': solo esta vez (si se repite). scope 'all': cambia el horario fijo para todas.
  */
-export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, toStart: number, scope: Scope, toEnd?: number, toDoer?: string): Change[] {
+export function moveBlock(data: HouseData, b: ScheduledBlock, toDate: string, toStart: number, scope: Scope, rawEnd?: number, toDoer?: string): Change[] {
+  // Solo se acepta un fin numérico válido: un valor raro dejaría horas «NaN:NaN».
+  const toEnd = typeof rawEnd === 'number' && Number.isFinite(rawEnd) && rawEnd > toStart ? rawEnd : undefined;
   const src = sourceOf(data, b);
   if (!src) return [];
   const len = (toEnd ?? toStart + (b.end - b.start)) - toStart;
