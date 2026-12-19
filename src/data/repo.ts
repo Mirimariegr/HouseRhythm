@@ -14,7 +14,7 @@ export interface Repo {
   subscribe(onChange: () => void): () => void;
 }
 
-export const COLLECTIONS: CollectionName[] = ['members', 'templates', 'routines', 'exceptions', 'commitments', 'tasks', 'notes', 'lists', 'products', 'trips', 'prices', 'logs', 'goals', 'foods', 'recipes', 'meals', 'body'];
+export const COLLECTIONS: CollectionName[] = ['members', 'templates', 'routines', 'exceptions', 'commitments', 'tasks', 'notes', 'lists', 'products', 'trips', 'prices', 'logs', 'goals', 'foods', 'recipes', 'meals', 'body', 'chores', 'rewards'];
 
 /** Rellena colecciones que falten (datos guardados con versiones anteriores). */
 export function normalize(d: HouseData): HouseData {

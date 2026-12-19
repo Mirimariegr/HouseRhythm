@@ -43,7 +43,7 @@ export interface Ui {
   /** Abre la agenda filtrada por un miembro. */
   showMember: (id: string) => void;
 }
-export type Tab = 'now' | 'agenda' | 'tasks' | 'shop' | 'family' | 'settings' | 'more';
+export type Tab = 'now' | 'agenda' | 'casa' | 'tasks' | 'shop' | 'family' | 'settings' | 'more';
 
 export const UiContext = createContext<Ui>(null as unknown as Ui);
 export const useUi = () => useContext(UiContext);

@@ -205,7 +205,7 @@ export async function createHouse(input: NewHouse) {
 export function emptyHouse(h: Household): HouseData {
   return {
     household: h, members: [], templates: builtinTemplates(h.id), routines: [], exceptions: [], commitments: [], tasks: [],
-    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [], goals: [], foods: [], recipes: [], meals: [], body: [],
+    notes: [], lists: defaultLists(h.id), products: builtinProducts(h.id), trips: [], prices: [], logs: [], goals: [], foods: [], recipes: [], meals: [], body: [], chores: [], rewards: [],
   };
 }
 
@@ -242,6 +242,8 @@ export async function replaceAll(incoming: HouseData) {
     recipes: fix(incoming.recipes ?? []),
     meals: fix(incoming.meals ?? []),
     body: fix(incoming.body ?? []),
+    chores: fix(incoming.chores ?? []),
+    rewards: fix(incoming.rewards ?? []),
   };
   await track(repo!.replaceAll(data));
   await attach(repo!);

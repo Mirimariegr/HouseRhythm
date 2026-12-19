@@ -477,12 +477,67 @@ export interface HouseData {
   meals?: Meal[];
   /** Peso, medidas y objetivo de kcal: cada persona solo ve lo suyo. */
   body?: BodyEntry[];
+  /** Tareas de casa con puntos, y premios para canjearlos. */
+  chores?: Chore[];
+  rewards?: Reward[];
+  /** Tablas que faltan en la base de datos (hay que ejecutar una migración). */
+  missing?: string[];
 }
 
 export type CollectionName =
   | 'members' | 'templates' | 'routines' | 'exceptions' | 'commitments' | 'tasks'
   | 'notes' | 'lists' | 'products' | 'trips' | 'prices' | 'logs' | 'goals'
-  | 'foods' | 'recipes' | 'meals' | 'body';
+  | 'foods' | 'recipes' | 'meals' | 'body' | 'chores' | 'rewards';
+
+// ───────────── Casa: tareas del hogar ─────────────
+
+/** Cada cuánto toca: cada N días, unos días de la semana, cada N meses o una sola vez. */
+export type ChoreFreq =
+  | { type: 'days'; n: number }
+  | { type: 'weekdays'; days: number[] }
+  | { type: 'months'; n: number }
+  | { type: 'once' };
+
+/** Quién se encarga: siempre la misma persona, por turnos, o se elige cada domingo. */
+export type ChoreOwner = 'fixed' | 'rotate' | 'sunday';
+
+export interface ChoreDone { date: DateStr; by: Id; points: number }
+
+export interface ChoreItem { id: Id; name: string; checked: boolean; by?: Id }
+
+export interface Chore {
+  id: Id;
+  householdId: Id;
+  title: string;
+  icon?: string;
+  freq: ChoreFreq;
+  owner: ChoreOwner;
+  /** Fija: quién la hace. Por turnos: a quién le toca ahora. */
+  assigneeId?: Id;
+  /** Por turnos / reparto: entre quiénes (vacío = todos los adultos). */
+  candidates?: Id[];
+  /** Reparto del domingo: lunes de la semana → quién. */
+  weekPicks?: Record<DateStr, Id>;
+  effort: 1 | 2 | 3;
+  startDate: DateStr;
+  lastDone?: DateStr;
+  history: ChoreDone[];
+  /** Es una compra: lleva su lista. */
+  shopping?: boolean;
+  items?: ChoreItem[];
+  archived?: boolean;
+}
+
+export interface Reward {
+  id: Id;
+  householdId: Id;
+  title: string;
+  icon?: string;
+  cost: number;
+  /** Solo para esta persona (vacío = para cualquiera). */
+  forMember?: Id;
+  redeemed: { by: Id; date: DateStr; cost: number }[];
+}
 
 // ───────────── Comida ─────────────
 

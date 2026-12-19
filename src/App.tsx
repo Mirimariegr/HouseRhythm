@@ -11,7 +11,7 @@ import { AgendaView, startOf } from './ui/AgendaView';
 import { BlockSheet } from './ui/BlockSheet';
 import { FocusOverlay } from './ui/Focus';
 import { useFeatures } from './ui/features';
-import { Avatar, Segmented, Sheet } from './ui/controls';
+import { Avatar, Sheet } from './ui/controls';
 import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
 import { OrganizerSheet } from './ui/Organizer';
@@ -26,7 +26,8 @@ import { AuthView, ClaimView, Onboarding, SetPasswordView } from './ui/Onboardin
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
-import { FoodView } from './ui/FoodView';
+import { ChoresView } from './ui/ChoresView';
+import { Celebration } from './ui/Celebrate';
 import { TasksView } from './ui/TasksView';
 import { InsightsView } from './ui/InsightsView';
 import { TripSheet } from './ui/TripSheet';
@@ -46,25 +47,26 @@ function Center({ children }: { children: React.ReactNode }) {
   return <main className="min-h-dvh flex flex-col items-center justify-center p-6 text-center">{children}</main>;
 }
 
-type More = 'insights' | 'plans' | 'family' | 'settings';
-const SIDE: { id: Tab; icon: string; label: string; more?: More }[] = [
+type More = 'menu' | 'insights' | 'plans' | 'family' | 'settings';
+const SIDE: { id: Tab; icon: string; label: string; more?: More; hint?: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
-  { id: 'tasks', icon: 'tasks', label: S.nav.tasks },
-  { id: 'shop', icon: 'cart', label: S.nav.shop },
-  { id: 'more', icon: 'star', label: 'Cómo va', more: 'insights' },
-  { id: 'more', icon: 'book', label: 'Horario fijo', more: 'plans' },
-  { id: 'more', icon: 'family', label: 'Familia', more: 'family' },
-  { id: 'more', icon: 'settings', label: 'Ajustes', more: 'settings' },
+  { id: 'casa', icon: 'home', label: 'Casa' },
+  { id: 'tasks', icon: 'tasks', label: 'Tareas con hora', hint: 'Lo puntual que va en la agenda: médico, papeleo, recados…' },
+  { id: 'more', icon: 'family', label: 'Familia', more: 'family', hint: 'Quién vive en casa, invitar, ausencias.' },
+  { id: 'more', icon: 'book', label: 'Horario fijo', more: 'plans', hint: 'Trabajo, cole, paseos: lo que se repite cada semana.' },
+  { id: 'more', icon: 'star', label: 'Cómo va', more: 'insights', hint: 'Lo que se ha hecho y cuánto tiempo lleva cada cosa.' },
+  { id: 'shop', icon: 'cart', label: 'Listas por tienda', hint: 'Compras con precios por tienda (avanzado).' },
+  { id: 'more', icon: 'settings', label: 'Ajustes', more: 'settings', hint: 'Avisos, funciones, tema y cuenta.' },
 ];
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
-  { id: 'tasks', icon: 'tasks', label: S.nav.tasks },
-  { id: 'shop', icon: 'cart', label: S.nav.shop },
+  { id: 'casa', icon: 'home', label: 'Casa' },
   { id: 'more', icon: 'menu', label: S.nav.more },
 ];
+const inMore = (t: Tab) => t === 'more' || t === 'tasks' || t === 'shop';
 
 function Main({ data, meId, saving }: { data: HouseData; meId: string | null; saving: boolean }) {
   const clock = useClock(data.household.timezone);
@@ -78,7 +80,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [templateSheet, setTemplateSheet] = useState<{ open: boolean; template?: Template }>({ open: false });
   const [listId, setListId] = useState<string | null>(null);
   const [setupOpen, setSetupOpen] = useState(() => !!meId && setupPending());
-  const [more, setMore] = useState<More>('insights');
+  const [more, setMore] = useState<More>('menu');
   const wide = useWide();
   const [newsOpen, setNewsOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
@@ -210,8 +212,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         </div>
         <button className="btn btn-primary mb-2" onClick={() => openAdd()}><Icon name="plus" size={18} /> Añadir</button>
         <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
-        {SIDE.filter((t) => features.shop || features.food || t.id !== 'shop').map((t0) => {
-          const t = t0.id === 'shop' && features.food ? { ...t0, icon: 'food', label: 'Comida' } : t0;
+        {SIDE.filter((t) => features.shop || t.id !== 'shop').map((t) => {
           const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
           return (
             <button key={t.label} data-tour={t.more ? undefined : `nav-${t.id}`} aria-current={on ? 'page' : undefined}
@@ -233,7 +234,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
         <header className="sticky z-20 pt-3 pb-2 flex items-center gap-2.5 backdrop-blur" style={{ top: 'env(safe-area-inset-top, 0px)', background: 'color-mix(in srgb, var(--bg) 90%, transparent)', paddingLeft: 'var(--gutter)', paddingRight: 'var(--gutter)' }}>
           <span className="lg:hidden"><Logo size={30} /></span>
           <h1 className="text-lg font-bold truncate lg:hidden">{data.household.name}</h1>
-          <h1 className="hidden lg:block text-xl font-bold truncate">{tab === 'shop' && features.food ? 'Comida' : SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
+          <h1 className="hidden lg:block text-xl font-bold truncate">{SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
           <span className="ml-auto flex items-center gap-2">
             {saving && <span className="text-xs muted">Guardando…</span>}
             {mode === 'local' && people.length > 1 && (
@@ -260,16 +261,17 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
             <AgendaView data={data} plan={plan} weekStart={weekStart} setWeekStart={setWeekStart} date={date} setDate={setDate}
               today={clock.date} nowMin={clock.min} filter={filter} setFilter={setFilter} meId={meId} />
           )}
-          {tab === 'shop' && (features.food
-            ? <FoodView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />
-            : <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />)}
-          {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
-          {tab === 'more' && (
-            <>
-              <div className="lg:hidden"><Segmented value={more} onChange={setMore} options={[{ value: 'insights', label: 'Cómo va' }, { value: 'plans', label: 'Horario' }, { value: 'family', label: 'Familia' }, { value: 'settings', label: 'Ajustes' }]} /></div>
-              {more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />}
-            </>
+          {tab === 'casa' && <ChoresView data={data} today={clock.date} meId={meId} />}
+          {(tab === 'shop' || tab === 'tasks' || (tab === 'more' && more !== 'menu')) && (
+            <button className="lg:hidden flex items-center gap-1 text-sm font-bold mb-3 -ml-1" style={{ color: 'var(--brand)' }} onClick={() => { setTab('more'); setMore('menu'); }}>
+              <Icon name="left" size={18} /> Más
+            </button>
           )}
+          {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
+          {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
+          {tab === 'more' && (more === 'menu'
+            ? <MoreMenu shop={features.shop} onPick={(t) => { setTab(t.id); if (t.more) setMore(t.more); }} />
+            : more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />)}
         </main>
 
         {(tab === 'now' || tab === 'agenda' || tab === 'tasks') && (
@@ -294,12 +296,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           </div>
         )}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t line" style={{ background: 'var(--card)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
-          <div className={`max-w-xl mx-auto grid ${features.shop || features.food ? 'grid-cols-5' : 'grid-cols-4'} px-1`}>
-            {TABS.filter((t) => features.shop || features.food || t.id !== 'shop').map((t0) => {
-              const t = t0.id === 'shop' && features.food ? { ...t0, icon: 'food', label: 'Comida' } : t0;
-              const on = tab === t.id;
+          <div className="max-w-xl mx-auto grid grid-cols-4 px-1">
+            {TABS.map((t) => {
+              const on = t.id === 'more' ? inMore(tab) : tab === t.id;
               return (
-                <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => setTab(t.id)} aria-current={on ? 'page' : undefined}
+                <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => { setTab(t.id); if (t.id === 'more') setMore('menu'); }} aria-current={on ? 'page' : undefined}
                   className="flex flex-col items-center gap-1 pt-2 pb-2.5 min-h-16 text-[11px] font-semibold"
                   style={{ color: on ? 'var(--ink)' : 'var(--muted)' }}>
                   <span className="w-14 h-8 rounded-full flex items-center justify-center transition-colors" style={{ background: on ? 'var(--brand-soft)' : 'transparent', color: on ? 'var(--brand)' : undefined }}>
@@ -317,6 +318,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 
       <EntrySheet req={entry} data={data} defaultDate={date} onClose={() => setEntry(null)} />
       <FocusOverlay data={data} plan={todayPlan} />
+      <Celebration />
       <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
@@ -377,5 +379,26 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       </Sheet>
       <NewsSheet open={newsOpen} data={data} news={news} onDismiss={(ids) => meId && dismiss(meId, ids)} onClose={() => setNewsOpen(false)} />
     </UiContext.Provider>
+  );
+}
+
+/** «Más»: un menú corto, cada cosa con una línea que dice para qué sirve. */
+function MoreMenu({ shop, onPick }: { shop: boolean; onPick: (t: (typeof SIDE)[number]) => void }) {
+  const items = SIDE.filter((t) => t.hint && (shop || t.id !== 'shop'));
+  return (
+    <ul className="card divide-y line">
+      {items.map((t) => (
+        <li key={t.label}>
+          <button className="w-full flex items-center gap-3 p-4 text-left line" onClick={() => onPick(t)}>
+            <span className="blob w-11 h-11" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name={t.icon} size={22} /></span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-bold">{t.label}</span>
+              <span className="block text-sm muted">{t.hint}</span>
+            </span>
+            <Icon name="right" size={18} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

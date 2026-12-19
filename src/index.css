@@ -193,3 +193,15 @@ button:hover > .resize-handle > span, .resize-handle:active > span { opacity: 1;
 .blob { display: inline-flex; align-items: center; justify-content: center; border-radius: 30%; flex-shrink: 0; line-height: 1; }
 /* Pegatina (solo en Retos): borde y sombra marcados, un poco de juego. */
 .sticker { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--sun); color: var(--on-sun); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); border-radius: 0.9rem; padding: 0.15rem 0.6rem; font-weight: 850; transform: rotate(-2deg); }
+
+/* Fiesta al terminar una tarea de casa. */
+.confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 3px; animation: confetti-fall 1.3s cubic-bezier(0.3, 0.6, 0.5, 1) forwards; }
+@keyframes confetti-fall { to { top: 105%; transform: rotate(540deg) translateX(30px); opacity: 0.2; } }
+.party-pop { animation: party-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes party-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Casilla redonda de las tareas de casa: grande y fácil de acertar. */
+.check-ring { width: 2.6rem; height: 2.6rem; border-radius: 999px; border: 2.5px solid var(--line); display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--card); color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+.check-ring:hover, .check-ring:focus-visible { border-color: var(--sage); color: var(--sage); }
+.check-ring[aria-pressed='true'] { background: var(--sage); border-color: var(--sage); color: var(--card); }
+.bar { height: 0.6rem; border-radius: 999px; background: var(--bg-deep); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 999px; background: var(--brand); transition: width 0.4s; }

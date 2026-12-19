@@ -7,18 +7,10 @@ export interface Features {
   checklist: boolean;
   howItWent: boolean;
   focus: boolean;
-  food: boolean;
 }
 
 export const FEATURE_INFO: { key: keyof Features; label: string; hint: string; tips: string[] }[] = [
-  { key: 'food', label: '🥗 Comida', hint: 'Menú de la semana, kcal, peso y medidas, y la compra que sale sola del menú.', tips: [
-    'Toca el nombre de cada persona arriba del menú para poner su plan (kcal, proteína, lo que no come). Cualquiera de la casa puede organizarlo.',
-    'Empieza con 3 o 4 comidas, o pulsa ✨ Sugerir y el organizador te propone el menú según el plan de cada uno.',
-    'Pulsa «Hacer la lista de la compra» y los ingredientes del menú pasan a tu lista.',
-    'Al comer, toca ✓. Si comes algo distinto, añádelo en «Hoy» y se suma a las kcal.',
-    'Si a alguien le faltan o le sobran kcal, el menú te avisa. El peso y las medidas solo los ve cada uno.',
-  ] },
-  { key: 'shop', label: '🛒 Compra', hint: 'Listas de la compra y la pestaña Compra.', tips: [
+  { key: 'shop', label: '🛒 Listas por tienda (avanzado)', hint: 'Compras por tienda con precios, en Más. Para la compra normal no hace falta: usa la tarea «Hacer la compra» de Casa.', tips: [
     'Ten una lista por tienda («la del súper», «la de la fruta»). Los productos habituales se quedan guardados.',
     'Cuando vayas a comprar, crea «una compra» desde la lista: solo verás lo que toca esa vez.',
     'Lo que no encuentres se pasa solo a la próxima compra.',
@@ -43,9 +35,9 @@ export const FEATURE_INFO: { key: keyof Features; label: string; hint: string; t
 ];
 
 const KEY = 'houserhythm:features';
-const DEFAULTS: Features = { shop: true, goals: true, checklist: true, howItWent: true, focus: true, food: false };
+const DEFAULTS: Features = { shop: true, goals: true, checklist: true, howItWent: true, focus: true };
 /** Casa nueva: lo básico encendido y los extras apagados, para no abrumar. */
-const STARTER: Partial<Features> = { shop: false, goals: false, focus: false, food: false };
+const STARTER: Partial<Features> = { shop: false, goals: false, focus: false };
 const listeners = new Set<() => void>();
 let cache: Features | undefined;
 

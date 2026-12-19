@@ -73,12 +73,13 @@ Un aviso unos minutos antes de cada bloque (a quien lo hace) y el domingo para o
 
 La función usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase pone solo dentro de la función: nadie la copia ni la pega.
 
-## Comida (menú, kcal, peso)
+## Casa (tareas del hogar, puntos y premios)
 
-Se enciende en Ajustes → Funciones → «Comida» y sustituye la pestaña Compra (que queda dentro).
+Pestaña «Casa»: cada tarea dice cada cuánto toca (cada N días, unos días concretos, cada mes o una vez) y quién la hace (siempre la misma persona, por turnos o se elige cada domingo en «Reparto de la semana»). Al hacerla se ganan ⭐ (10, 20 o 30 según el esfuerzo), que suben de nivel y se canjean por premios que pone la familia. Las tareas marcadas como compra llevan su propia lista.
 
-1. SQL Editor: ejecuta `supabase/migrations/0007_comida.sql`. Crea `foods`, `recipes` y `meals` (de toda la casa) y `body` (peso, medidas y objetivo: **solo lo ve quien lo apunta**).
-2. Alimentos: una base de básicos sin marca, los que creáis vosotros y la búsqueda / escáner de códigos con [Open Food Facts](https://world.openfoodfacts.org) (gratuito, sin clave).
+1. SQL Editor: ejecuta `supabase/migrations/0008_casa.sql`. Crea `chores` y `rewards` (de toda la casa). La app también muestra un botón para copiar este código si falta.
+
+La antigua sección Comida se ha quitado (sus tablas se pueden dejar o borrar; la app ya no las usa).
 
 ## Publicar en GitHub Pages
 

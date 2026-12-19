@@ -33,7 +33,8 @@ interface Step {
 const STEPS: Step[] = [
   { target: 'now', tab: 'now', title: '1. Ahora', text: 'Lo que toca en este momento y cuánto queda. Cuando acabes, toca «Hecho». Lo demás puede esperar.' },
   { target: 'fab', tab: 'now', title: '2. Añadir algo', text: 'Con este botón añades lo que sea: díselo al organizador con tus palabras («el jueves tengo médico a las 10») o rellénalo tú.' },
-  { target: 'days', tab: 'agenda', title: '3. Tu semana', text: '¡Listo! Aquí ves la semana de toda la casa. Para que te avise el móvil y para encender extras (comida, compra, retos), ve a Más → Ajustes.' },
+  { target: 'days', tab: 'agenda', title: '3. Tu semana', text: 'Aquí ves la semana de toda la casa: lo que tiene hora (trabajo, médico, paseos).' },
+  { target: 'nav-casa', tab: 'casa', title: '4. Casa', text: '¡Listo! Las tareas del hogar: cada cuánto tocan, quién las hace y estrellas ⭐ para canjear premios. Los avisos del móvil, en Más → Ajustes.' },
 ];
 
 /** Recorrido de bienvenida: resalta cada parte de la pantalla con una explicación corta. */
