@@ -1,4 +1,5 @@
 import type { Commitment, DateStr, ScheduledBlock } from '../model';
+import { t } from '../../i18n';
 import { addDays, daysBetween, DAY_MIN, toMin, weekday } from '../time';
 import { overlaps } from '../intervals';
 import { defaultIcon } from '../library';
@@ -77,7 +78,7 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
       }
       group.push({ ...base, id, start: seg.start, end: seg.end, title: c.title, level: 'fixed' });
       if (seg.last && c.travelAfter > 0) {
-        group.push({ ...base, id: `${id}:after`, start: seg.end, end: Math.min(DAY_MIN, seg.end + c.travelAfter), title: `Vuelta de ${c.title}`, level: 'travel', icon: '🚶' });
+        group.push({ ...base, id: `${id}:after`, start: seg.end, end: Math.min(DAY_MIN, seg.end + c.travelAfter), title: t('Vuelta de {title}', { title: c.title }), level: 'travel', icon: '🚶' });
       }
       for (const b of group) {
         day.blocks.push(b);
@@ -94,8 +95,8 @@ export function placeCommitments(day: DayCtx, plan: PlanCtx, commitments: Commit
       const a = fixed[i];
       const b = fixed[j];
       if (a.memberId === b.memberId && a.sourceId !== b.sourceId && overlaps(a, b)) {
-        markConflict(a, `Se solapa con «${b.title}»`);
-        markConflict(b, `Se solapa con «${a.title}»`);
+        markConflict(a, t('Se solapa con «{title}»', { title: b.title }));
+        markConflict(b, t('Se solapa con «{title}»', { title: a.title }));
       }
     }
   }

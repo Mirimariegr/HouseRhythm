@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { t, t as tx } from '../i18n';
 import type { Tab } from './ctx';
 import { Logo } from './icons';
 
@@ -31,10 +32,10 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { target: 'now', tab: 'now', title: '1. Ahora', text: 'Lo que toca en este momento y cuánto queda. Cuando acabes, toca «Hecho». Lo demás puede esperar.' },
-  { target: 'fab', tab: 'now', title: '2. Añadir algo', text: 'Con este botón añades lo que sea: díselo al organizador con tus palabras («el jueves tengo médico a las 10») o rellénalo tú.' },
-  { target: 'days', tab: 'agenda', title: '3. Tu semana', text: 'Aquí ves la semana de toda la casa: lo que tiene hora (trabajo, médico, paseos).' },
-  { target: 'nav-casa', tab: 'casa', title: '4. Casa', text: '¡Listo! Las tareas del hogar: cada cuánto tocan, quién las hace y estrellas ⭐ para canjear premios. Los avisos del móvil, en Más → Ajustes.' },
+  { target: 'now', tab: 'now', title: '1. Ahora', text: tx('Lo que toca en este momento y cuánto queda. Cuando acabes, toca «Hecho». Lo demás puede esperar.') },
+  { target: 'fab', tab: 'now', title: tx('2. Añadir algo'), text: tx('Con este botón añades lo que sea: díselo al organizador con tus palabras («el jueves tengo médico a las 10») o rellénalo tú.') },
+  { target: 'days', tab: 'agenda', title: '3. Tu semana', text: tx('Aquí ves la semana de toda la casa: lo que tiene hora (trabajo, médico, paseos).') },
+  { target: 'nav-casa', tab: 'casa', title: '4. Casa', text: tx('¡Listo! Las tareas del hogar: cada cuánto tocan, quién las hace y estrellas ⭐ para canjear premios. Los avisos del móvil, en Más → Ajustes.') },
 ];
 
 /** Recorrido de bienvenida: resalta cada parte de la pantalla con una explicación corta. */
@@ -104,7 +105,7 @@ export function Tour({ goto }: { goto: (t: Tab) => void }) {
       )}
       <div className="absolute rounded-[1.3rem] p-5 sheet-in" style={{ ...cardStyle, background: 'var(--card)', boxShadow: '0 12px 40px rgba(0,0,0,.25)' }}>
         {!rect && <div className="mb-3"><Logo size={44} /></div>}
-        <div className="eyebrow mb-1">{i + 1} de {STEPS.length}</div>
+        <div className="eyebrow mb-1">{i + 1}{t(' de ')}{STEPS.length}</div>
         <h2 className="text-xl font-bold mb-1">{step.title}</h2>
         <p className="text-[15px] muted">{step.text}</p>
         <div className="flex items-center gap-1 mt-4">
@@ -113,9 +114,9 @@ export function Tour({ goto }: { goto: (t: Tab) => void }) {
           ))}
         </div>
         <div className="flex gap-2 mt-4">
-          {!last && <button className="btn btn-ghost" onClick={close}>Saltar</button>}
-          {i > 0 && !last && <button className="btn btn-ghost" onClick={() => setI(i - 1)} aria-label="Anterior">Atrás</button>}
-          <button className="btn btn-primary flex-1" onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Empezar' : i === 0 ? 'Enséñamela' : 'Siguiente'}</button>
+          {!last && <button className="btn btn-ghost" onClick={close}>{t('Saltar')}</button>}
+          {i > 0 && !last && <button className="btn btn-ghost" onClick={() => setI(i - 1)} aria-label={t('Anterior')}>{t('Atrás')}</button>}
+          <button className="btn btn-primary flex-1" onClick={() => (last ? close() : setI(i + 1))}>{last ? tx('Empezar') : i === 0 ? tx('Enséñamela') : tx('Siguiente')}</button>
         </div>
       </div>
     </div>

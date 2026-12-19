@@ -1,7 +1,7 @@
 import type { ActivityLog, Member, ScheduledBlock } from '../core/model';
 import { logLabel } from './logs';
 import { fmt } from '../core/time';
-import { S } from '../i18n';
+import { S, t } from '../i18n';
 import { Avatar } from './controls';
 import type { Badges } from './blockInfo';
 import { Icon } from './icons';
@@ -32,7 +32,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
   const iCare = !!viewerId && b.caregiverId === viewerId && b.memberId !== viewerId;
   const conflict = b.severity === 'conflict';
   const color = member?.color ?? '#888';
-  const careLabel = member?.kind === 'pet' ? `Te toca con ${member.name}` : `Vas con ${member?.name}`;
+  const careLabel = member?.kind === 'pet' ? t('Te toca con {name}', { name: member.name }) : t('Vas con {name}', { name: member?.name });
 
   const card = (
     <div
@@ -62,7 +62,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
             </span>
           )}
           {b.suggested && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 mb-1 mr-1" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>Sugerencia</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2 py-0.5 mb-1 mr-1" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>{t('Sugerencia')}</span>
           )}
           {iCare && (
             <span className="inline-block text-[11px] font-bold rounded-full px-2 py-0.5 mb-1" style={{ background: color, color: '#fff' }}>{careLabel}</span>
@@ -81,7 +81,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
             <div className="flex flex-wrap gap-1.5 mt-1.5 text-xs font-semibold">
               {badges.notes > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: badges.openNotes ? 'var(--sun-soft)' : 'var(--bg-deep)', color: badges.openNotes ? 'var(--warn)' : 'var(--muted)' }}>
-                  <Icon name="note" size={13} /> {badges.notes}{badges.openNotes ? ' por leer' : ''}
+                  <Icon name="note" size={13} /> {badges.notes}{badges.openNotes ? t(' por leer') : ''}
                 </span>
               )}
               {badges.check && (
@@ -110,7 +110,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
               className="inline-flex items-center gap-1 mt-2 text-[13px] font-semibold rounded-full px-3 py-1"
               style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}
             >
-              <Icon name="check" size={14} strokeWidth={2.4} /> Aceptar esta hora
+              <Icon name="check" size={14} strokeWidth={2.4} /> {t('Aceptar esta hora')}
             </span>
           )}
           {b.warning && (
@@ -123,7 +123,7 @@ export function BlockRow({ block: b, byId, viewerId, past, live, badges, plain, 
       {onToggleDone && (
         <button
           onClick={onToggleDone}
-          aria-label={b.done ? 'Marcar como pendiente' : 'Marcar como hecha'}
+          aria-label={b.done ? t('Marcar como pendiente') : t('Marcar como hecha')}
           className="shrink-0 w-9 h-9 m-3 ml-0 self-center rounded-full border-2 flex items-center justify-center"
           style={{ borderColor: b.done ? 'var(--brand)' : 'var(--line)', background: b.done ? 'var(--brand)' : 'transparent', color: 'var(--on-brand)' }}
         >

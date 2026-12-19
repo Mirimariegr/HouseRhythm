@@ -4,7 +4,7 @@ import { uid } from '../core/ids';
 import { goalProgress, goalStreak, fmtAmount } from '../core/goals';
 import { defaultIcon } from '../core/library';
 import { addDays } from '../core/time';
-import { shortDate } from '../i18n';
+import { shortDate, t } from '../i18n';
 import { upsert, removeMany, showToast } from '../store';
 import { ConfirmButton, Field, MemberPicker, Segmented, Sheet, Toggle } from './controls';
 import { Icon } from './icons';
@@ -23,12 +23,12 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
-        <h3 className="text-lg font-bold">Retos de la semana</h3>
-        <button className="text-sm underline" onClick={() => setEdit('new')}>+ Reto</button>
+        <h3 className="text-lg font-bold">{t('Retos de la semana')}</h3>
+        <button className="text-sm underline" onClick={() => setEdit('new')}>{t('+ Reto')}</button>
       </div>
       {goals.length === 0 ? (
         <button className="panel p-4 w-full text-left text-sm muted" onClick={() => setEdit('new')}>
-          Un reto pequeño para la semana: «Correr 3 veces» o «Noruego 2 h». Vas sumando cuando lo haces, ves cuánto falta y cada semana cumplida suma a tu racha 🔥.
+          {t('Un reto pequeño para la semana: «Correr 3 veces» o «Noruego 2 h». Vas sumando cuando lo haces, ves cuánto falta y cada semana cumplida suma a tu racha 🔥.')}
         </button>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -48,9 +48,9 @@ export function GoalsCard({ data, weekStart, today, meId, compact = false }: { d
                       <div className="h-full rounded-full transition-all" style={{ width: `${p.pct * 100}%`, background: full ? 'var(--sun)' : 'var(--brand)' }} />
                     </div>
                     <div className="text-xs muted mt-1">
-                      {full ? '🎉 ¡Reto conseguido esta semana!' : `Faltan ${fmtAmount(p.left, g.unit)}`}
-                      {st.current > 1 && <> <span className="sticker text-xs ml-1">🔥 {st.current} semanas</span></>}
-                      {st.current <= 1 && st.best > 1 && ` · Mejor racha: ${st.best} semanas`}
+                      {full ? t('🎉 ¡Reto conseguido esta semana!') : `Faltan ${fmtAmount(p.left, g.unit)}`}
+                      {st.current > 1 && <> <span className="sticker text-xs ml-1">🔥 {st.current}{t(' semanas')}</span></>}
+                      {st.current <= 1 && st.best > 1 && t(' · Mejor racha: {best} semanas', { best: st.best })}
                       {Object.keys(p.byVariant).length > 0 && ` · ${Object.entries(p.byVariant).map(([v, n]) => `${v} ${n}`).join(' · ')}`}
                     </div>
                   </button>
@@ -82,20 +82,20 @@ function LogSheet({ goal, date, meId, data, weekStart, onClose }: { goal: Goal |
     setVariant(undefined);
     const won = before.done < before.target && after.done >= after.target;
     const streak = won ? goalStreak(next, data, weekStart).current : 0;
-    showToast(won ? `🎉 ¡Reto «${goal.title}» conseguido!${streak > 1 ? ` 🔥 ${streak} semanas seguidas` : ''}` : `Apuntado en «${goal.title}» · faltan ${fmtAmount(after.left, goal.unit)}`, () => upsert<Goal>('goals', goal));
+    showToast(won ? t('🎉 ¡Reto «{title}» conseguido!', { title: goal.title }) + (streak > 1 ? ' ' + t('🔥 {n} semanas seguidas', { n: streak }) : '') : t('Apuntado en «{title}» · faltan {left}', { title: goal.title, left: fmtAmount(after.left, goal.unit) }), () => upsert<Goal>('goals', goal));
   };
   const variants = goal.variants?.filter((v) => v.trim()) ?? [];
   return (
-    <Sheet open onClose={onClose} title={`Registrar · ${goal.title}`}>
-      <p className="text-sm muted mb-3">Se apunta el {shortDate(date)}.</p>
+    <Sheet open onClose={onClose} title={t('Registrar · {title}', { title: goal.title })}>
+      <p className="text-sm muted mb-3">{t('Se apunta el ')}{shortDate(date)}.</p>
       {goal.unit === 'times' ? (
         variants.length > 0 ? (
           <div className="grid grid-cols-2 gap-2">
             {variants.map((v) => <button key={v} className="btn btn-soft" onClick={() => add(undefined, v)}>{defaultIcon(v, 'goal')} {v}</button>)}
-            <button className="btn btn-ghost" onClick={() => add(undefined, undefined)}>Otra cosa</button>
+            <button className="btn btn-ghost" onClick={() => add(undefined, undefined)}>{t('Otra cosa')}</button>
           </div>
         ) : (
-          <button className="btn btn-primary w-full" onClick={() => add()}>+1 vez</button>
+          <button className="btn btn-primary w-full" onClick={() => add()}>{t('+1 vez')}</button>
         )
       ) : (
         <>
@@ -110,9 +110,9 @@ function LogSheet({ goal, date, meId, data, weekStart, onClose }: { goal: Goal |
             ))}
           </div>
           <div className="flex gap-2 mt-3 items-center">
-            <NumberInput className="field !w-24" value={custom} onValue={setCustom} fallback={60} aria-label="Minutos" />
-            <span className="text-sm muted">min</span>
-            <button className="btn btn-primary flex-1" disabled={custom <= 0} onClick={() => add(custom)}>Apuntar</button>
+            <NumberInput className="field !w-24" value={custom} onValue={setCustom} fallback={60} aria-label={t('Minutos')} />
+            <span className="text-sm muted">{t('min')}</span>
+            <button className="btn btn-primary flex-1" disabled={custom <= 0} onClick={() => add(custom)}>{t('Apuntar')}</button>
           </div>
         </>
       )}
@@ -132,31 +132,31 @@ function GoalSheet({ data, goal, onClose }: { data: HouseData; goal: Goal | null
     onClose();
   };
   return (
-    <Sheet open onClose={onClose} title={goal ? 'Editar reto' : 'Nuevo reto semanal'}>
+    <Sheet open onClose={onClose} title={goal ? t('Editar reto') : t('Nuevo reto semanal')}>
       <div className="flex flex-col gap-4">
-        <Field label="Qué">
-          <input className="field" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Correr, Deporte, Noruego…" autoFocus={!goal} />
+        <Field label={t('Qué')}>
+          <input className="field" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder={t('Correr, Deporte, Noruego…')} autoFocus={!goal} />
         </Field>
-        <Field label="Cómo se mide">
+        <Field label={t('Cómo se mide')}>
           <Segmented value={d.unit} onChange={(unit) => setD({ ...d, unit, target: unit === 'hours' ? 8 : 6 })} options={[
-            { value: 'hours', label: 'Horas' }, { value: 'times', label: 'Veces' },
+            { value: 'hours', label: t('Horas') }, { value: 'times', label: t('Veces') },
           ]} />
         </Field>
-        <Field label={d.unit === 'hours' ? 'Horas por semana' : 'Veces por semana'}>
+        <Field label={d.unit === 'hours' ? t('Horas por semana') : t('Veces por semana')}>
           <NumberInput className="field" value={d.target} onValue={(target) => setD({ ...d, target })} fallback={1} decimals={d.unit === 'hours'} />
         </Field>
-        <Field label="Variantes (opcional)" hint="Separadas por comas: correr, gym, natación. Cada vez eliges cuál has hecho.">
-          <input className="field" value={variantText} onChange={(e) => setVariantText(e.target.value)} placeholder="Correr, Gym" />
+        <Field label={t('Variantes (opcional)')} hint={t('Separadas por comas: correr, gym, natación. Cada vez eliges cuál has hecho.')}>
+          <input className="field" value={variantText} onChange={(e) => setVariantText(e.target.value)} placeholder={t('Correr, Gym')} />
         </Field>
-        <Field label="De quién">
-          <MemberPicker members={people} value={d.memberId} onChange={(memberId) => setD({ ...d, memberId })} allowNone noneLabel="De la casa" />
+        <Field label={t('De quién')}>
+          <MemberPicker members={people} value={d.memberId} onChange={(memberId) => setD({ ...d, memberId })} allowNone noneLabel={t('De la casa')} />
         </Field>
         <Toggle checked={d.countAgenda !== false} onChange={(countAgenda) => setD({ ...d, countAgenda })}
-          label="Sumar lo hecho en la agenda" hint="Si un plan con ese nombre (o una variante) se marca como hecho, cuenta solo." />
-        <button className="btn btn-primary" disabled={!d.title.trim() || d.target <= 0} onClick={save}>Guardar</button>
+          label={t('Sumar lo hecho en la agenda')} hint={t('Si un plan con ese nombre (o una variante) se marca como hecho, cuenta solo.')} />
+        <button className="btn btn-primary" disabled={!d.title.trim() || d.target <= 0} onClick={save}>{t('Guardar')}</button>
         {goal && (
-          <ConfirmButton confirmLabel="¿Borrar? Podrás deshacerlo" onConfirm={() => { removeMany([{ coll: 'goals', id: goal.id }], 'Reto borrado'); onClose(); }}>
-            <Icon name="trash" size={18} /> Borrar objetivo
+          <ConfirmButton confirmLabel={t('¿Borrar? Podrás deshacerlo')} onConfirm={() => { removeMany([{ coll: 'goals', id: goal.id }], t('Reto borrado')); onClose(); }}>
+            <Icon name="trash" size={18} /> {t('Borrar objetivo')}
           </ConfirmButton>
         )}
       </div>

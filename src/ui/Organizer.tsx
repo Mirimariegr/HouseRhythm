@@ -5,7 +5,7 @@ import type { HouseData, WeekPlan } from '../core/model';
 import { describeChange, proposalToItem, similarTask, type OrganizerReply, type ProposedBlock } from '../core/proposal';
 import { computeInsights } from '../core/insights';
 import { addDays, fmt } from '../core/time';
-import { S, shortDate } from '../i18n';
+import { S, lang, shortDate, t, t as tx } from '../i18n';
 import { supabase } from '../data/supabaseClient';
 import { hideToast, remove, showToast, upsert } from '../store';
 import type { CollectionName } from '../core/model';
@@ -24,12 +24,12 @@ export interface OrganizerStage {
 }
 
 const IDEAS = [
-  'Revisa cómo va y propón ajustes de horario',
-  'Toca asignar las tareas pendientes',
-  'Organízame mañana con huecos para descansar',
-  'Añade 6 horas de trabajo esta semana en bloques cortos',
-  'Sansa tiene veterinario el viernes a las 10, va Cristian',
-  'Cocinar dos veces esta semana, una hora cada vez',
+  tx('Revisa cómo va y propón ajustes de horario'),
+  tx('Toca asignar las tareas pendientes'),
+  tx('Organízame mañana con huecos para descansar'),
+  tx('Añade 6 horas de trabajo esta semana en bloques cortos'),
+  tx('Sansa tiene veterinario el viernes a las 10, va Cristian'),
+  tx('Cocinar dos veces esta semana, una hora cada vez'),
 ];
 
 /** Lo que el organizador necesita saber: miembros, biblioteca y la agenda de la semana (compacta). */
@@ -79,17 +79,17 @@ function buildContext(data: HouseData, plan: WeekPlan, today: string, nowMin: nu
       ];
     })(),
     week_shown: plan.days[0]?.date,
-    not_placed: plan.unplacedTasks.map((u) => `${u.task.title}: faltan ${u.remainingMin} min`),
+    not_placed: plan.unplacedTasks.map((u) => tx('{title}: faltan {remainingMin} min', { title: u.task.title, remainingMin: u.remainingMin })),
   };
 }
 
 function describe(p: ProposedBlock, name: (id?: string | null) => string | undefined): string {
-  const who = p.withId && p.withId !== 'auto' ? ` · con ${name(p.withId)}` : p.withId === 'auto' ? ' · con quien esté libre' : '';
+  const who = p.withId && p.withId !== 'auto' ? ` · con ${name(p.withId)}` : p.withId === 'auto' ? tx(' · con quien esté libre') : '';
   if (p.changeId) return `para ${name(p.memberId)}`;
-  if (p.taskId) return `para ${name(p.memberId)} · ${p.date ? shortDate(p.date) : 'esta semana'}${p.start && p.end ? ` · ${p.start}–${p.end}` : ''}`;
-  if (p.kind === 'task') return `${p.durationMin ?? '?'} min · ${p.date ? shortDate(p.date) : 'esta semana'}${who}`;
+  if (p.taskId) return tx('para {name}', { name: name(p.memberId) }) + ' · ' + (p.date ? shortDate(p.date) : tx('esta semana')) + (p.start && p.end ? ` · ${p.start}–${p.end}` : '');
+  if (p.kind === 'task') return tx('{v0} min · {v1}{who}', { v0: p.durationMin ?? '?', v1: p.date ? shortDate(p.date) : 'esta semana', who });
   if (p.kind === 'routine') {
-    const days = p.weekdays.length === 0 || p.weekdays.length === 7 ? 'todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => p.weekdays.includes(d)).map((d) => S.weekdaysShort[d]).join(' ');
+    const days = p.weekdays.length === 0 || p.weekdays.length === 7 ? tx('todos los días') : [1, 2, 3, 4, 5, 6, 0].filter((d) => p.weekdays.includes(d)).map((d) => S.weekdaysShort[d]).join(' ');
     return `${p.start}–${p.end} · ${days}${who}`;
   }
   return `${p.date ? shortDate(p.date) : '?'} · ${p.start}–${p.end}${p.repeatWeekly ? ' · cada semana' : ''}${who}`;
@@ -102,11 +102,11 @@ export function OrganizerSheet({ open, onClose, data, plan, today, nowMin, meId,
 }) {
   const ui = useUi();
   return (
-    <Sheet open={open} onClose={onClose} title={onManual ? 'Añadir' : 'Organizador'} wide>
+    <Sheet open={open} onClose={onClose} title={onManual ? tx('Añadir') : tx('Organizador')} wide>
       {open && onManual && (
         <div className="flex gap-2 mb-3">
-          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={onManual}><Icon name="edit" size={16} /> Añadirlo yo</button>
-          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.openAbsence(); }}>✈️ Marcar ausencia</button>
+          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={onManual}><Icon name="edit" size={16} /> {t('Añadirlo yo')}</button>
+          <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.openAbsence(); }}>{t('✈️ Marcar ausencia')}</button>
         </div>
       )}
       {open && <Organizer data={data} plan={plan} today={today} nowMin={nowMin} meId={meId} initial={initial} initialLabel={initialLabel} onClose={onClose} />}
@@ -139,8 +139,8 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
   if (!supabase) {
     return (
       <div className="panel p-4">
-        <p className="font-semibold mb-1">Disponible con cuentas</p>
-        <p className="text-sm muted">El organizador habla con Claude desde el servidor de la casa, así que funciona en la app conectada a Supabase, no en esta versión de prueba.</p>
+        <p className="font-semibold mb-1">{t('Disponible con cuentas')}</p>
+        <p className="text-sm muted">{t('El organizador habla con Claude desde el servidor de la casa, así que funciona en la app conectada a Supabase, no en esta versión de prueba.')}</p>
       </div>
     );
   }
@@ -152,10 +152,11 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
     setText('');
     const history = msgs.map((m) => ({ role: m.role, content: m.role === 'assistant' ? JSON.stringify(m.reply ?? { reply: m.text }) : m.sent ?? m.text }));
     const sent = stage?.preface ? `${stage.preface}\n\nLo que dice la persona:\n${message}` : message;
+    const langNote = lang === 'en' ? '\n\n(Responde en inglés: la persona usa la app en inglés.)' : lang === 'nb' ? '\n\n(Responde en noruego bokmål: la persona usa la app en noruego.)' : '';
     setMsgs((x) => [...x, { role: 'user', text: label ?? message, sent }]);
     setBusy(true);
     try {
-      const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message: sent, context, history } });
+      const { data: res, error } = await supabase!.functions.invoke('organizer', { body: { message: sent + langNote, context, history } });
       if (error) {
         let detail = error.message;
         try {
@@ -168,7 +169,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
       const reply = res as OrganizerReply;
       setMsgs((x) => [...x, { role: 'assistant', text: reply.reply, reply }]);
     } catch (e) {
-      setErr((e as Error).message || 'No he podido hablar con el organizador.');
+      setErr((e as Error).message || tx('No he podido hablar con el organizador.'));
     } finally {
       setBusy(false);
     }
@@ -179,7 +180,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
       {msgs.length === 0 && stage?.intro}
       {msgs.length === 0 && !stage && (
         <div>
-          <p className="muted mb-3">Cuéntame qué hay que organizar y te propongo añadir, mover o quitar cosas. Nada cambia hasta que tú lo confirmas, y todo se puede deshacer.</p>
+          <p className="muted mb-3">{t('Cuéntame qué hay que organizar y te propongo añadir, mover o quitar cosas. Nada cambia hasta que tú lo confirmas, y todo se puede deshacer.')}</p>
           <div className="flex flex-col gap-2">
             {IDEAS.map((i) => (
               <button key={i} className="panel px-3 py-2.5 text-left text-sm" onClick={() => send(i)}>{i}</button>
@@ -204,7 +205,7 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
 
       {busy && (
         <div className="self-start panel px-3.5 py-2.5 text-sm muted flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--brand)' }} /> Mirando vuestra semana…
+          <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--brand)' }} /> {t('Mirando vuestra semana…')}
         </div>
       )}
       {err && <p className="conflict text-sm font-semibold">{err}</p>}
@@ -213,9 +214,9 @@ export function Organizer({ data, plan, today, nowMin, meId, initial, initialLab
       <div className="sticky bottom-0 pt-2 flex gap-2" style={{ background: 'var(--bg)' }}>
         <textarea id="organizer-input" className="field min-h-12 max-h-32" rows={1} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }}
-          placeholder={stage?.placeholder ?? 'Ej.: el jueves tengo reunión de 10 a 11'} />
+          placeholder={stage?.placeholder ?? tx('Ej.: el jueves tengo reunión de 10 a 11')} />
         <MicButton value={text} onText={setText} onError={setErr} />
-        <button className="btn btn-primary !px-3.5" disabled={busy || !text.trim()} onClick={() => send(text)} aria-label="Enviar"><Icon name="right" size={20} /></button>
+        <button className="btn btn-primary !px-3.5" disabled={busy || !text.trim()} onClick={() => send(text)} aria-label={t('Enviar')}><Icon name="right" size={20} /></button>
       </div>
     </div>
   );
@@ -259,7 +260,7 @@ function Answer({ reply, data, today, meId, name, byId, onClose }: {
     const n = undo.length;
     const run = () => { undo.forEach((f) => f()); hideToast(); setDone(null); };
     setDone({ undo: run, date: first, n, changed });
-    showToast(changed === n ? `${n === 1 ? 'Cambio aplicado' : `${n} cambios aplicados`}` : `${n === 1 ? 'Añadido' : `${n} añadidos`} a la agenda`, run);
+    showToast(changed === n ? (n === 1 ? tx('Cambio aplicado') : tx('{n} cambios aplicados', { n })) : (n === 1 ? tx('Añadido a la agenda') : tx('{n} añadidos a la agenda', { n })), run);
   };
 
   return (
@@ -288,19 +289,19 @@ function Answer({ reply, data, today, meId, name, byId, onClose }: {
                     )}
                     {m && <Avatar member={m} size={30} />}
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{isChange && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.remove ? 'var(--conflict-bg)' : b.changeId || twin ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.remove ? 'var(--conflict)' : b.changeId || twin ? 'var(--warn)' : 'var(--brand)' }}>{b.remove && b.changeId ? 'Quitar' : b.changeId || twin ? 'Cambiar' : 'Asignar'}</span>}{b.icon} {b.title}</span>
+                      <span className="block font-semibold">{isChange && <span className="text-[11px] font-bold rounded-full px-2 py-0.5 mr-1.5 align-middle" style={{ background: b.remove ? 'var(--conflict-bg)' : b.changeId || twin ? 'var(--sun-soft)' : 'var(--brand-soft)', color: b.remove ? 'var(--conflict)' : b.changeId || twin ? 'var(--warn)' : 'var(--brand)' }}>{b.remove && b.changeId ? tx('Quitar') : b.changeId || twin ? tx('Cambiar') : tx('Asignar')}</span>}{b.icon} {b.title}</span>
                       <span className="block text-xs muted">{S.kinds[b.kind]} · {b.changeId ? describeChange(b, data) : `${name(b.memberId)} · ${describe(b, name)}`}</span>
                       {b.reason && <span className="block text-[13px] mt-1">{b.reason}</span>}
-                      {b.firstStep && <span className="block text-xs muted mt-0.5">Primer paso: {b.firstStep}</span>}
-                      {applied && <span className="block text-xs font-semibold mt-1" style={{ color: 'var(--brand)' }}>{b.remove && b.changeId ? '✓ Quitado' : isChange ? '✓ Cambiado' : '✓ Añadido'}</span>}
-                      {!c.ok && <span className="block text-xs conflict font-semibold mt-1">No se puede añadir: {c.error}</span>}
+                      {b.firstStep && <span className="block text-xs muted mt-0.5">{t('Primer paso: ')}{b.firstStep}</span>}
+                      {applied && <span className="block text-xs font-semibold mt-1" style={{ color: 'var(--brand)' }}>{b.remove && b.changeId ? '✓ Quitado' : isChange ? '✓ Cambiado' : tx('✓ Añadido')}</span>}
+                      {!c.ok && <span className="block text-xs conflict font-semibold mt-1">{t('No se puede añadir: ')}{c.error}</span>}
                     </span>
                   </label>
                       {twin && !done && (
                         <label className="flex items-start gap-2 mt-1 ml-8 rounded-xl p-2 text-[13px]" style={{ background: 'var(--sun-soft)' }}>
                           <input type="checkbox" className="w-4 h-4 mt-0.5 shrink-0" checked={replace.has(i)}
                             onChange={() => setReplace((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
-                          <span>Ya tienes «{twin.title}»{twin.date ? ` (${shortDate(twin.date)})` : ''}. {replace.has(i) ? 'La cambio en vez de crear otra.' : 'Se creará otra aparte.'}</span>
+                          <span>{t('Ya tienes «')}{twin.title}»{twin.date ? ` (${shortDate(twin.date)})` : ''}. {replace.has(i) ? tx('La cambio en vez de crear otra.') : tx('Se creará otra aparte.')}</span>
                         </label>
                       )}
                 </li>
@@ -311,16 +312,16 @@ function Answer({ reply, data, today, meId, name, byId, onClose }: {
             <div className="rounded-2xl p-3 flex flex-col gap-2" style={{ background: 'var(--brand-soft)' }} role="status">
               <p className="font-semibold flex items-center gap-2" style={{ color: 'var(--brand)' }}>
                 <Icon name="check" size={18} strokeWidth={2.6} />
-                {done.changed === done.n ? (done.n === 1 ? 'Cambio aplicado.' : `${done.n} cambios aplicados.`) : `${done.n === 1 ? 'Añadido' : `${done.n} añadidos`} a la agenda${done.changed ? ` (${done.changed} cambiado${done.changed > 1 ? 's' : ''})` : ''}.`}
+                {done.changed === done.n ? (done.n === 1 ? tx('Cambio aplicado.') : tx('{n} cambios aplicados.', { n: done.n })) : (done.n === 1 ? tx('Añadido a la agenda') : tx('{n} añadidos a la agenda', { n: done.n })) + (done.changed ? ' (' + (done.changed > 1 ? tx('{n} cambiados', { n: done.changed }) : tx('1 cambiado')) + ')' : '') + '.'}
               </p>
               <div className="flex gap-2">
-                {onClose && <button className="btn btn-primary flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.goto('agenda', done.date); }}>Ver en la agenda</button>}
-                <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={done.undo}><Icon name="undo" size={16} /> Deshacer</button>
+                {onClose && <button className="btn btn-primary flex-1 !min-h-10 text-sm" onClick={() => { onClose(); ui.goto('agenda', done.date); }}>{t('Ver en la agenda')}</button>}
+                <button className="btn btn-ghost flex-1 !min-h-10 text-sm" onClick={done.undo}><Icon name="undo" size={16} /> {t('Deshacer')}</button>
               </div>
             </div>
           ) : (
             <button className="btn btn-primary" disabled={sel.size === 0} onClick={add}>
-              <Icon name={nAssign === sel.size ? 'check' : 'plus'} size={18} /> {nAssign === sel.size ? `Aplicar ${sel.size} ${sel.size === 1 ? 'cambio' : 'cambios'}` : `Añadir ${sel.size} a la agenda`}
+              <Icon name={nAssign === sel.size ? 'check' : 'plus'} size={18} /> {nAssign === sel.size ? `Aplicar ${sel.size} ${sel.size === 1 ? 'cambio' : 'cambios'}` : tx('Añadir {size} a la agenda', { size: sel.size })}
             </button>
           )}
         </>

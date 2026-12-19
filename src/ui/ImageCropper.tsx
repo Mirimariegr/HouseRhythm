@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 
 const FRAME = 260; // tamaño del marco en pantalla
 const OUT = 256; // tamaño de la imagen guardada
@@ -42,9 +43,9 @@ export function ImageCropper({ file, onApply, onCancel }: { file: File; onApply:
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center p-4" style={{ background: 'rgba(10, 16, 14, 0.92)' }} role="dialog" aria-modal="true" aria-label="Ajustar la foto">
-      <p className="text-white font-semibold mb-1">Ajusta la foto</p>
-      <p className="text-white/70 text-sm mb-4">Arrastra para moverla y usa la barra para acercarla.</p>
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center p-4" style={{ background: 'rgba(10, 16, 14, 0.92)' }} role="dialog" aria-modal="true" aria-label={t('Ajustar la foto')}>
+      <p className="text-white font-semibold mb-1">{t('Ajusta la foto')}</p>
+      <p className="text-white/70 text-sm mb-4">{t('Arrastra para moverla y usa la barra para acercarla.')}</p>
       <div
         className="relative overflow-hidden rounded-full touch-none select-none cursor-grab"
         style={{ width: FRAME, height: FRAME, boxShadow: '0 0 0 3px var(--sun)' }}
@@ -65,7 +66,7 @@ export function ImageCropper({ file, onApply, onCancel }: { file: File; onApply:
       </div>
       <label className="w-full max-w-xs mt-6 flex items-center gap-3 text-white">
         <span className="text-sm">−</span>
-        <input id="crop-zoom" type="range" min={1} max={4} step={0.01} value={zoom} className="flex-1 accent-[var(--sun)]" aria-label="Zoom"
+        <input id="crop-zoom" type="range" min={1} max={4} step={0.01} value={zoom} className="flex-1 accent-[var(--sun)]" aria-label={t('Zoom')}
           onChange={(e) => {
             const z = Number(e.target.value);
             setZoom(z);
@@ -74,8 +75,8 @@ export function ImageCropper({ file, onApply, onCancel }: { file: File; onApply:
         <span className="text-sm">+</span>
       </label>
       <div className="flex gap-2 mt-6 w-full max-w-xs">
-        <button className="btn flex-1" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} onClick={onCancel}>Cancelar</button>
-        <button className="btn btn-primary flex-1" onClick={apply}>Aplicar</button>
+        <button className="btn flex-1" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }} onClick={onCancel}>{t('Cancelar')}</button>
+        <button className="btn btn-primary flex-1" onClick={apply}>{t('Aplicar')}</button>
       </div>
     </div>
   );

@@ -81,6 +81,20 @@ Pestaña «Casa»: cada tarea dice cada cuánto toca (cada N días, unos días c
 
 La antigua sección Comida se ha quitado (sus tablas se pueden dejar o borrar; la app ya no las usa).
 
+## Organizar la semana
+
+Una vez a la semana (por defecto el domingo a las 17:00; cada persona lo cambia en Ajustes → Avisos) llega el aviso «🗓️ Toca organizar la semana». Abre un repaso guiado en 3 pasos: cómo fue la semana, el reparto de tareas de casa y los avisos de la agenda (choques, tareas sin asignar, ausencias).
+
+La **Semana tipo** (Más → Semana tipo) guarda lo que se repite cada semana: trabajo, cole, gimnasio, paseos. La puesta en marcha guiada (Ajustes) son 3 pasos a toques: tareas de casa, semana tipo y cuándo organizáis la semana.
+
+## Idiomas
+
+La app está en español, inglés y noruego (bokmål). El idioma se elige al empezar o en Ajustes → Idioma, y se guarda por dispositivo.
+
+- Los textos se escriben en español dentro de `t('…')` (`src/i18n/index.ts`). Las variables van entre llaves: `t('Hace {n} días', { n })`.
+- Las traducciones están en `src/i18n/en.ts` y `src/i18n/nb.ts`, con el texto en español como clave.
+- `tests/i18n.test.ts` falla si un texto con `t()` no está traducido a los dos idiomas.
+
 ## Publicar en GitHub Pages
 
 El workflow `.github/workflows/deploy.yml` publica al hacer push a `main` (o a mano desde *Actions*). En *Settings → Pages* elige *Source: GitHub Actions*. La versión publicada lee la conexión a Supabase de `.env.production` (la clave *anon/publishable* es pública por diseño; la seguridad la pone RLS). Nunca pongas ahí la clave *service_role* ni la *secret*.

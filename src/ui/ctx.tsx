@@ -37,6 +37,10 @@ export interface Ui {
   openAbsence: (memberId?: string) => void;
   /** Puesta en marcha guiada paso a paso. */
   openSetup: () => void;
+  /** «Organizar la semana»: 5 minutos guiados. */
+  openPlanWeek: () => void;
+  /** Nueva tarea de casa. */
+  openChore: () => void;
   openTrip: (tripId: string) => void;
   /** Cambiar un bloque de día u hora (pregunta «solo este día o todos» si se repite). */
   requestMove: (b: ScheduledBlock, date: string, start: number, end?: number, toDoer?: string) => void;

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from './i18n';
 import type { CollectionName, HouseData, Household, Member, Task } from './core/model';
 import { applyPendingFor } from './core/pending';
 import { repairTimes } from './core/repair';
@@ -339,7 +340,7 @@ export function dismiss(meId: string, ids: string[]) {
 
 export async function signInWithPassword(email: string, password: string) {
   const { data, error } = await supabase!.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message.includes('Invalid login') ? 'Email o contraseña incorrectos.' : error.message.includes('not confirmed') ? 'Confirma primero tu email: te enviamos un correo al crear la cuenta.' : error.message);
+  if (error) throw new Error(error.message.includes('Invalid login') ? t('Email o contraseña incorrectos.') : error.message.includes('not confirmed') ? t('Confirma primero tu email: te enviamos un correo al crear la cuenta.') : error.message);
   if (!hasPassword(data.user)) await supabase!.auth.updateUser({ data: { has_password: true } });
   await afterLogin(data.user.id, data.user.email, true);
 }
@@ -347,7 +348,7 @@ export async function signInWithPassword(email: string, password: string) {
 /** Crea la cuenta. Devuelve true si hay que confirmar el email antes de entrar. */
 export async function signUp(email: string, password: string): Promise<boolean> {
   const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { has_password: true }, emailRedirectTo: location.href } });
-  if (error) throw new Error(error.message.includes('already registered') ? 'Ya hay una cuenta con ese email. Entra con tu contraseña o pide un enlace.' : error.message);
+  if (error) throw new Error(error.message.includes('already registered') ? t('Ya hay una cuenta con ese email. Entra con tu contraseña o pide un enlace.') : error.message);
   if (data.session) {
     await afterLogin(data.session.user.id, data.session.user.email, true);
     return false;
@@ -368,7 +369,7 @@ export async function sendMagicLink(email: string) {
 /** Guarda la contraseña y sigue entrando en la app. */
 export async function setPassword(password: string) {
   const { data, error } = await supabase!.auth.updateUser({ password, data: { has_password: true } });
-  if (error) throw new Error(error.message.includes('different from the old') ? 'La nueva contraseña tiene que ser distinta de la anterior.' : error.message);
+  if (error) throw new Error(error.message.includes('different from the old') ? t('La nueva contraseña tiene que ser distinta de la anterior.') : error.message);
   if (location.hash.includes('type=recovery') || location.search.includes('reset=1')) {
     const params = new URLSearchParams(location.search);
     params.delete('reset');

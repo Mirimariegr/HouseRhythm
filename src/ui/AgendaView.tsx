@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { HouseData, WeekPlan } from '../core/model';
-import { S, dayLabel, shortDate } from '../i18n';
+import { S, dayLabel, shortDate, t as tx } from '../i18n';
 import { addDays, weekday } from '../core/time';
 import { badgesFor } from './blockInfo';
 import { AssignSheet } from './WeekTools';
@@ -81,7 +81,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
     const pin = { date: col.date, weekOf: undefined, windowStart: fmt(start), windowEnd: fmt(Math.min(start + dur, 24 * 60 - 1)), accepted: true, splittable: false };
     const colMember = byId.get(col.key);
     const who = colMember ?? (single ? byId.get(single) : undefined);
-    const when = `${dayLabel(col.date)} a las ${fmt(start)}`;
+    const when = tx('{v0} a las {v1}', { v0: dayLabel(col.date), v1: fmt(start) });
     if (!isUnassigned(task)) {
       upsert<Task>('tasks', { ...task, ...pin });
       showToast(`«${task.title}»: ${when}`, () => upsert<Task>('tasks', task));
@@ -101,23 +101,23 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       {plan.pendingTasks.length > 0 && (
         <section className="panel p-4">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-lg font-bold">Sin asignar</h3>
+            <h3 className="text-lg font-bold">{tx('Sin asignar')}</h3>
             <span className="text-sm muted">{plan.pendingTasks.length} {plan.pendingTasks.length === 1 ? 'tarea' : 'tareas'}</span>
           </div>
-          <p className="text-sm muted mb-3">{wide ? 'Arrástralas al calendario para darles día, hora y persona. O pide al organizador que las reparta.' : 'Tareas de la casa que todavía no son de nadie. Asígnalas tú o pide al organizador que las reparta en los huecos libres.'}</p>
+          <p className="text-sm muted mb-3">{wide ? tx('Arrástralas al calendario para darles día, hora y persona. O pide al organizador que las reparta.') : tx('Tareas de la casa que todavía no son de nadie. Asígnalas tú o pide al organizador que las reparta en los huecos libres.')}</p>
           <ul className="flex flex-col gap-2 mb-3">
             {plan.pendingTasks.map((t) => (
               <li key={t.id} className={`flex items-center justify-between gap-2 ${wide ? 'card px-2.5 py-2 cursor-grab active:cursor-grabbing' : ''}`}
                 draggable={wide} onDragStart={(e) => startTaskDrag(e, { id: t.id, title: t.title, icon: t.icon, durationMin: t.durationMin })} onDragEnd={endTaskDrag}>
                 <span className="min-w-0">
                   {wide && <span className="muted mr-1" aria-hidden>⠿</span>}{t.icon} <b>{t.title}</b>
-                  <span className="text-xs muted"> · {t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ''}</span>
+                  <span className="text-xs muted"> · {t.durationMin}{tx(' min')}{t.date ? ` · ${shortDate(t.date)}` : ''}</span>
                 </span>
-                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>{tx('Asignar')}</button>
               </li>
             ))}
           </ul>
-          <button className="btn btn-primary w-full" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
+          <button className="btn btn-primary w-full" onClick={() => ui.openOrganizer(tx('Toca asignar las tareas pendientes'))}><Icon name="chat" size={18} /> {tx('Que el organizador las reparta')}</button>
         </section>
       )}
       <AssignSheet taskId={assign} onClose={() => { setAssign(null); setAssignAt(undefined); }} data={data} date={assignAt?.date ?? date} at={assignAt} />
@@ -132,9 +132,9 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
                 draggable={wide} onDragStart={(e) => startTaskDrag(e, { id: u.task.id, title: u.task.title, icon: u.task.icon, durationMin: Math.min(u.remainingMin, u.task.durationMin) })} onDragEnd={endTaskDrag}>
                 <span className="min-w-0">
                   {u.task.icon} <b>{u.task.title}</b>
-                  <span className="text-xs muted"> · faltan {u.remainingMin} min{u.date ? ` · ${shortDate(u.date)}` : ''}</span>
+                  <span className="text-xs muted"> {tx('· faltan ')}{u.remainingMin}{tx(' min')}{u.date ? ` · ${shortDate(u.date)}` : ''}</span>
                 </span>
-                <button className="btn btn-soft !min-h-9 text-sm" onClick={() => ui.openEntry({ editId: u.task.id, kind: 'task' })}>Recolocar</button>
+                <button className="btn btn-soft !min-h-9 text-sm" onClick={() => ui.openEntry({ editId: u.task.id, kind: 'task' })}>{tx('Recolocar')}</button>
               </li>
             ))}
           </ul>
@@ -146,21 +146,21 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         <button className="flex items-center gap-3 text-left" onClick={() => ui.openOrganizer(undefined, weekStart)}>
           <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--brand)', color: 'var(--on-brand)' }}><Icon name="chat" size={22} /></span>
           <span className="min-w-0">
-            <span className="block font-bold text-[17px]">Organizador</span>
-            <span className="block text-sm">Pídeselo como lo dirías. Te propone y tú confirmas.</span>
+            <span className="block font-bold text-[17px]">{tx('Organizador')}</span>
+            <span className="block text-sm">{tx('Pídeselo como lo dirías. Te propone y tú confirmas.')}</span>
           </span>
         </button>
         {[
-          ['📅', 'Organiza esta semana', `Organiza la semana del ${shortDate(weekStart)}: revisa conflictos, reparte lo que falta y deja huecos para descansar.`],
-          ['🔁', 'Copia lo de la semana pasada', 'Copia a esta semana las citas y tareas sueltas de la semana pasada (lo que no se repite solo). Pregúntame si alguna no hace falta.'],
-          ['🤲', 'Reparte las tareas sin asignar', 'Toca asignar las tareas pendientes'],
+          ['📅', tx('Organiza esta semana'), tx('Organiza la semana del {v0}: revisa conflictos, reparte lo que falta y deja huecos para descansar.', { v0: shortDate(weekStart) })],
+          ['🔁', tx('Copia lo de la semana pasada'), tx('Copia a esta semana las citas y tareas sueltas de la semana pasada (lo que no se repite solo). Pregúntame si alguna no hace falta.')],
+          ['🤲', tx('Reparte las tareas sin asignar'), tx('Toca asignar las tareas pendientes')],
         ].map(([e, l, msg]) => (
           <button key={l} className="card px-3 py-2.5 text-left text-sm font-semibold flex items-center gap-2" onClick={() => ui.openOrganizer(msg, weekStart, l)}>
             <span>{e}</span> {l}
           </button>
         ))}
         <button className="card px-3 py-2.5 text-left text-sm font-semibold flex items-center gap-2" onClick={() => ui.openAbsence(single)}>
-          <span>✈️</span> Ausencias: marcar o quitar
+          <span>✈️</span> {tx('Ausencias: marcar o quitar')}
         </button>
       </section>
     </>
@@ -171,17 +171,17 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
     <div className="flex flex-col gap-4 min-w-0">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="eyebrow">{isThisWeek ? S.thisWeek : 'Semana'}</div>
+          <div className="eyebrow">{isThisWeek ? S.thisWeek : tx('Semana')}</div>
           <h2 className="text-2xl font-bold leading-tight">{shortDate(weekStart)} – {shortDate(addDays(weekStart, 6))}</h2>
         </div>
         <div className="flex gap-1.5">
-          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => moveWeek(-1)} aria-label="Semana anterior"><Icon name="left" size={18} /></button>
-          {!isThisWeek && <button className="h-10 px-3 rounded-full panel text-sm font-semibold" onClick={() => { setWeekStart(startOf(today)); setDate(today); }}>Hoy</button>}
-          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => moveWeek(1)} aria-label="Semana siguiente"><Icon name="right" size={18} /></button>
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => moveWeek(-1)} aria-label={tx('Semana anterior')}><Icon name="left" size={18} /></button>
+          {!isThisWeek && <button className="h-10 px-3 rounded-full panel text-sm font-semibold" onClick={() => { setWeekStart(startOf(today)); setDate(today); }}>{tx('Hoy')}</button>}
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => moveWeek(1)} aria-label={tx('Semana siguiente')}><Icon name="right" size={18} /></button>
         </div>
       </div>
 
-      <Segmented value={mode} onChange={(m) => { setMode(m); if (m === 'month') setMonth(date.slice(0, 7)); }} options={[{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} />
+      <Segmented value={mode} onChange={(m) => { setMode(m); if (m === 'month') setMonth(date.slice(0, 7)); }} options={[{ value: 'day', label: tx('Día') }, { value: 'week', label: tx('Semana') }, { value: 'month', label: tx('Mes') }]} />
 
       {mode === 'day' && <div className="grid grid-cols-7 gap-1" role="tablist" data-tour="days">
         {plan.days.map((d) => {
@@ -200,7 +200,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
               <span className="display text-lg font-bold leading-none">{Number(d.date.slice(8))}</span>
               <span className="h-1.5 flex items-center gap-0.5">
                 {isToday && <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--sun)' }} />}
-                {d.hasConflict && <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--conflict)' }} aria-label="hay avisos" />}
+                {d.hasConflict && <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--conflict)' }} aria-label={tx('hay avisos')} />}
               </span>
             </button>
           );
@@ -209,10 +209,10 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
 
       <div className="flex flex-col gap-2" data-tour="filters">
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
-          {meId && <button className="chip" aria-pressed={same([meId])} onClick={() => setFilter([meId])}>Solo yo</button>}
+          {meId && <button className="chip" aria-pressed={same([meId])} onClick={() => setFilter([meId])}>{tx('Solo yo')}</button>}
           <button className="chip" aria-pressed={all} onClick={() => setFilter([])}>{S.all}</button>
-          {people.length > 1 && <button className="chip" aria-pressed={!all && same(people.map((p) => p.id))} onClick={() => setFilter(people.map((p) => p.id))}>Personas</button>}
-          {pets.length > 0 && <button className="chip" aria-pressed={!all && same(pets.map((p) => p.id))} onClick={() => setFilter(pets.map((p) => p.id))}>Mascotas</button>}
+          {people.length > 1 && <button className="chip" aria-pressed={!all && same(people.map((p) => p.id))} onClick={() => setFilter(people.map((p) => p.id))}>{tx('Personas')}</button>}
+          {pets.length > 0 && <button className="chip" aria-pressed={!all && same(pets.map((p) => p.id))} onClick={() => setFilter(pets.map((p) => p.id))}>{tx('Mascotas')}</button>}
         </div>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
           {sorted.map((m) => {
@@ -230,7 +230,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
       {mode === 'day' && (
         <div className="flex items-end justify-between gap-2 mt-1">
           <h3 className="text-xl font-bold first-letter:uppercase">{dayLabel(day.date)}</h3>
-          <div className="w-36 shrink-0"><Segmented value={dayView} onChange={changeDayView} options={[{ value: 'grid', label: 'Horas' }, { value: 'list', label: 'Lista' }]} /></div>
+          <div className="w-36 shrink-0"><Segmented value={dayView} onChange={changeDayView} options={[{ value: 'grid', label: tx('Horas') }, { value: 'list', label: tx('Lista') }]} /></div>
         </div>
       )}
 
@@ -238,7 +238,7 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         <>
           {data.members.some((m) => m.kind === 'pet') && (
             <button className="chip text-sm !min-h-8 self-start" aria-pressed={hidePets} onClick={() => setHidePets(!hidePets)}>
-              🐾 {hidePets ? 'Rutinas de mascotas ocultas' : 'Ocultar rutinas de mascotas'}
+              🐾 {hidePets ? tx('Rutinas de mascotas ocultas') : tx('Ocultar rutinas de mascotas')}
             </button>
           )}
           <WeekView plan={plan} data={data} filter={filter} byId={byId} today={today} nowMin={nowMin} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onPickDay={pickDay} onExternalDrop={wide ? placeTask : undefined} tall={wide} hidePets={hidePets} onCreate={create} />
@@ -249,9 +249,9 @@ export function AgendaView({ data, plan, weekStart, setWeekStart, date, setDate,
         <Columns day={day} members={ribbonMembers} byId={byId} data={data} nowMin={day.date === today ? nowMin : undefined} onOpen={ui.openBlock} onDrop={ui.requestMove} onResize={(b, s, e) => ui.requestMove(b, b.date, s, e)} onExternalDrop={wide ? placeTask : undefined} tall={wide} onCreate={create} />
       ) : visible.length === 0 ? (
         <div className="panel p-6 text-center">
-          <p className="display text-lg font-semibold mb-1">Día despejado</p>
-          <p className="muted text-sm mb-4">No hay nada apuntado{single ? ` para ${byId.get(single)?.name}` : ''}.</p>
-          <button className="btn btn-primary" onClick={() => ui.openAdd({ date: day.date, memberId: single })}><Icon name="plus" size={18} /> Añadir</button>
+          <p className="display text-lg font-semibold mb-1">{tx('Día despejado')}</p>
+          <p className="muted text-sm mb-4">{tx('No hay nada apuntado')}{single ? ` para ${byId.get(single)?.name}` : ''}.</p>
+          <button className="btn btn-primary" onClick={() => ui.openAdd({ date: day.date, memberId: single })}><Icon name="plus" size={18} /> {tx('Añadir')}</button>
         </div>
       ) : (
         <ul className="flex flex-col">

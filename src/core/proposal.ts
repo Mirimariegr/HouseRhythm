@@ -1,4 +1,5 @@
 import { isAway, isUnassigned, type Commitment, type HouseData, type Member, type Routine, type RoutineException, type Task } from './model';
+import { t as tx } from '../i18n';
 import { uid } from './ids';
 import { isValidTime, startOfWeek, toMin } from './time';
 
@@ -56,9 +57,9 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
   if (p.kind === 'task' && !p.taskId && !p.changeId && (p.memberId === 'unassigned' || p.memberId === 'auto')) {
     const title = (p.title ?? '').trim();
     const dur = p.durationMin ?? 0;
-    if (!title) return { ok: false, error: 'Falta el nombre' };
-    if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: 'Duración no válida' };
-    if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+    if (!title) return { ok: false, error: tx('Falta el nombre') };
+    if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: tx('Duración no válida') };
+    if (p.date && !DATE.test(p.date)) return { ok: false, error: tx('Fecha no válida') };
     const item: Task = {
       id: uid('tsk'), householdId: data.household.id, title, icon: p.icon ?? undefined, durationMin: dur,
       date: p.date ?? undefined, weekOf: p.date ? undefined : startOfWeek(today), windowStart: '08:00', windowEnd: '21:00',
@@ -67,18 +68,18 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     return { ok: true, coll: 'tasks', item };
   }
   const owner = members.get(p.memberId);
-  if (!owner) return { ok: false, error: 'No conozco a ese miembro' };
+  if (!owner) return { ok: false, error: tx('No conozco a ese miembro') };
 
   if (p.changeId) return changeExisting(p, data);
 
   if (p.taskId) {
     const t = data.tasks.find((x) => x.id === p.taskId);
-    if (!t) return { ok: false, error: 'Esa tarea ya no existe' };
-    if (!isUnassigned(t)) return { ok: false, error: 'Esa tarea ya está asignada' };
-    if (owner.kind !== 'person' || !owner.canCare) return { ok: false, error: `${owner.name} no puede encargarse de tareas` };
-    if (t.candidates?.length && !t.candidates.includes(owner.id)) return { ok: false, error: `${owner.name} no está entre los responsables de esta tarea` };
-    if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
-    if (isAway(owner, p.date ?? today)) return { ok: false, error: `${owner.name} está fuera ese día` };
+    if (!t) return { ok: false, error: tx('Esa tarea ya no existe') };
+    if (!isUnassigned(t)) return { ok: false, error: tx('Esa tarea ya está asignada') };
+    if (owner.kind !== 'person' || !owner.canCare) return { ok: false, error: tx('{name} no puede encargarse de tareas', { name: owner.name }) };
+    if (t.candidates?.length && !t.candidates.includes(owner.id)) return { ok: false, error: tx('{name} no está entre los responsables de esta tarea', { name: owner.name }) };
+    if (p.date && !DATE.test(p.date)) return { ok: false, error: tx('Fecha no válida') };
+    if (isAway(owner, p.date ?? today)) return { ok: false, error: tx('{name} está fuera ese día', { name: owner.name }) };
     const hasWindow = !!p.start && !!p.end && isValidTime(p.start) && isValidTime(p.end) && toMin(p.end) > toMin(p.start);
     const item: Task = {
       ...t,
@@ -92,13 +93,13 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     return { ok: true, coll: 'tasks', item };
   }
   const title = (p.title ?? '').trim();
-  if (!title) return { ok: false, error: 'Falta el nombre' };
+  if (!title) return { ok: false, error: tx('Falta el nombre') };
   const hid = data.household.id;
   const icon = p.icon ?? undefined;
 
   // «Con quién va»: un adulto que va con una mascota o un peque → el bloque es de quien necesita compañía.
   const companion = p.withId && p.withId !== 'auto' ? members.get(p.withId) : undefined;
-  if (p.withId && p.withId !== 'auto' && !companion) return { ok: false, error: 'No conozco al acompañante' };
+  if (p.withId && p.withId !== 'auto' && !companion) return { ok: false, error: tx('No conozco al acompañante') };
   const needsCompany = !owner.canCare;
   const swap = owner.canCare && !!companion && !companion.canCare;
   const care = {
@@ -110,8 +111,8 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
 
   if (p.kind === 'task') {
     const dur = p.durationMin ?? 0;
-    if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: 'Duración no válida' };
-    if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+    if (!(dur > 0 && dur <= 12 * 60)) return { ok: false, error: tx('Duración no válida') };
+    if (p.date && !DATE.test(p.date)) return { ok: false, error: tx('Fecha no válida') };
     const doer = swap ? owner.id : companion?.canCare ? companion.id : undefined;
     // Si propone una hora concreta, se respeta: franja exacta = hora fija; más amplia = margen.
     const at = p.date && p.start && isValidTime(p.start) ? toMin(p.start) : undefined;
@@ -128,10 +129,10 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     return { ok: true, coll: 'tasks', item };
   }
 
-  if (!p.start || !p.end || !isValidTime(p.start) || !isValidTime(p.end)) return { ok: false, error: 'Horas no válidas' };
+  if (!p.start || !p.end || !isValidTime(p.start) || !isValidTime(p.end)) return { ok: false, error: tx('Horas no válidas') };
 
   if (p.kind === 'routine') {
-    if (toMin(p.end) <= toMin(p.start)) return { ok: false, error: 'La rutina termina antes de empezar' };
+    if (toMin(p.end) <= toMin(p.start)) return { ok: false, error: tx('La rutina termina antes de empezar') };
     const weekdays = (p.weekdays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
     const item: Routine = {
       id: uid('rut'), householdId: hid, memberId: care.memberId, title, icon, start: p.start, end: p.end,
@@ -141,7 +142,7 @@ export function proposalToItem(p: ProposedBlock, data: HouseData, today: string,
     return { ok: true, coll: 'routines', item };
   }
 
-  if (!p.date || !DATE.test(p.date)) return { ok: false, error: 'Falta el día' };
+  if (!p.date || !DATE.test(p.date)) return { ok: false, error: tx('Falta el día') };
   const item: Commitment = {
     id: uid('cmt'), householdId: hid, memberId: care.memberId, title, icon, date: p.date, start: p.start, end: p.end,
     repeatWeekly: !!p.repeatWeekly,
@@ -158,8 +159,8 @@ const validWeekdays = (w?: number[]) => [...new Set((w ?? []).filter((d) => Numb
 /** Cambio de horario de algo que ya existe (nunca borra; la persona lo confirma). */
 function changeExisting(p: ProposedBlock, data: HouseData): Converted {
   const times = !!p.start && !!p.end;
-  if (times && (!isValidTime(p.start!) || !isValidTime(p.end!) || toMin(p.end!) <= toMin(p.start!))) return { ok: false, error: 'Horas no válidas' };
-  if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+  if (times && (!isValidTime(p.start!) || !isValidTime(p.end!) || toMin(p.end!) <= toMin(p.start!))) return { ok: false, error: tx('Horas no válidas') };
+  if (p.date && !DATE.test(p.date)) return { ok: false, error: tx('Fecha no válida') };
   const c = data.commitments.find((x) => x.id === p.changeId);
   if (c) {
     const wd = validWeekdays(p.weekdays);
@@ -169,11 +170,11 @@ function changeExisting(p: ProposedBlock, data: HouseData): Converted {
   // Rutina con fecha: cambio SOLO ese día (otra hora y/o quién acompaña), p. ej. para cubrir una ausencia.
   if (r && p.date) {
     const who = p.withId && p.withId !== 'auto' ? data.members.find((m) => m.id === p.withId) : undefined;
-    if (p.withId && p.withId !== 'auto' && (!who || !who.canCare)) return { ok: false, error: 'Esa persona no puede acompañar' };
-    if (who && isAway(who, p.date)) return { ok: false, error: `${who.name} está fuera ese día` };
+    if (p.withId && p.withId !== 'auto' && (!who || !who.canCare)) return { ok: false, error: tx('Esa persona no puede acompañar') };
+    if (who && isAway(who, p.date)) return { ok: false, error: tx('{name} está fuera ese día', { name: who.name }) };
     const prev = data.exceptions.find((e) => e.routineId === r.id && e.date === p.date);
     const moved = times && (p.start !== r.start || p.end !== r.end);
-    if (!moved && !who) return { ok: false, error: 'No cambia nada' };
+    if (!moved && !who) return { ok: false, error: tx('No cambia nada') };
     const item: RoutineException = {
       id: prev?.id ?? uid('exc'), householdId: data.household.id, routineId: r.id, date: p.date,
       action: moved ? 'move' : 'reassign',
@@ -195,7 +196,7 @@ function changeExisting(p: ProposedBlock, data: HouseData): Converted {
 
 /** Quitar algo que ya existe: si se repite y viene fecha, solo ese día. */
 function removeExisting(p: ProposedBlock, data: HouseData): Converted {
-  if (p.date && !DATE.test(p.date)) return { ok: false, error: 'Fecha no válida' };
+  if (p.date && !DATE.test(p.date)) return { ok: false, error: tx('Fecha no válida') };
   const c = data.commitments.find((x) => x.id === p.changeId);
   if (c) {
     if (c.repeatWeekly && p.date) return { ok: true, coll: 'commitments', item: { ...c, skipDates: [...new Set([...(c.skipDates ?? []), p.date])].sort(), moves: c.moves?.filter((m) => m.from !== p.date) } };
@@ -222,17 +223,17 @@ export function describeChange(p: ProposedBlock, data: HouseData): string | unde
     const r = data.routines.find((x) => x.id === p.changeId);
     const once = p.date && ((c && c.repeatWeekly) || r);
     const d = p.date ? p.date.slice(8).replace(/^0/, '') + '/' + p.date.slice(5, 7).replace(/^0/, '') : '';
-    return once ? `quitar solo el ${d}` : (c?.repeatWeekly || r) ? 'quitar todas las semanas' : 'quitar';
+    return once ? tx('quitar solo el {d}', { d }) : (c?.repeatWeekly || r) ? tx('quitar todas las semanas') : 'quitar';
   }
   const c = data.commitments.find((x) => x.id === p.changeId);
   const r = data.routines.find((x) => x.id === p.changeId);
   const t = data.tasks.find((x) => x.id === p.changeId);
-  const before = c ? `${c.start}–${c.end}` : r ? `${r.start}–${r.end}` : t ? `franja ${t.windowStart}–${t.windowEnd}` : '';
-  const after = p.start && p.end ? (t ? `franja ${p.start}–${p.end}` : `${p.start}–${p.end}`) : before;
+  const before = c ? `${c.start}–${c.end}` : r ? `${r.start}–${r.end}` : t ? tx('franja {from}–{to}', { from: t.windowStart, to: t.windowEnd }) : '';
+  const after = p.start && p.end ? (t ? tx('franja {from}–{to}', { from: p.start, to: p.end }) : `${p.start}–${p.end}`) : before;
   if (r && p.date) {
     const who = p.withId && p.withId !== 'auto' ? data.members.find((m) => m.id === p.withId)?.name : undefined;
     const d = p.date.slice(8).replace(/^0/, '') + '/' + p.date.slice(5, 7).replace(/^0/, '');
-    return `solo el ${d}${after !== before ? ` · ${before} → ${after}` : ''}${who ? ` · va ${who}` : ''}`;
+    return tx('solo el {d}', { d }) + (after !== before ? ` · ${before} → ${after}` : '') + (who ? ' · ' + tx('va {name}', { name: who }) : '');
   }
   return `${before} → ${after}`;
 }

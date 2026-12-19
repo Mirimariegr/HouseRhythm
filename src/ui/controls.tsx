@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Member } from '../core/model';
-import { S } from '../i18n';
+import { S, t, t as tx } from '../i18n';
 import { Icon } from './icons';
 
 export function Avatar({ member, size = 32, faded = false }: { member?: Member; size?: number; faded?: boolean }) {
@@ -39,7 +39,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
         <div className="mx-auto mb-2 h-1 w-10 rounded-full sm:hidden" style={{ background: 'var(--line)' }} />
         <div className="flex items-center justify-between mb-4 gap-2">
           <h2 className="text-xl font-bold">{title}</h2>
-          <button className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-deep)' }} onClick={onClose} aria-label="Cerrar"><Icon name="x" size={18} /></button>
+          <button className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-deep)' }} onClick={onClose} aria-label={t('Cerrar')}><Icon name="x" size={18} /></button>
         </div>
         {children}
       </div>
@@ -124,7 +124,7 @@ export function MemberPicker({ members, value, onChange, allowNone, noneLabel }:
     <div className="flex flex-wrap gap-2">
       {allowNone && (
         <button type="button" className="chip" aria-pressed={!value} onClick={() => onChange(undefined)}>
-          {noneLabel ?? 'Cualquiera'}
+          {noneLabel ?? tx('Cualquiera')}
         </button>
       )}
       {members.map((m) => (
@@ -147,7 +147,7 @@ export function IconPicker({ value, options, onChange }: { value?: string; optio
           {i}
         </button>
       ))}
-      <input aria-label="Otro emoji" placeholder="Otro 🙂" className="chip w-24 text-center text-base" inputMode="text"
+      <input aria-label={t('Otro emoji')} placeholder={t('Otro 🙂')} className="chip w-24 text-center text-base" inputMode="text"
         onChange={(e) => {
           const seg = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(e.target.value)].map((x) => x.segment) : [...e.target.value];
           const emoji = seg.reverse().find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
@@ -158,7 +158,7 @@ export function IconPicker({ value, options, onChange }: { value?: string; optio
 }
 
 /** Botón que pide un segundo toque para confirmar (sin diálogos del navegador). */
-export function ConfirmButton({ onConfirm, children, confirmLabel = '¿Seguro? Toca otra vez', className = 'btn btn-danger' }: {
+export function ConfirmButton({ onConfirm, children, confirmLabel = tx('¿Seguro? Toca otra vez'), className = 'btn btn-danger' }: {
   onConfirm: () => void;
   children: ReactNode;
   confirmLabel?: string;

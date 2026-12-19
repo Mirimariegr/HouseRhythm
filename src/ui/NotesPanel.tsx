@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 import type { CheckItem, Commitment, HouseData, Note, Routine, ScheduledBlock, ShoppingList, Task } from '../core/model';
 import { uid } from '../core/ids';
 import { itemsFor, modeOf, newItem, toggleItem } from '../core/checklist';
@@ -34,8 +35,8 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
 
   return (
     <section className="card p-3">
-      <h3 className="flex items-center gap-2 font-bold mb-2"><Icon name="note" size={18} /> Notas</h3>
-      {notes.length === 0 && <p className="text-sm muted mb-2">Apunta lo que tiene que saber quien se encarga. Por ejemplo: «Pregunta por la vacuna y por qué se rasca la oreja».</p>}
+      <h3 className="flex items-center gap-2 font-bold mb-2"><Icon name="note" size={18} /> {t('Notas')}</h3>
+      {notes.length === 0 && <p className="text-sm muted mb-2">{t('Apunta lo que tiene que saber quien se encarga. Por ejemplo: «Pregunta por la vacuna y por qué se rasca la oreja».')}</p>}
       <ul className="flex flex-col gap-2 mb-3">
         {notes.map((n) => {
           const author = n.authorId ? byId.get(n.authorId) : undefined;
@@ -43,22 +44,22 @@ export function NotesPanel({ data, block, meId }: { data: HouseData; block: Sche
             <li key={n.id} className="rounded-xl p-2.5" style={{ background: n.resolved ? 'var(--line)' : 'var(--warn-bg)' }}>
               <div className="flex items-center gap-2 text-xs muted mb-1">
                 {author && <Avatar member={author} size={20} />}
-                <span className="font-semibold">{author?.name ?? 'Alguien'}</span>
+                <span className="font-semibold">{author?.name ?? t('Alguien')}</span>
                 <span>· {when(n.createdAt)}</span>
-                {!n.date && repeating && <span>· siempre</span>}
+                {!n.date && repeating && <span>{t('· siempre')}</span>}
               </div>
               <p className={`text-sm whitespace-pre-wrap ${n.resolved ? 'line-through muted' : ''}`}>{n.text}</p>
               <div className="flex gap-3 mt-1.5 text-xs font-semibold">
-                <button className="underline" onClick={() => upsert<Note>('notes', { ...n, resolved: !n.resolved })}>{n.resolved ? 'Reabrir' : 'Marcar como resuelta'}</button>
-                {(!n.authorId || n.authorId === meId) && <button className="underline conflict" onClick={() => removeMany([{ coll: 'notes', id: n.id }], 'Nota borrada')}>Borrar</button>}
+                <button className="underline" onClick={() => upsert<Note>('notes', { ...n, resolved: !n.resolved })}>{n.resolved ? t('Reabrir') : t('Marcar como resuelta')}</button>
+                {(!n.authorId || n.authorId === meId) && <button className="underline conflict" onClick={() => removeMany([{ coll: 'notes', id: n.id }], t('Nota borrada'))}>{t('Borrar')}</button>}
               </div>
             </li>
           );
         })}
       </ul>
-      <textarea id="note-text" className="field min-h-20" value={text} onChange={(e) => setText(e.target.value)} placeholder="Escribe una nota…" />
-      {repeating && <Toggle checked={onlyToday} onChange={setOnlyToday} label="Solo para este día" hint="Si lo quitas, la nota aparece todos los días." />}
-      <button className="btn btn-primary w-full mt-2" disabled={!text.trim()} onClick={add}>Añadir nota</button>
+      <textarea id="note-text" className="field min-h-20" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Escribe una nota…')} />
+      {repeating && <Toggle checked={onlyToday} onChange={setOnlyToday} label={t('Solo para este día')} hint={t('Si lo quitas, la nota aparece todos los días.')} />}
+      <button className="btn btn-primary w-full mt-2" disabled={!text.trim()} onClick={add}>{t('Añadir nota')}</button>
     </section>
   );
 }
@@ -77,7 +78,7 @@ export function ChecklistPanel({ data, block, onEdit }: { data: HouseData; block
   const mode = modeOf(src);
   const shown = itemsFor(src, date);
   if ((src.checklist ?? []).length === 0 && !openList) {
-    return <button className="text-sm underline self-start muted" onClick={() => setOpenList(true)}>✅ Añadir checklist</button>;
+    return <button className="text-sm underline self-start muted" onClick={() => setOpenList(true)}>{t('✅ Añadir checklist')}</button>;
   }
   const save = (checklist: CheckItem[]) => upsert(coll, { ...src, checklist });
   const add = () => {
@@ -89,27 +90,27 @@ export function ChecklistPanel({ data, block, onEdit }: { data: HouseData; block
   return (
     <section className="card p-3">
       <div className="flex items-baseline justify-between gap-2 mb-1">
-        <h3 className="flex items-center gap-2 font-bold"><Icon name="list" size={18} /> Checklist</h3>
+        <h3 className="flex items-center gap-2 font-bold"><Icon name="list" size={18} /> {t('Checklist')}</h3>
         {shown.length > 0 && <span className="mono text-sm font-semibold" style={{ color: 'var(--brand)' }}>{done}/{shown.length}</span>}
       </div>
       {mode !== 'once' && (
         <p className="text-xs muted mb-2">
-          {mode === 'reset' ? 'Se reinicia cada vez.' : 'Lo que no taches pasa a la siguiente vez.'}{' '}
-          <button className="underline" onClick={() => { onEdit?.(); ui.openEntry({ kind: block.sourceType, editId: block.sourceId }); }}>Cambiar en el plan</button>
+          {mode === 'reset' ? t('Se reinicia cada vez.') : t('Lo que no taches pasa a la siguiente vez.')}{' '}
+          <button className="underline" onClick={() => { onEdit?.(); ui.openEntry({ kind: block.sourceType, editId: block.sourceId }); }}>{t('Cambiar en el plan')}</button>
         </p>
       )}
       <ul className="flex flex-col gap-1 mb-2">
         {shown.map(({ item: it, done: isDone, carried }) => (
           <li key={it.id} className="flex items-center gap-2">
             <input type="checkbox" className="w-5 h-5" checked={isDone} onChange={() => save(toggleItem(src, it.id, date))} aria-label={it.text} />
-            <span className={`flex-1 ${isDone ? 'line-through muted' : ''}`}>{it.text}{carried && <span className="text-[11px] font-semibold ml-1.5" style={{ color: 'var(--warn)' }}>de antes</span>}</span>
+            <span className={`flex-1 ${isDone ? 'line-through muted' : ''}`}>{it.text}{carried && <span className="text-[11px] font-semibold ml-1.5" style={{ color: 'var(--warn)' }}>{t('de antes')}</span>}</span>
             <button className="muted px-2" aria-label={`Quitar ${it.text}`} onClick={() => save((src.checklist ?? []).filter((x) => x.id !== it.id))}>✕</button>
           </li>
         ))}
-        {shown.length === 0 && <li className="text-sm muted">Nada pendiente. 🎉</li>}
+        {shown.length === 0 && <li className="text-sm muted">{t('Nada pendiente. 🎉')}</li>}
       </ul>
       <div className="flex gap-2">
-        <input id="check-text" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={mode === 'carry' ? 'Nuevo pendiente…' : 'Llevar la cartilla…'} />
+        <input id="check-text" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={mode === 'carry' ? t('Nuevo pendiente…') : t('Llevar la cartilla…')} />
         <button className="btn btn-ghost" onClick={add} disabled={!text.trim()}>+</button>
       </div>
     </section>
@@ -127,10 +128,10 @@ export function LinkedTripPanel({ data, block }: { data: HouseData; block: Sched
     <section className="card p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0">
-          <span className="block font-bold">🛒 Compra en {trip.store}</span>
-          <span className="block text-sm muted">{trip.status === 'done' ? 'Terminada' : `${inc.length} productos${inCart ? ` · ${inCart} en el carro` : ''}`}</span>
+          <span className="block font-bold">{t('🛒 Compra en ')}{trip.store}</span>
+          <span className="block text-sm muted">{trip.status === 'done' ? t('Terminada') : t('{n} productos', { n: inc.length }) + (inCart ? ' · ' + t('{n} en el carro', { n: inCart }) : '')}</span>
         </span>
-        <button className="btn btn-primary !min-h-10 text-sm" onClick={() => ui.openTrip(trip.id)}>{trip.status === 'done' ? 'Ver' : 'Abrir la lista'}</button>
+        <button className="btn btn-primary !min-h-10 text-sm" onClick={() => ui.openTrip(trip.id)}>{trip.status === 'done' ? t('Ver') : t('Abrir la lista')}</button>
       </div>
       {trip.status !== 'done' && inc.length > 0 && (
         <p className="text-sm mt-2">{inc.slice(0, 6).map((i) => i.name).join(', ')}{inc.length > 6 ? '…' : ''}</p>
@@ -151,9 +152,9 @@ export function LinkedListPanel({ data, block }: { data: HouseData; block: Sched
     <section className="card p-3">
       <div className="flex items-center justify-between mb-2">
         <h3 className="font-bold">{list.icon ?? '🛒'} {list.name}</h3>
-        <button className="text-sm underline" onClick={() => ui.openList(list.id)}>Abrir lista</button>
+        <button className="text-sm underline" onClick={() => ui.openList(list.id)}>{t('Abrir lista')}</button>
       </div>
-      {list.items.length === 0 && <p className="text-sm muted">La lista está vacía.</p>}
+      {list.items.length === 0 && <p className="text-sm muted">{t('La lista está vacía.')}</p>}
       <ul className="flex flex-col gap-1">
         {[...pending, ...done].map((i) => (
           <li key={i.id}>

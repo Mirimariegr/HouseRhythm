@@ -35,7 +35,7 @@ describe('remindersFor', () => {
     const d = data({ members: [{ ...ana, reminderMin: 0 }, beto, pet('perro', 2)] });
     const plan = buildWeek(d);
     const r = remindersFor({ ...d, household: { ...d.household, timezone: 'UTC' } }, plan.days, new Date('2026-12-06T08:00:00Z'), 24);
-    expect(r.map((x) => x.title)).toEqual(['🗓️ Toca organizar la semana que viene']);
+    expect(r.map((x) => x.title)).toEqual(['🗓️ Toca organizar la semana']);
     expect(r[0].fireAt).toBe('2026-12-06T17:00:00.000Z');
     expect(r[0].url).toBe('./?organizar=1');
   });
@@ -47,5 +47,19 @@ describe('aviso al terminar', () => {
     const d = input({ members: [ana, pet('perro', 1)], routines: [routine('paseo', 'perro', '12:00', '12:30', { preferredCaregiverId: 'ana', caregiverFixed: true })] });
     const r = remindersFor({ ...d, household: { ...d.household, timezone: 'UTC' } }, buildWeek(d).days, new Date('2026-12-02T08:00:00Z'), 12);
     expect(r.filter((x) => x.title.startsWith('¿Cómo ha ido?')).map((x) => x.fireAt)).toEqual(['2026-12-02T12:30:00.000Z']);
+  });
+});
+
+describe('avisos de casa y día de organizar', () => {
+  it('aviso de casa por la mañana y organizar el día elegido', () => {
+    const ana = { ...person('ana', 0), userId: 'u1', reminderMin: 0, planDay: 6, planTime: '10:30', choresAt: '08:15' };
+    const d = input({ members: [ana] });
+    const chores = [{ id: 'c', householdId: 'h', title: 'Basura', icon: '🗑️', freq: { type: 'days' as const, n: 2 }, owner: 'fixed' as const, assigneeId: 'ana', effort: 1 as const, startDate: '2026-12-05', history: [] }];
+    const r = remindersFor({ ...d, chores, household: { ...d.household, timezone: 'UTC' } }, buildWeek(d).days, new Date('2026-12-05T07:00:00Z'), 12);
+    expect(r.map((x) => [x.title, x.fireAt])).toEqual([
+      ['🏠 Hoy en casa · 15 ⭐ en juego', '2026-12-05T08:15:00.000Z'],
+      ['🗓️ Toca organizar la semana', '2026-12-05T10:30:00.000Z'],
+    ]);
+    expect(r[0].body).toBe('🗑️ Basura');
   });
 });

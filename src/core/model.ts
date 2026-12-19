@@ -40,6 +40,11 @@ export interface Member {
   reminderMin?: number;
   /** Aviso del domingo para organizar la semana (sin definir = sí). */
   weeklyReminder?: boolean;
+  /** Día (0 = domingo) y hora del aviso «Organizar la semana» (sin definir: domingo 17:00). */
+  planDay?: number;
+  planTime?: Time;
+  /** Hora del aviso de las tareas de casa (sin definir: 09:00; vacío: sin aviso). */
+  choresAt?: Time;
   /** Aviso al terminar cada bloque: «¿Cómo ha ido?» (sin definir = no). */
   askAfter?: boolean;
   /** Plan de comida (lo ve y lo puede cambiar cualquiera de la casa, para organizar el menú). */
@@ -501,7 +506,7 @@ export type ChoreFreq =
 /** Quién se encarga: siempre la misma persona, por turnos, o se elige cada domingo. */
 export type ChoreOwner = 'fixed' | 'rotate' | 'sunday';
 
-export interface ChoreDone { date: DateStr; by: Id; points: number }
+export interface ChoreDone { date: DateStr; by: Id; points: number; /** Extra por hacerla a tiempo. */ bonus?: number }
 
 export interface ChoreItem { id: Id; name: string; checked: boolean; by?: Id }
 
@@ -525,6 +530,8 @@ export interface Chore {
   /** Es una compra: lleva su lista. */
   shopping?: boolean;
   items?: ChoreItem[];
+  /** Lo que se suele comprar: nombre → veces comprado. */
+  usual?: Record<string, number>;
   archived?: boolean;
 }
 

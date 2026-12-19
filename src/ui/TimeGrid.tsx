@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
 import type { Member, ScheduledBlock } from '../core/model';
 import { fmt } from '../core/time';
 
@@ -237,7 +238,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                         opacity: dragging ? 0.35 : b.level === 'travel' ? 0.7 : 1,
                         WebkitTouchCallout: 'none',
                       }}
-                      title={`${fmt(b.start)}–${fmt(b.end)} ${b.icon ?? ''} ${b.title}${it.sub ? ` · ${it.sub}` : ''}${b.warning ? `\n⚠️ ${b.warning}` : ''}${it.draggable ? '\n(mantén pulsado para mover)' : ''}`}
+                      title={`${fmt(b.start)}–${fmt(b.end)} ${b.icon ?? ''} ${b.title}${it.sub ? ` · ${it.sub}` : ''}${b.warning ? `\n⚠️ ${b.warning}` : ''}${it.draggable ? '\n' + t('(mantén pulsado para mover)') : ''}`}
                       onContextMenu={(e) => it.draggable && e.preventDefault()}
                       onPointerDown={(e) => {
                         if (!it.draggable || !onDrop) return;
@@ -291,7 +292,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                       }}
                     >
                       {onResize && it.draggable && h >= 26 && (['top', 'bottom'] as const).map((edge) => (
-                        <span key={edge} role="slider" aria-label={edge === 'top' ? 'Cambiar la hora de empezar' : 'Cambiar la hora de terminar'}
+                        <span key={edge} role="slider" aria-label={edge === 'top' ? t('Cambiar la hora de empezar') : t('Cambiar la hora de terminar')}
                           aria-valuetext={fmt(edge === 'top' ? b.start : b.end)}
                           className={`resize-handle absolute left-0 right-0 z-[2] flex justify-center ${edge === 'top' ? 'top-0 items-start' : 'bottom-0 items-end'}`}
                           style={{ height: 10, cursor: 'ns-resize' }}
@@ -368,7 +369,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
                   );
                 })}
                 {nowLine && nowLine.date === c.date && nowLine.min >= from && nowLine.min <= to && (
-                  <span className="absolute left-0 right-0 h-0.5 z-[5] pointer-events-none" style={{ top: y(nowLine.min), background: 'var(--sun)' }} aria-label="ahora" />
+                  <span className="absolute left-0 right-0 h-0.5 z-[5] pointer-events-none" style={{ top: y(nowLine.min), background: 'var(--sun)' }} aria-label={t('ahora')} />
                 )}
               </div>
             ))}
@@ -401,7 +402,7 @@ export function TimeGrid({ columns, nowLine, onOpen, onDrop, onResize, minColWid
           </div>
         </div>
       </div>
-      <p className="text-xs muted px-3 py-2 border-t line">{hint ?? `Mantén pulsado un bloque para moverlo. Toca para ver detalles.${onCreate ? ' Toca dos veces un hueco para añadir.' : ''}`}</p>
+      <p className="text-xs muted px-3 py-2 border-t line">{hint ?? t('Mantén pulsado un bloque para moverlo. Toca para ver detalles.{v0}', { v0: onCreate ? ' Toca dos veces un hueco para añadir.' : '' })}</p>
     </div>
   );
 }
@@ -412,7 +413,7 @@ export function memberHeader(m: Member, away: boolean, avatar: ReactNode) {
       {avatar}
       <span className="min-w-0">
         <span className="block text-sm font-semibold truncate leading-tight">{m.name}</span>
-        {away && <span className="block text-[10px] font-bold warn leading-tight">{m.inactive ? 'Inactivo' : 'Fuera'}</span>}
+        {away && <span className="block text-[10px] font-bold warn leading-tight">{m.inactive ? t('Inactivo') : t('Fuera')}</span>}
       </span>
     </span>
   );

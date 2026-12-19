@@ -1,4 +1,5 @@
 import type { Commitment, HouseData, Routine, RoutineException, ScheduledBlock, Task } from './model';
+import { t as tx } from '../i18n';
 import { uid } from './ids';
 import { daysBetween, fmt, toMin, weekday } from './time';
 
@@ -42,16 +43,16 @@ export function canMove(data: HouseData, b: ScheduledBlock): boolean {
 export function handOverProblem(data: HouseData, b: ScheduledBlock, toId: string, scope: Scope = 'one'): string | null {
   const to = data.members.find((m) => m.id === toId);
   const owner = data.members.find((m) => m.id === b.memberId);
-  if (!to || to.kind !== 'person') return 'Solo se puede pasar a una persona.';
+  if (!to || to.kind !== 'person') return tx('Solo se puede pasar a una persona.');
   if ((b.caregiverId ?? b.memberId) === toId) return null;
   if (b.sourceType === 'task') return null;
   const needsCare = b.sourceType === 'routine'
     ? !!data.routines.find((r) => r.id === b.sourceId)?.needsCare
     : !!data.commitments.find((c) => c.id === b.sourceId)?.needsCare;
-  if (!needsCare) return `«${b.title}» es de ${owner?.name ?? 'otra persona'}: solo se pueden pasar tareas y acompañamientos (pasear, llevar…).`;
-  if (b.memberId === toId) return `${to.name} no puede acompañarse a sí mismo.`;
+  if (!needsCare) return tx('«{title}» es de {v1}: solo se pueden pasar tareas y acompañamientos (pasear, llevar…).', { title: b.title, v1: owner?.name ?? 'otra persona' });
+  if (b.memberId === toId) return tx('{name} no puede acompañarse a sí mismo.', { name: to.name });
   if (b.sourceType === 'commitment' && scope === 'one' && data.commitments.find((c) => c.id === b.sourceId)?.repeatWeekly) {
-    return 'En una cita que se repite, quién acompaña se cambia para todas las semanas.';
+    return tx('En una cita que se repite, quién acompaña se cambia para todas las semanas.');
   }
   return null;
 }

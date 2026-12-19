@@ -5,7 +5,7 @@ import { useFeatures } from './features';
 import { ACTIVITY_ICONS, defaultIcon } from '../core/library';
 import { firstOnOrAfter, fmt, isValidTime, nowIn, startOfWeek, toMin, weekday } from '../core/time';
 import { buildWeek } from '../core/planner/buildWeek';
-import { dayLabel } from '../i18n';
+import { dayLabel, t, t as tx } from '../i18n';
 import { S } from '../i18n';
 import { remove, upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
@@ -101,15 +101,15 @@ export function EntrySheet({ req, data, onClose, defaultDate }: { req: EntryRequ
   // Cerrar con datos a medio rellenar: preguntar antes de perderlos.
   const tryClose = useCallback(() => { if (dirty.current) setAsking(true); else onClose(); }, [onClose]);
   return (
-    <Sheet open={!!req} onClose={tryClose} title={editing ? S.edit : 'Añadir'}>
+    <Sheet open={!!req} onClose={tryClose} title={editing ? S.edit : tx('Añadir')}>
       {req && <Form key={JSON.stringify(req)} req={req} data={data} defaultDate={defaultDate} onDone={() => { dirty.current = false; onClose(); }} onDirty={(v) => { dirty.current = v; }} />}
       {asking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(12, 17, 15, 0.45)' }} role="alertdialog" aria-modal="true" aria-label="¿Descartar cambios?">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={{ background: 'rgba(12, 17, 15, 0.45)' }} role="alertdialog" aria-modal="true" aria-label={t('¿Descartar cambios?')}>
           <div className="card p-5 w-full max-w-sm flex flex-col gap-3">
-            <p className="display text-xl font-bold">¿Descartar cambios?</p>
-            <p className="text-sm muted">Has empezado a rellenar esto. Si cierras, se pierde.</p>
-            <button className="btn btn-primary" autoFocus onClick={() => setAsking(false)}>Seguir editando</button>
-            <button className="btn btn-ghost conflict" onClick={() => { setAsking(false); dirty.current = false; onClose(); }}>Descartar</button>
+            <p className="display text-xl font-bold">{t('¿Descartar cambios?')}</p>
+            <p className="text-sm muted">{t('Has empezado a rellenar esto. Si cierras, se pierde.')}</p>
+            <button className="btn btn-primary" autoFocus onClick={() => setAsking(false)}>{t('Seguir editando')}</button>
+            <button className="btn btn-ghost conflict" onClick={() => { setAsking(false); dirty.current = false; onClose(); }}>{t('Descartar')}</button>
           </div>
         </div>
       )}
@@ -155,15 +155,15 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
   const otherCarers = useMemo(() => carers.filter((c) => c.id !== d.memberId), [carers, d.memberId]);
 
   const save = () => {
-    if (!d.title.trim()) return setError('Ponle un nombre.');
-    if (d.kind !== 'task' && !d.memberId) return setError('Elige para quién es.');
-    if (d.kind !== 'task' && (!d.start || !d.end)) return setError('Pon la hora de inicio y de fin.');
-    if (d.kind !== 'task' && (!isValidTime(d.start) || !isValidTime(d.end))) return setError('Revisa las horas.');
-    if (d.kind !== 'task' && d.repeat !== 'once' && toMin(d.end) <= toMin(d.start) && !byId.get(d.memberId ?? '')?.canCare) return setError('Tiene que terminar después de empezar.');
-    if (d.kind === 'task' && (!(d.durationMin > 0) || toMin(d.windowEnd) <= toMin(d.windowStart))) return setError('Revisa la duración y la franja.');
+    if (!d.title.trim()) return setError(tx('Ponle un nombre.'));
+    if (d.kind !== 'task' && !d.memberId) return setError(tx('Elige para quién es.'));
+    if (d.kind !== 'task' && (!d.start || !d.end)) return setError(tx('Pon la hora de inicio y de fin.'));
+    if (d.kind !== 'task' && (!isValidTime(d.start) || !isValidTime(d.end))) return setError(tx('Revisa las horas.'));
+    if (d.kind !== 'task' && d.repeat !== 'once' && toMin(d.end) <= toMin(d.start) && !byId.get(d.memberId ?? '')?.canCare) return setError(tx('Tiene que terminar después de empezar.'));
+    if (d.kind === 'task' && (!(d.durationMin > 0) || toMin(d.windowEnd) <= toMin(d.windowStart))) return setError(tx('Revisa la duración y la franja.'));
 
-    if (d.kind !== 'task' && d.repeat === 'weekly' && d.weekdays.length === 0) return setError('Elige qué días se repite.');
-    if (d.kind !== 'task' && d.repeat !== 'once' && d.endDate && d.endDate < d.date) return setError('«Hasta» es antes de «Desde».');
+    if (d.kind !== 'task' && d.repeat === 'weekly' && d.weekdays.length === 0) return setError(tx('Elige qué días se repite.'));
+    if (d.kind !== 'task' && d.repeat !== 'once' && d.endDate && d.endDate < d.date) return setError(tx('«Hasta» es antes de «Desde».'));
     // Horario fijo → por dentro: una vez o repetido por un adulto = compromiso; repetido de mascota o peque = rutina.
     {
       const own = byId.get(d.memberId ?? '');
@@ -179,7 +179,7 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
       const dup = findDuplicate(data, d);
       if (dup) {
         setConfirmDup(true);
-        return setError(`Ya existe «${dup}». Pulsa otra vez «Guardar igualmente» si de verdad quieres otro.`);
+        return setError(tx('Ya existe «{dup}». Pulsa otra vez «Guardar igualmente» si de verdad quieres otro.', { dup }));
       }
     }
     const id = req.editId ?? uid(d.kind.slice(0, 3));
@@ -254,7 +254,7 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
   const del = () => {
     if (!req.editId) return;
     const coll = data.commitments.some((x) => x.id === req.editId) ? 'commitments' : data.routines.some((x) => x.id === req.editId) ? 'routines' : 'tasks';
-    removeMany([{ coll, id: req.editId }], `«${d.title}» borrado`);
+    removeMany([{ coll, id: req.editId }], tx('«{title}» borrado', { title: d.title }));
     onDone();
   };
 
@@ -275,17 +275,17 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
       {/* 1. Qué */}
       <div className="flex gap-2 items-center mb-2">
         <details className="relative shrink-0">
-          <summary className="list-none w-12 h-12 rounded-2xl flex items-center justify-center text-2xl cursor-pointer" style={{ background: 'var(--bg-deep)' }} aria-label="Elegir icono">
+          <summary className="list-none w-12 h-12 rounded-2xl flex items-center justify-center text-2xl cursor-pointer" style={{ background: 'var(--bg-deep)' }} aria-label={t('Elegir icono')}>
             {d.icon ?? <Icon name="plus" size={18} />}
           </summary>
           <div className="absolute z-10 mt-2 w-80 card p-2 max-h-72 overflow-y-auto"><IconPicker value={d.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></div>
         </details>
         <input id="entry-title" className="field !min-h-12 text-[17px] font-semibold" value={d.title} autoFocus={!req.editId}
-          onChange={(e) => set({ title: e.target.value })} placeholder={isTask ? '¿Qué hay que hacer?' : '¿Qué es? Gimnasio, médico…'} />
+          onChange={(e) => set({ title: e.target.value })} placeholder={isTask ? tx('¿Qué hay que hacer?') : tx('¿Qué es? Gimnasio, médico…')} />
       </div>
       {!req.editId && !req.template && (
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 mb-3">
-          <button type="button" className="chip text-sm shrink-0 font-semibold" onClick={() => setLib(true)}>📚 Biblioteca</button>
+          <button type="button" className="chip text-sm shrink-0 font-semibold" onClick={() => setLib(true)}>{t('📚 Biblioteca')}</button>
           {suggestions.map((t) => (
             <button type="button" key={t.id} className="chip text-sm shrink-0" onClick={() => set(templatePatch(t, d, data))}>
               {t.icon} {t.name}{t.start && t.end ? <span className="muted text-xs mono">{t.start}–{t.end}</span> : null}
@@ -293,8 +293,8 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
           ))}
         </div>
       )}
-      <Sheet open={lib} onClose={() => setLib(false)} title="Biblioteca">
-        <p className="text-sm muted mb-3">Toca una para rellenar el formulario. Con el lápiz la cambias o la borras.</p>
+      <Sheet open={lib} onClose={() => setLib(false)} title={t('Biblioteca')}>
+        <p className="text-sm muted mb-3">{t('Toca una para rellenar el formulario. Con el lápiz la cambias o la borras.')}</p>
         <div className="flex flex-col gap-2">
           {data.templates.map((t) => (
             <div key={t.id} className="card p-2.5 flex items-center gap-3">
@@ -308,17 +308,17 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
               <button type="button" className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: 'var(--bg-deep)' }} aria-label={`Editar ${t.name}`} onClick={() => ui.openTemplate(t)}><Icon name="edit" size={16} /></button>
             </div>
           ))}
-          <button type="button" className="btn btn-ghost mt-1" onClick={() => ui.openTemplate()}>+ Nueva actividad</button>
+          <button type="button" className="btn btn-ghost mt-1" onClick={() => ui.openTemplate()}>{t('+ Nueva actividad')}</button>
         </div>
       </Sheet>
 
       <Segmented value={isTask ? 'task' : 'fixed'} onChange={(k) => set({ kind: k === 'task' ? 'task' : 'commitment' })}
-        options={[{ value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tarea (sin hora)' }]} />
+        options={[{ value: 'fixed', label: tx('Horario fijo') }, { value: 'task', label: tx('Tarea (sin hora)') }]} />
 
       {/* 2. Quién */}
-      <Field label={isTask ? '¿De quién es?' : '¿Para quién?'}>
+      <Field label={isTask ? tx('¿De quién es?') : tx('¿Para quién?')}>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
-          {isTask && <button type="button" className="chip shrink-0" aria-pressed={!d.memberId} onClick={() => set({ memberId: undefined })}>De la casa</button>}
+          {isTask && <button type="button" className="chip shrink-0" aria-pressed={!d.memberId} onClick={() => set({ memberId: undefined })}>{t('De la casa')}</button>}
           {sorted.map((m) => (
             <button type="button" key={m.id} className="chip !pl-1 shrink-0" aria-pressed={d.memberId === m.id}
               onClick={() => set({ memberId: m.id, withId: m.canCare ? undefined : 'auto', caregiverId: isTask ? d.caregiverId : undefined })}>
@@ -332,29 +332,29 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
       {!isTask ? (
         <section className="panel p-3 mb-3">
           <Segmented value={d.repeat} onChange={(repeat) => set({ repeat })}
-            options={[{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'daily', label: 'Cada día' }]} />
+            options={[{ value: 'once', label: tx('Una vez') }, { value: 'weekly', label: tx('Cada semana') }, { value: 'daily', label: tx('Cada día') }]} />
           {d.repeat === 'weekly' && <WeekdayPicker value={d.weekdays} onChange={(weekdays) => set({ weekdays })} />}
           <div className={d.repeat === 'once' ? '' : 'grid grid-cols-2 gap-2'}>
-            <label className="block text-xs font-semibold mt-3 min-w-0">{d.repeat === 'once' ? 'Día' : 'Desde'}
+            <label className="block text-xs font-semibold mt-3 min-w-0">{d.repeat === 'once' ? tx('Día') : tx('Desde')}
               <input type="date" className="field mt-1" value={d.date} onChange={(e) => set({ date: e.target.value || d.date })} />
             </label>
             {d.repeat !== 'once' && (
-              <label className="block text-xs font-semibold mt-3 min-w-0">Hasta <span className="muted font-normal">(opcional)</span>
+              <label className="block text-xs font-semibold mt-3 min-w-0">{t('Hasta')} <span className="muted font-normal">(opcional)</span>
                 <input type="date" className="field mt-1" value={d.endDate} min={d.date} onChange={(e) => set({ endDate: e.target.value })} />
               </label>
             )}
           </div>
           {d.repeat !== 'once' && (
             <p className="text-sm font-semibold mt-1.5 first-letter:uppercase" style={{ color: 'var(--brand)' }}>
-              {d.repeat === 'weekly' && d.weekdays.length === 0 ? 'Marca qué días se repite' : `Empieza el ${dayLabel(firstOnOrAfter(d.date, d.repeat === 'weekly' ? d.weekdays : []))}`}
+              {d.repeat === 'weekly' && d.weekdays.length === 0 ? tx('Marca qué días se repite') : tx('Empieza el {v0}', { v0: dayLabel(firstOnOrAfter(d.date, d.repeat === 'weekly' ? d.weekdays : [])) })}
             </p>
           )}
           <div className="grid grid-cols-2 gap-2 mt-3">
-            <label className="text-xs font-semibold min-w-0">Empieza *
+            <label className="text-xs font-semibold min-w-0">{t('Empieza *')}
               <input type="time" className="field mt-1 mono" required value={d.start}
                 onChange={(e) => set({ start: e.target.value, end: e.target.value && isValidTime(e.target.value) ? addMin(e.target.value, dur || d.durationMin || 60) : d.end })} />
             </label>
-            <label className="text-xs font-semibold min-w-0">Termina *
+            <label className="text-xs font-semibold min-w-0">{t('Termina *')}
               <input type="time" className="field mt-1 mono" required value={d.end} onChange={(e) => set({ end: e.target.value })} />
             </label>
           </div>
@@ -364,24 +364,24 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
                 onClick={() => d.start && isValidTime(d.start) && set({ end: addMin(d.start, m) })}>{label}</button>
             ))}
           </div>
-          {overnight && <p className="text-xs warn mt-2">Termina al día siguiente (turno de noche).</p>}
-          <div className="text-xs font-semibold mt-3 mb-1">¿Hay que desplazarse? <span className="muted font-normal">El trayecto también se bloquea en la agenda.</span></div>
+          {overnight && <p className="text-xs warn mt-2">{tx('Termina al día siguiente (turno de noche).')}</p>}
+          <div className="text-xs font-semibold mt-3 mb-1">{t('¿Hay que desplazarse?')} <span className="muted font-normal">{t('El trayecto también se bloquea en la agenda.')}</span></div>
           {(['travelBefore', 'travelAfter'] as const).map((k) => (
             <div key={k} className="flex items-center gap-1.5 flex-wrap mt-1">
-              <span className="text-xs w-12 muted">{k === 'travelBefore' ? 'Ida' : 'Vuelta'}</span>
+              <span className="text-xs w-12 muted">{k === 'travelBefore' ? tx('Ida') : tx('Vuelta')}</span>
               {[0, 10, 15, 20, 30, 45].map((m) => (
-                <button type="button" key={m} className="chip text-sm !min-h-8 !px-2.5" aria-pressed={d[k] === m} onClick={() => set({ [k]: m } as Partial<Draft>)}>{m === 0 ? 'No' : `${m}′`}</button>
+                <button type="button" key={m} className="chip text-sm !min-h-8 !px-2.5" aria-pressed={d[k] === m} onClick={() => set({ [k]: m } as Partial<Draft>)}>{m === 0 ? tx('No') : `${m}′`}</button>
               ))}
               {![0, 10, 15, 20, 30, 45].includes(d[k]) && <span className="chip text-sm !min-h-8" aria-pressed>{d[k]}′</span>}
             </div>
           ))}
           {(d.travelBefore > 0 || d.travelAfter > 0) && d.start && d.end && isValidTime(d.start) && isValidTime(d.end) && (
-            <p className="text-xs muted mt-1.5">Sales a las <b className="mono">{addMin(d.start, -d.travelBefore)}</b> y vuelves a las <b className="mono">{addMin(d.end, d.travelAfter)}</b>.</p>
+            <p className="text-xs muted mt-1.5">{t('Sales a las')} <b className="mono">{addMin(d.start, -d.travelBefore)}</b> {t('y vuelves a las')} <b className="mono">{addMin(d.end, d.travelAfter)}</b>.</p>
           )}
           {d.kind === 'commitment' && member?.kind === 'person' && member.canCare && (
             <div className="mt-3">
-              <Toggle checked={d.interruptible} onChange={(interruptible) => set({ interruptible })} label="Interrumpible (trabajo en casa)"
-                hint="Si nadie más puede, la app mete aquí pausas cortas (hasta 30 min) para un paseo o acompañar a alguien." />
+              <Toggle checked={d.interruptible} onChange={(interruptible) => set({ interruptible })} label={t('Interrumpible (trabajo en casa)')}
+                hint={t('Si nadie más puede, la app mete aquí pausas cortas (hasta 30 min) para un paseo o acompañar a alguien.')} />
               {d.interruptible && d.repeat !== 'once' && (() => {
                 const all = d.repeat === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0].filter((x) => d.weekdays.includes(x));
                 if (all.length < 2) return null;
@@ -394,13 +394,13 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
                 };
                 return (
                   <div className="mt-2">
-                    <div className="text-xs font-semibold mb-1.5">¿Qué días es en casa?</div>
+                    <div className="text-xs font-semibold mb-1.5">{t('¿Qué días es en casa?')}</div>
                     <div className="flex gap-1.5 flex-wrap">
                       {all.map((w) => (
                         <button type="button" key={w} className="chip text-sm !min-h-8 !px-2.5" aria-pressed={!sel.length || sel.includes(w)} aria-label={S.weekdaysLong[w]} onClick={() => toggle(w)}>{S.weekdaysShort[w]}</button>
                       ))}
                     </div>
-                    <p className="text-xs muted mt-1">{sel.length ? `Solo ${sel.map((w) => S.weekdaysLong[w]).join(', ')}. Los demás días no se interrumpe.` : 'Todos los días que se repite. Toca los días que vas a la oficina para quitarlos.'}</p>
+                    <p className="text-xs muted mt-1">{sel.length ? tx('Solo {v0}. Los demás días no se interrumpe.', { v0: sel.map((w) => S.weekdaysLong[w]).join(', ') }) : tx('Todos los días que se repite. Toca los días que vas a la oficina para quitarlos.')}</p>
                   </div>
                 );
               })()}
@@ -409,27 +409,27 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
         </section>
       ) : (
         <section className="panel p-3 mb-3">
-          <div className="text-xs font-semibold mb-1.5">¿Cuánto se tarda?</div>
+          <div className="text-xs font-semibold mb-1.5">{t('¿Cuánto se tarda?')}</div>
           <div className="flex gap-1.5 flex-wrap items-center">
             {[15, 30, 45, 60, 90].map((m) => (
-              <button type="button" key={m} className="chip text-sm" aria-pressed={d.durationMin === m} onClick={() => set({ durationMin: m })}>{m} min</button>
+              <button type="button" key={m} className="chip text-sm" aria-pressed={d.durationMin === m} onClick={() => set({ durationMin: m })}>{m}{t(' min')}</button>
             ))}
-            <NumberInput aria-label="Otra duración en minutos" className="field !w-20 !min-h-9" value={d.durationMin} fallback={30} onValue={(durationMin) => set({ durationMin })} />
+            <NumberInput aria-label={t('Otra duración en minutos')} className="field !w-20 !min-h-9" value={d.durationMin} fallback={30} onValue={(durationMin) => set({ durationMin })} />
           </div>
-          <div className="text-xs font-semibold mt-3 mb-1.5">¿Cuándo?</div>
+          <div className="text-xs font-semibold mt-3 mb-1.5">{t('¿Cuándo?')}</div>
           <Segmented value={d.repeatWeekdays.length ? 'repeat' : d.hasDate ? 'date' : 'week'} onChange={(v) => set({ hasDate: v === 'date', repeatWeekdays: v === 'repeat' ? [1, 2, 3, 4, 5] : [] })}
-            options={[{ value: 'date', label: 'Un día' }, { value: 'week', label: 'Esa semana' }, { value: 'repeat', label: 'Cada semana' }]} />
+            options={[{ value: 'date', label: tx('Un día') }, { value: 'week', label: tx('Esa semana') }, { value: 'repeat', label: tx('Cada semana') }]} />
           {d.hasDate && !d.repeatWeekdays.length && <input type="date" className="field" value={d.date} onChange={(e) => set({ date: e.target.value })} />}
           {d.repeatWeekdays.length > 0 && <WeekdayPicker value={d.repeatWeekdays} onChange={(repeatWeekdays) => set({ repeatWeekdays })} />}
-          <div className="text-xs font-semibold mt-3 mb-1.5">¿Quién la hace?</div>
+          <div className="text-xs font-semibold mt-3 mb-1.5">{t('¿Quién la hace?')}</div>
           {!d.memberId ? (
             <>
               <Segmented value={d.assignMode} onChange={(assignMode) => set({ assignMode })}
-                options={[{ value: 'person', label: 'Elegir' }, { value: 'auto', label: 'Quien esté libre' }, { value: 'none', label: 'Sin asignar' }]} />
+                options={[{ value: 'person', label: tx('Elegir') }, { value: 'auto', label: tx('Quien esté libre') }, { value: 'none', label: tx('Sin asignar') }]} />
               {d.assignMode === 'person' && <MemberPicker members={carers} value={d.caregiverId} onChange={(caregiverId) => set({ caregiverId })} />}
               {d.assignMode === 'auto' && (
                 <div className="flex flex-wrap gap-2">
-                  <span className="text-xs muted w-full">Entre (si no marcas a nadie, cualquier adulto):</span>
+                  <span className="text-xs muted w-full">{tx('Entre (si no marcas a nadie, cualquier adulto):')}</span>
                   {carers.map((c) => {
                     const on = d.candidates.includes(c.id);
                     return (
@@ -440,10 +440,10 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
                   })}
                 </div>
               )}
-              {d.assignMode === 'none' && <p className="text-xs muted">Queda en «Sin asignar» hasta que la repartas tú o el organizador.</p>}
+              {d.assignMode === 'none' && <p className="text-xs muted">{t('Queda en «Sin asignar» hasta que la repartas tú o el organizador.')}</p>}
             </>
           ) : (
-            <MemberPicker members={isPet ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet ? 'Quien esté libre' : 'Su dueño/a'} onChange={(caregiverId) => set({ caregiverId })} />
+            <MemberPicker members={isPet ? carers : sorted.filter((m) => m.kind === 'person')} value={d.caregiverId} allowNone noneLabel={isPet ? tx('Quien esté libre') : tx('Su dueño/a')} onChange={(caregiverId) => set({ caregiverId })} />
           )}
         </section>
       )}
@@ -453,14 +453,14 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
 
       {isTask && (
         <section className="panel p-3 mb-3">
-          <div className="text-xs font-semibold mb-1.5">¿Entre qué horas se puede hacer? <span className="muted font-normal">Si hay que ir a algún sitio, pon su hora de cierre.</span></div>
+          <div className="text-xs font-semibold mb-1.5">{t('¿Entre qué horas se puede hacer?')} <span className="muted font-normal">{t('Si hay que ir a algún sitio, pon su hora de cierre.')}</span></div>
           <div className="flex items-center gap-2">
-            <input type="time" className="field mono" aria-label="No antes de" value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
+            <input type="time" className="field mono" aria-label={t('No antes de')} value={d.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
             <span className="muted text-sm">a</span>
-            <input type="time" className="field mono" aria-label="Hora límite" value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
+            <input type="time" className="field mono" aria-label={t('Hora límite')} value={d.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
           </div>
           <div className="flex gap-1.5 flex-wrap mt-2">
-            {[['Mañana', '09:00', '14:00'], ['Tarde', '16:00', '20:00'], ['Hasta las 14', '08:00', '14:00'], ['Hasta las 20', '08:00', '20:00'], ['Todo el día', '08:00', '21:00']].map(([l, a, z]) => (
+            {[[tx('Mañana'), '09:00', '14:00'], ['Tarde', '16:00', '20:00'], [tx('Hasta las 14'), '08:00', '14:00'], [tx('Hasta las 20'), '08:00', '20:00'], [tx('Todo el día'), '08:00', '21:00']].map(([l, a, z]) => (
               <button type="button" key={l} className="chip text-sm" aria-pressed={d.windowStart === a && d.windowEnd === z} onClick={() => set({ windowStart: a, windowEnd: z })}>{l}</button>
             ))}
           </div>
@@ -476,27 +476,27 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
 
       {/* 4. Más opciones */}
       <details className="panel px-3 py-2 mb-3">
-        <summary className="cursor-pointer font-semibold py-1.5 text-sm">Más opciones</summary>
+        <summary className="cursor-pointer font-semibold py-1.5 text-sm">{t('Más opciones')}</summary>
         <div className="pt-2">
           {!isTask && member && !needsCompany && <WithPicker d={d} set={set} owner={member} sorted={sorted} carers={otherCarers} />}
           {!isTask && (
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Ida, otro tiempo (min)"><NumberInput className="field" value={d.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
-              <Field label="Vuelta, otro tiempo (min)"><NumberInput className="field" value={d.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
+              <Field label={t('Ida, otro tiempo (min)')}><NumberInput className="field" value={d.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
+              <Field label={t('Vuelta, otro tiempo (min)')}><NumberInput className="field" value={d.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
             </div>
           )}
           {isTask && (
             <>
-              <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label="Se puede partir en trozos" hint="Bloques de 25 a 90 min: más fácil empezar." />
-              <Field label="Primer paso" hint="La acción más pequeña para arrancar. Ayuda mucho con el TDAH.">
-                <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder="Sacar la tabla y el cuchillo" />
+              <Toggle checked={d.splittable} onChange={(splittable) => set({ splittable })} label={t('Se puede partir en trozos')} hint={t('Bloques de 25 a 90 min: más fácil empezar.')} />
+              <Field label={t('Primer paso')} hint={t('La acción más pequeña para arrancar. Ayuda mucho con el TDAH.')}>
+                <input className="field" value={d.firstStep} onChange={(e) => set({ firstStep: e.target.value })} placeholder={t('Sacar la tabla y el cuchillo')} />
               </Field>
             </>
           )}
           {data.lists.length > 0 && (
-            <Field label="Lista vinculada" hint="Quien se encargue la verá aquí y podrá ir tachando.">
+            <Field label={t('Lista vinculada')} hint={t('Quien se encargue la verá aquí y podrá ir tachando.')}>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="chip" aria-pressed={!d.listId} onClick={() => set({ listId: undefined })}>Ninguna</button>
+                <button type="button" className="chip" aria-pressed={!d.listId} onClick={() => set({ listId: undefined })}>{t('Ninguna')}</button>
                 {data.lists.map((l) => (
                   <button type="button" key={l.id} className="chip" aria-pressed={d.listId === l.id} onClick={() => set({ listId: l.id })}>{l.icon} {l.name}</button>
                 ))}
@@ -504,7 +504,7 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
             </Field>
           )}
           {!req.template && (
-            <Toggle checked={d.saveAsTemplate} onChange={(saveAsTemplate) => set({ saveAsTemplate })} label="Guardar en la biblioteca" hint="Para apuntarlo otra vez con un toque." />
+            <Toggle checked={d.saveAsTemplate} onChange={(saveAsTemplate) => set({ saveAsTemplate })} label={t('Guardar en la biblioteca')} hint={t('Para apuntarlo otra vez con un toque.')} />
           )}
         </div>
       </details>
@@ -513,8 +513,8 @@ function Form({ req, data, defaultDate, onDone, onDirty }: { req: EntryRequest; 
       <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-1" style={{ background: 'var(--bg)' }}>
         {error && <p className="conflict font-semibold text-sm mb-2">{error}</p>}
         <div className="flex gap-2">
-          {req.editId && <ConfirmButton onConfirm={del} confirmLabel="¿Borrar?"><Icon name="trash" size={18} /></ConfirmButton>}
-          <button className="btn btn-primary flex-1" onClick={save}>{confirmDup ? 'Guardar igualmente' : S.save}</button>
+          {req.editId && <ConfirmButton onConfirm={del} confirmLabel={t('¿Borrar?')}><Icon name="trash" size={18} /></ConfirmButton>}
+          <button className="btn btn-primary flex-1" onClick={save}>{confirmDup ? tx('Guardar igualmente') : S.save}</button>
         </div>
       </div>
     </div>
@@ -535,14 +535,14 @@ function WithPicker({ d, set, owner, sorted, carers }: {
   const showFallback = !!chosen && chosen.canCare;
   return (
     <Field
-      label={adult ? '¿Va con alguien?' : `¿Quién va con ${owner.name}?`}
-      hint={adult ? 'Puede ser una persona o una mascota. Aparecerá en la agenda de los dos.' : 'Si eliges a alguien, aparecerá en su agenda.'}
+      label={adult ? tx('¿Va con alguien?') : tx('¿Quién va con {name}?', { name: owner.name })}
+      hint={adult ? tx('Puede ser una persona o una mascota. Aparecerá en la agenda de los dos.') : tx('Si eliges a alguien, aparecerá en su agenda.')}
     >
       <div className="flex flex-wrap gap-2">
         {adult ? (
-          <button type="button" className="chip" aria-pressed={!d.withId} onClick={() => set({ withId: undefined })}>Solo/a</button>
+          <button type="button" className="chip" aria-pressed={!d.withId} onClick={() => set({ withId: undefined })}>{t('Solo/a')}</button>
         ) : (
-          <button type="button" className="chip" aria-pressed={d.withId === 'auto'} onClick={() => set({ withId: 'auto' })}>Quien esté libre</button>
+          <button type="button" className="chip" aria-pressed={d.withId === 'auto'} onClick={() => set({ withId: 'auto' })}>{t('Quien esté libre')}</button>
         )}
         {options.map((m) => (
           <button type="button" key={m.id} className="chip !pl-1" aria-pressed={d.withId === m.id} onClick={() => set({ withId: m.id })}>
@@ -552,7 +552,7 @@ function WithPicker({ d, set, owner, sorted, carers }: {
       </div>
       {showFallback && (
         <div className="mt-2">
-          <Toggle checked={d.fallback} onChange={(fallback) => set({ fallback })} label={`Si ${chosen!.name} no puede, que vaya otra persona`} hint={d.fallback ? 'La app busca a otra persona libre.' : `Tiene que ser ${chosen!.name}: si está ocupado/a, saldrá un aviso en rojo.`} />
+          <Toggle checked={d.fallback} onChange={(fallback) => set({ fallback })} label={tx('Si {v0} no puede, que vaya otra persona', { v0: chosen!.name })} hint={d.fallback ? tx('La app busca a otra persona libre.') : tx('Tiene que ser {v0}: si está ocupado/a, saldrá un aviso en rojo.', { v0: chosen!.name })} />
         </div>
       )}
     </Field>
@@ -592,7 +592,7 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
     return { block, pending };
   }, [data, d, editId, today, nowMin, now.min]);
 
-  if (sug.pending) return <p className="text-sm muted my-3">Quedará en «Sin asignar» hasta que alguien la reparta.</p>;
+  if (sug.pending) return <p className="text-sm muted my-3">{t('Quedará en «Sin asignar» hasta que alguien la reparta.')}</p>;
   const sb = sug.block;
   const doer = sb ? sb.caregiverId ?? sb.memberId : d.caregiverId ?? d.memberId ?? '';
   const who = data.members.find((m) => m.id === doer)?.name;
@@ -603,23 +603,23 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
   const picker = editing && (
     <div className="mt-2 flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-2">
-        <input type="date" className="field" value={pDate} min={today} onChange={(e) => setPDate(e.target.value)} aria-label="Día" />
-        <input type="time" className="field mono" value={pTime} onChange={(e) => setPTime(e.target.value)} aria-label="Hora" />
+        <input type="date" className="field" value={pDate} min={today} onChange={(e) => setPDate(e.target.value)} aria-label={t('Día')} />
+        <input type="time" className="field mono" value={pTime} onChange={(e) => setPTime(e.target.value)} aria-label={t('Hora')} />
       </div>
-      {past && <p className="text-xs warn font-semibold">Esa hora de hoy ya ha pasado.</p>}
-      {late && <p className="text-xs warn font-semibold">Terminaría después de las {d.windowEnd} (hora límite).</p>}
+      {past && <p className="text-xs warn font-semibold">{t('Esa hora de hoy ya ha pasado.')}</p>}
+      {late && <p className="text-xs warn font-semibold">{t('Terminaría después de las ')}{d.windowEnd} (hora límite).</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary flex-1" disabled={!pDate || !isValidTime(pTime) || past || !doer}
-          onClick={() => { setPin({ date: pDate, start: pTime, end: fmt(toMin(pTime) + d.durationMin), doer }); setEditing(false); }}>Usar esta hora</button>
-        <button className="btn btn-ghost" onClick={() => setEditing(false)}>Cancelar</button>
+          onClick={() => { setPin({ date: pDate, start: pTime, end: fmt(toMin(pTime) + d.durationMin), doer }); setEditing(false); }}>{t('Usar esta hora')}</button>
+        <button className="btn btn-ghost" onClick={() => setEditing(false)}>{t('Cancelar')}</button>
       </div>
-      {!doer && <p className="text-xs muted">Elige primero quién la hace.</p>}
+      {!doer && <p className="text-xs muted">{t('Elige primero quién la hace.')}</p>}
     </div>
   );
   if (!sb && !pin) return (
     <div className="my-3">
-      <p className="text-sm warn font-semibold">Con estas condiciones no cabe esta semana. Prueba otro día, otra franja o menos duración.</p>
-      {canPick && !editing && <button className="text-sm underline mt-1" onClick={startEdit}>Elegir yo la hora</button>}
+      <p className="text-sm warn font-semibold">{t('Con estas condiciones no cabe esta semana. Prueba otro día, otra franja o menos duración.')}</p>
+      {canPick && !editing && <button className="text-sm underline mt-1" onClick={startEdit}>{t('Elegir yo la hora')}</button>}
       {picker}
     </div>
   );
@@ -628,23 +628,23 @@ function TaskSuggestion({ data, draft: d, editId, pin, setPin }: {
   const accepted = !!pin && pin.date === b.date && pin.start === fmt(b.start);
   return (
     <div className="rounded-2xl p-3 my-3" style={{ background: 'var(--brand-soft)' }}>
-      <div className="eyebrow" style={{ color: 'var(--brand)' }}>{accepted ? 'Hora aceptada' : 'Sugerencia de la app'}</div>
+      <div className="eyebrow" style={{ color: 'var(--brand)' }}>{accepted ? tx('Hora aceptada') : tx('Sugerencia de la app')}</div>
       <div className="font-semibold mt-0.5 first-letter:uppercase">{dayLabel(b.date)} · <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{who ? ` · ${who}` : ''}</div>
       {canPick && !editing && (
         accepted ? (
           <span className="flex gap-4 mt-1">
-            <button className="text-sm underline" onClick={startEdit}>Cambiar hora</button>
-            <button className="text-sm underline" onClick={() => setPin(null)}>{custom ? 'Volver a la sugerencia' : 'Dejarla como sugerencia'}</button>
+            <button className="text-sm underline" onClick={startEdit}>{t('Cambiar hora')}</button>
+            <button className="text-sm underline" onClick={() => setPin(null)}>{custom ? tx('Volver a la sugerencia') : tx('Dejarla como sugerencia')}</button>
           </span>
         ) : (
           <div className="flex gap-2 mt-2">
-            <button className="btn btn-primary flex-1" onClick={() => setPin({ date: b.date, start: fmt(b.start), end: fmt(b.end), doer })}><Icon name="check" size={18} /> Aceptar esta hora</button>
-            <button className="btn btn-ghost" onClick={startEdit}>Otra hora</button>
+            <button className="btn btn-primary flex-1" onClick={() => setPin({ date: b.date, start: fmt(b.start), end: fmt(b.end), doer })}><Icon name="check" size={18} /> {t('Aceptar esta hora')}</button>
+            <button className="btn btn-ghost" onClick={startEdit}>{t('Otra hora')}</button>
           </div>
         )
       )}
       {picker}
-      {!accepted && <p className="text-xs muted mt-1.5">Si no la aceptas, saldrá como sugerencia en la agenda y podrás aceptarla luego.</p>}
+      {!accepted && <p className="text-xs muted mt-1.5">{t('Si no la aceptas, saldrá como sugerencia en la agenda y podrás aceptarla luego.')}</p>}
     </div>
   );
 }
@@ -678,14 +678,14 @@ function ChecklistEditor({ items, mode, repeating, onChange }: {
     onChange([...items, { id: uid('chk'), text: t, done: false }], mode);
     setText('');
   };
-  if (!open) return <button type="button" className="text-sm underline self-start mb-3" onClick={() => setOpen(true)}>✅ Añadir checklist</button>;
+  if (!open) return <button type="button" className="text-sm underline self-start mb-3" onClick={() => setOpen(true)}>{t('✅ Añadir checklist')}</button>;
   return (
     <section className="panel p-3 mb-3">
-      <div className="text-xs font-semibold mb-1.5">✅ Checklist</div>
+      <div className="text-xs font-semibold mb-1.5">{t('✅ Checklist')}</div>
       {repeating && (
         <>
-          <Segmented value={mode} onChange={(m) => onChange(items, m)} options={[{ value: 'reset', label: 'Se reinicia cada vez' }, { value: 'carry', label: 'Pendientes que pasan' }]} />
-          <p className="text-xs muted -mt-1 mb-2">{mode === 'reset' ? 'Pasos fijos: cada vez empiezan sin marcar.' : 'Lo que no taches pasa a la siguiente vez de este plan (lo del lunes sale el martes).'}</p>
+          <Segmented value={mode} onChange={(m) => onChange(items, m)} options={[{ value: 'reset', label: tx('Se reinicia cada vez') }, { value: 'carry', label: tx('Pendientes que pasan') }]} />
+          <p className="text-xs muted -mt-1 mb-2">{mode === 'reset' ? tx('Pasos fijos: cada vez empiezan sin marcar.') : tx('Lo que no taches pasa a la siguiente vez de este plan (lo del lunes sale el martes).')}</p>
         </>
       )}
       {items.length > 0 && (
@@ -693,7 +693,7 @@ function ChecklistEditor({ items, mode, repeating, onChange }: {
           {items.map((it) => (
             <li key={it.id} className="flex items-center gap-2">
               <span className="muted">•</span>
-              <input className="field !min-h-9 !py-1" value={it.text} aria-label="Punto de la lista"
+              <input className="field !min-h-9 !py-1" value={it.text} aria-label={t('Punto de la lista')}
                 onChange={(e) => onChange(items.map((x) => (x.id === it.id ? { ...x, text: e.target.value } : x)), mode)} />
               <button type="button" className="muted px-2" aria-label={`Quitar ${it.text}`} onClick={() => onChange(items.filter((x) => x.id !== it.id), mode)}>✕</button>
             </li>
@@ -701,8 +701,8 @@ function ChecklistEditor({ items, mode, repeating, onChange }: {
         </ul>
       )}
       <div className="flex gap-2">
-        <input id="check-new" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder={mode === 'carry' && repeating ? 'Contestar correos, enviar informe…' : 'Llevar la cartilla…'} />
-        <button type="button" className="btn btn-ghost" onClick={add} disabled={!text.trim()} aria-label="Añadir punto">+</button>
+        <input id="check-new" className="field" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder={mode === 'carry' && repeating ? tx('Contestar correos, enviar informe…') : tx('Llevar la cartilla…')} />
+        <button type="button" className="btn btn-ghost" onClick={add} disabled={!text.trim()} aria-label={t('Añadir punto')}>+</button>
       </div>
     </section>
   );

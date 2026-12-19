@@ -1,11 +1,11 @@
-import { HomeTodayCard } from './ChoresView';
+import { HomeTodayCard, QuickShop } from './ChoresView';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { addDays, fmt } from '../core/time';
 import { PendingForMe } from './Pending';
 import { WeeklyReview, weeklyDue } from './WeeklyReview';
 import { useFeatures } from './features';
 import { useState, type ReactNode } from 'react';
-import { dayLabel, S } from '../i18n';
+import { dayLabel, S, t, t as tx } from '../i18n';
 import { setMe, upsert, useApp } from '../store';
 import { usePushOn } from './Avisos';
 import { pushSupported } from '../data/push';
@@ -23,10 +23,10 @@ import { ResolveCard } from './Resolve';
 import { StartButton } from './Focus';
 
 function greeting(min: number) {
-  if (min < 6 * 60) return 'Buenas noches';
-  if (min < 13 * 60) return 'Buenos días';
-  if (min < 20 * 60) return 'Buenas tardes';
-  return 'Buenas noches';
+  if (min < 6 * 60) return tx('Buenas noches');
+  if (min < 13 * 60) return tx('Buenos días');
+  if (min < 20 * 60) return tx('Buenas tardes');
+  return tx('Buenas noches');
 }
 
 /** Pantalla de inicio pensada para TDAH: qué toca ahora, qué viene después y nada más. */
@@ -46,9 +46,9 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
   if (people.length === 0) {
     return (
       <div className="panel p-6 text-center">
-        <p className="display text-xl font-bold mb-1">Empieza por tu familia</p>
-        <p className="text-sm muted mb-4">Personas y mascotas, con su nombre, su foto y su color.</p>
-        <button className="btn btn-primary" onClick={() => ui.goto('family')}>Ir a Familia</button>
+        <p className="display text-xl font-bold mb-1">{t('Empieza por tu familia')}</p>
+        <p className="text-sm muted mb-4">{t('Personas y mascotas, con su nombre, su foto y su color.')}</p>
+        <button className="btn btn-primary" onClick={() => ui.goto('family')}>{t('Ir a Familia')}</button>
       </div>
     );
   }
@@ -87,21 +87,21 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         <Casi size={58} />
         <div className="min-w-0">
           <div className="text-sm font-bold muted first-letter:uppercase">{dayLabel(today)} · <span className="mono">{fmt(nowMin)}</span></div>
-          <h2 className="text-[1.5rem] min-[380px]:text-[1.75rem] font-black leading-tight">¡{greeting(nowMin)}, {me.name}!</h2>
+          <h2 className="text-[1.5rem] min-[380px]:text-[1.75rem] font-black leading-tight">{t('¡{g}, {name}!', { g: greeting(nowMin), name: me.name })}</h2>
         </div>
       </header>
 
       {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
         <button className="rounded-[1.4rem] p-5 text-left" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
           <span className="text-3xl">🧭</span>
-          <span className="block display text-xl font-bold mt-1">Montemos vuestra semana</span>
-          <span className="block text-sm mt-1">Te pregunto por tu rutina, las tareas de casa y los peques. Puedes contestar hablando o escribiendo.</span>
-          <span className="btn btn-primary mt-3">Empezar</span>
+          <span className="block display text-xl font-bold mt-1">{t('Montemos vuestra semana')}</span>
+          <span className="block text-sm mt-1">{t('Te pregunto por tu rutina, las tareas de casa y los peques. Puedes contestar hablando o escribiendo.')}</span>
+          <span className="btn btn-primary mt-3">{t('Empezar')}</span>
         </button>
       )}
 
       {mine.length > 0 && (
-        <div className="flex items-center gap-2" aria-label={`${doneCount} de ${mine.length} cosas de hoy hechas o pasadas`}>
+        <div className="flex items-center gap-2" aria-label={tx('{doneCount} de {length} cosas de hoy hechas o pasadas', { doneCount, length: mine.length })}>
           <div className="flex-1 flex gap-1">
             {mine.map((b) => (
               <span key={b.id} className="h-1.5 flex-1 rounded-full" style={{ background: b.end <= nowMin || b.done ? 'var(--brand)' : b === current ? 'var(--sun)' : 'var(--line)' }} />
@@ -114,9 +114,9 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
       <div data-tour="now">
         {current ? <CurrentCard block={current} data={data} meId={me.id} nowMin={nowMin} /> : (
           <section className="rounded-[1.4rem] p-5" style={{ background: 'var(--brand-soft)' }}>
-            <div className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora</div>
-            <div className="display text-2xl font-bold mt-1">{next ? `Libre hasta las ${fmt(next.start)}` : 'Libre el resto del día'}</div>
-            <p className="text-sm muted mt-1">{next ? 'Un buen momento para una tarea corta o para descansar.' : S.nothingToday}</p>
+            <div className="eyebrow" style={{ color: 'var(--brand)' }}>{t('Ahora')}</div>
+            <div className="display text-2xl font-bold mt-1">{next ? tx('Libre hasta las {v0}', { v0: fmt(next.start) }) : tx('Libre el resto del día')}</div>
+            <p className="text-sm muted mt-1">{next ? tx('Un buen momento para una tarea corta o para descansar.') : S.nothingToday}</p>
           </section>
         )}
       </div>
@@ -127,22 +127,22 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         if (data.tasks.some((t) => t.pendingFor === me.id && !t.done)) slots.push({ key: 'pending', node: <PendingForMe data={data} meId={me.id} /> });
         if ((features.howItWent || review.some((b) => b.sourceType === 'task')) && review.length > 0) slots.push({ key: 'review', node: (
         <section className="card p-4">
-          <h3 className="font-bold mb-1">¿Cómo ha ido hoy? <span className="text-sm muted font-normal">· {review.length}</span></h3>
-          <p className="text-xs muted mb-3">Un toque por cosa. Con esto la app (y el organizador) aprenden a ajustar vuestros horarios.</p>
+          <h3 className="font-bold mb-1">{t('¿Cómo ha ido hoy?')} <span className="text-sm muted font-normal">· {review.length}</span></h3>
+          <p className="text-xs muted mb-3">{tx('Un toque por cosa. Con esto la app (y el organizador) aprenden a ajustar vuestros horarios.')}</p>
           <ul className="flex flex-col gap-2.5">
             {review.filter((b) => features.howItWent || b.sourceType === 'task').map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2">
                 <button className="min-w-0 text-left" onClick={() => ui.openBlock(b)}>
                   <span className="block text-sm font-semibold truncate">{b.icon} {b.title}</span>
-                  <span className="block text-xs muted mono">{fmt(b.start)}–{fmt(b.end)}{b.caregiverId === me.id && b.memberId !== me.id ? ` · con ${byId.get(b.memberId)?.name}` : ''}</span>
+                  <span className="block text-xs muted mono">{fmt(b.start)}–{fmt(b.end)}{b.caregiverId === me.id && b.memberId !== me.id ? tx(' · con {v0}', { v0: byId.get(b.memberId)?.name }) : ''}</span>
                 </button>
                 {b.sourceType === 'task' ? (
                   <span className="flex gap-1.5 shrink-0">
-                    <button className="btn btn-soft !min-h-9 !px-2.5 text-sm" aria-label="Hecha" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={16} /></button>
+                    <button className="btn btn-soft !min-h-9 !px-2.5 text-sm" aria-label={t('Hecha')} onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={16} /></button>
                     <button className="btn btn-ghost !min-h-9 !px-2.5 text-sm" onClick={() => {
                       const t = data.tasks.find((x) => x.id === b.sourceId);
                       if (t) upsert<Task>('tasks', { ...t, date: addDays(today, 1), weekOf: undefined, accepted: false });
-                    }}>Mañana</button>
+                    }}>{t('Mañana')}</button>
                   </span>
                 ) : <HowItWent data={data} b={b} compact />}
               </li>
@@ -151,23 +151,23 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </section>
         ) });
         if (conflicts.length > 0) slots.push({ key: 'resolve', node: <ResolveCard data={data} conflicts={conflicts} meId={me.id} dayBlocks={day.blocks} /> });
-        if (weeklyDue(day, today, nowMin)) slots.push({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} onDone={bump} /> });
+        if (weeklyDue(day, today, nowMin, me)) slots.unshift({ key: 'weekly', node: <WeeklyReview day={day} today={today} nowMin={nowMin} me={me} onDone={bump} /> });
         if (news.length > 0 && onDismiss) slots.push({ key: 'news', node: (
         <section>
           <h3 className="eyebrow mb-2">Avisos ({news.length})</h3>
           <NewsList news={news.slice(0, 3)} data={data} onDismiss={onDismiss} byId={byId} />
-          {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3} más en la campana.</p>}
+          {news.length > 3 && <p className="text-xs muted mt-1">Y {news.length - 3}{t(' más en la campana.')}</p>}
         </section>
         ) });
         if (mode === 'supabase' && pushOn === false && !pushLater && pushSupported()) slots.push({ key: 'push', node: (
           <section className="rounded-[1.4rem] p-4 flex items-start gap-3" style={{ background: 'var(--brand-soft)' }}>
             <span className="text-2xl">🔔</span>
             <span className="flex-1 min-w-0">
-              <span className="block font-bold">Activa los avisos</span>
-              <span className="block text-sm">Te aviso 5 minutos antes de cada cosa, y el domingo para organizar la semana.</span>
+              <span className="block font-bold">{t('Activa los avisos')}</span>
+              <span className="block text-sm">{t('Te aviso 5 minutos antes de cada cosa, y el domingo para organizar la semana.')}</span>
               <span className="flex gap-2 mt-2">
-                <button className="btn btn-primary !min-h-9 text-sm" onClick={() => ui.goto('settings')}>Activar</button>
-                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => { try { localStorage.setItem('houserhythm:push-later', '1'); } catch { /* */ } setPushLater(true); }}>Ahora no</button>
+                <button className="btn btn-primary !min-h-9 text-sm" onClick={() => ui.goto('settings')}>{t('Activar')}</button>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => { try { localStorage.setItem('houserhythm:push-later', '1'); } catch { /* */ } setPushLater(true); }}>{t('Ahora no')}</button>
               </span>
             </span>
           </section>
@@ -179,7 +179,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
             {shown.map((x) => <div key={x.key} className="flex flex-col">{x.node}</div>)}
             {slots.length > 1 && (
               <button className="text-sm muted underline self-start" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Ver solo lo primero' : `Y ${slots.length - 1} ${slots.length === 2 ? 'cosa' : 'cosas'} más para después`}
+                {showAll ? tx('Ver solo lo primero') : tx('Y {v0} {v1} más para después', { v0: slots.length - 1, v1: slots.length === 2 ? 'cosa' : 'cosas' })}
               </button>
             )}
           </div>
@@ -187,6 +187,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
       })()}
 
       <HomeTodayCard data={data} today={today} meId={me.id} onMore={() => ui.goto('casa')} />
+      <QuickShop data={data} meId={me.id} />
 
       {next && (
         <section>
@@ -203,7 +204,7 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
       {upcoming.length > 1 && (
         <details className="group">
           <summary className="flex items-center justify-between cursor-pointer list-none panel px-4 py-3">
-            <span className="font-semibold">Más tarde hoy</span>
+            <span className="font-semibold">{t('Más tarde hoy')}</span>
             <span className="flex items-center gap-1 muted text-sm">{upcoming.length - 1} <Icon name="down" size={16} className="transition-transform group-open:rotate-180" /></span>
           </summary>
           <ul className="flex flex-col gap-2 mt-2">
@@ -230,7 +231,7 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
   return (
     <section className="card p-5" style={{ boxShadow: '0 10px 30px color-mix(in srgb, var(--brand) 16%, transparent)' }}>
       <div className="flex items-center justify-between">
-        <span className="eyebrow" style={{ color: 'var(--brand)' }}>Ahora toca</span>
+        <span className="eyebrow" style={{ color: 'var(--brand)' }}>{t('Ahora toca')}</span>
         <span className="mono text-sm muted">{fmt(b.start)} – {fmt(b.end)}</span>
       </div>
       <div className="flex items-center gap-3 mt-3">
@@ -239,14 +240,14 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
           <div className="display text-[1.65rem] font-black leading-tight">{b.title}</div>
           {care && member && (
             <div className="flex items-center gap-1.5 mt-1 font-semibold" style={{ color: member.color }}>
-              <Avatar member={member} size={22} /> {member.kind === 'pet' ? `Con ${member.name}` : `Vas con ${member.name}`}
+              <Avatar member={member} size={22} /> {member.kind === 'pet' ? `Con ${member.name}` : tx('Vas con {name}', { name: member.name })}
             </div>
           )}
         </div>
       </div>
       {task?.firstStep && (
         <div className="mt-4 rounded-2xl p-3 text-[15px] font-bold" style={{ background: 'var(--sun-soft)' }}>
-          <div className="text-xs font-bold mb-0.5" style={{ color: 'var(--warn)' }}>Para arrancar</div>
+          <div className="text-xs font-bold mb-0.5" style={{ color: 'var(--warn)' }}>{t('Para arrancar')}</div>
           {task.firstStep}
         </div>
       )}
@@ -257,10 +258,10 @@ function CurrentCard({ block: b, data, meId, nowMin }: { block: ScheduledBlock; 
       <StartButton data={data} block={b} nowMin={nowMin} className="w-full mt-3" />
       <div className="flex gap-2 mt-2">
         {b.sourceType === 'task' && (
-          <button className="btn btn-ghost flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> Ya está</button>
+          <button className="btn btn-ghost flex-1" onClick={() => toggleTaskDone(data, b)}><Icon name="check" size={18} strokeWidth={2.4} /> {t('Ya está')}</button>
         )}
         <button className="btn btn-ghost flex-1" onClick={() => ui.openBlock(b)}>
-          {check ? <span className="whitespace-nowrap">✅ <span className="mono">{check[0]}/{check[1]}</span> · Ver</span> : 'Ver detalles'}
+          {check ? <span className="whitespace-nowrap">✅ <span className="mono">{check[0]}/{check[1]}</span> {t('· Ver')}</span> : tx('Ver detalles')}
         </button>
       </div>
     </section>

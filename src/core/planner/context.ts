@@ -1,4 +1,5 @@
 import { isAway, type DateStr, type Id, type Member, type ScheduledBlock } from '../model';
+import { t } from '../../i18n';
 import type { Interval } from '../intervals';
 
 /** Estado de trabajo del planificador para un día. */
@@ -44,5 +45,5 @@ export function occupy(day: DayCtx, plan: PlanCtx, id: Id, start: number, end: n
 }
 
 export function memberName(plan: PlanCtx, id: Id | undefined): string {
-  return (id && plan.members.get(id)?.name) || '¿?';
+  return (id && plan.members.get(id)?.name) || t('¿?');
 }

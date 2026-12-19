@@ -1,4 +1,5 @@
 import type { HouseData } from '../core/model';
+import { t } from '../i18n';
 import { Avatar, Sheet } from './controls';
 import { useMembers } from './ctx';
 
@@ -21,21 +22,21 @@ export function newsFor(data: HouseData, meId: string, dismissed: Set<string>, s
     ...data.routines.map((x) => ({ type: 'routine' as const, x, mine: x.memberId === meId || x.preferredCaregiverId === meId })),
     ...data.tasks.map((x) => ({ type: 'task' as const, x, mine: x.memberId === meId || x.assigneeId === meId })),
   ];
-  const name = (id?: string) => data.members.find((m) => m.id === id)?.name ?? 'Alguien';
+  const name = (id?: string) => data.members.find((m) => m.id === id)?.name ?? t('Alguien');
   for (const { type, x, mine } of items) {
     if (!x.updatedAt || x.updatedAt <= since || !x.updatedBy || x.updatedBy === meId) continue;
     const created = x.createdBy === x.updatedBy;
     if (x.createdBy === meId) {
-      out.push({ id: `u-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} ha cambiado «${x.title}», que creaste tú`, target: { type, id: x.id } });
+      out.push({ id: `u-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: t('{v0} ha cambiado «{title}», que creaste tú', { v0: name(x.updatedBy), title: x.title }), target: { type, id: x.id } });
     } else if (mine && created) {
-      out.push({ id: `a-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: `${name(x.updatedBy)} te ha apuntado «${x.title}»`, target: { type, id: x.id } });
+      out.push({ id: `a-${x.id}-${x.updatedAt}`, at: x.updatedAt, who: x.updatedBy, text: t('{v0} te ha apuntado «{title}»', { v0: name(x.updatedBy), title: x.title }), target: { type, id: x.id } });
     }
   }
   for (const n of data.notes) {
     if (n.createdAt <= since || !n.authorId || n.authorId === meId) continue;
     const it = items.find((i) => i.type === n.targetType && i.x.id === n.targetId);
     if (!it || !(it.x.createdBy === meId || it.mine)) continue;
-    out.push({ id: `n-${n.id}`, at: n.createdAt, who: n.authorId, text: `${name(n.authorId)} escribió en «${it.x.title}»: ${n.text}`, target: { type: n.targetType, id: n.targetId } });
+    out.push({ id: `n-${n.id}`, at: n.createdAt, who: n.authorId, text: t('{v0} escribió en «{title}»: {text}', { v0: name(n.authorId), title: it.x.title, text: n.text }), target: { type: n.targetType, id: n.targetId } });
   }
   return out.filter((n) => !dismissed.has(n.id)).sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -43,13 +44,13 @@ export function newsFor(data: HouseData, meId: string, dismissed: Set<string>, s
 export function NewsSheet({ open, onClose, data, news, onDismiss }: { open: boolean; onClose: () => void; data: HouseData; news: NewsItem[]; onDismiss: (ids: string[]) => void }) {
   const { byId } = useMembers(data);
   return (
-    <Sheet open={open} onClose={onClose} title="Novedades">
+    <Sheet open={open} onClose={onClose} title={t('Novedades')}>
       {news.length === 0 ? (
-        <p className="muted">No hay avisos pendientes. Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo. Se quedan hasta que pulses «Entendido».</p>
+        <p className="muted">{t('No hay avisos pendientes. Aquí verás cuando alguien cambie algo que creaste, te deje una nota o te encargue algo. Se quedan hasta que pulses «Entendido».')}</p>
       ) : (
         <>
           <NewsList news={news} data={data} onDismiss={onDismiss} byId={byId} />
-          {news.length > 1 && <button className="btn btn-ghost w-full mt-3" onClick={() => onDismiss(news.map((n) => n.id))}>Entendido, todos</button>}
+          {news.length > 1 && <button className="btn btn-ghost w-full mt-3" onClick={() => onDismiss(news.map((n) => n.id))}>{t('Entendido, todos')}</button>}
         </>
       )}
     </Sheet>
@@ -66,7 +67,7 @@ export function NewsList({ news, onDismiss, byId }: { news: NewsItem[]; data: Ho
             <p className="text-sm">{n.text}</p>
             <p className="text-xs muted mt-0.5">{new Date(n.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
           </div>
-          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs shrink-0" onClick={() => onDismiss([n.id])}>Entendido</button>
+          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs shrink-0" onClick={() => onDismiss([n.id])}>{t('Entendido')}</button>
         </li>
       ))}
     </ul>

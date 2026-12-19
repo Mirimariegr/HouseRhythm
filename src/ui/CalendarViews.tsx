@@ -3,7 +3,7 @@ import { awayLabel, type HouseData, type Member, type ScheduledBlock, type WeekP
 import { canMove } from '../core/moveBlock';
 import { buildWeek } from '../core/planner/buildWeek';
 import { addDays, startOfWeek, weekday } from '../core/time';
-import { S } from '../i18n';
+import { S, t } from '../i18n';
 import { Icon } from './icons';
 import { TimeGrid, type ExternalTask, type GridColumn } from './TimeGrid';
 
@@ -46,7 +46,7 @@ export function WeekView({ plan, data, filter, byId, today, nowMin, onOpen, onDr
     }),
   }));
   return <TimeGrid columns={columns} nowLine={{ date: today, min: nowMin }} onOpen={onOpen} onDrop={(b, date, start) => onDrop(b, date, start)} onResize={onResize} minColWidth={tall ? 96 : 78} onExternalDrop={onExternalDrop} onCreate={onCreate && ((c, s) => onCreate(c.date, s, viewer))} tall={tall} wrap
-    hint="Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero. Toca dos veces un hueco para añadir." />;
+    hint={t('Mantén pulsado un bloque para llevarlo a otra hora u otro día. Toca un día para verlo entero. Toca dos veces un hueco para añadir.')} />;
 }
 
 /** Mes: cuánto hay cada día y dónde hay avisos. Toca un día para abrirlo. */
@@ -75,9 +75,9 @@ export function MonthView({ data, filter, byId, today, month, setMonth, onPickDa
   return (
     <div className="card p-3">
       <div className="flex items-center justify-between mb-2">
-        <button className="w-9 h-9 rounded-full panel flex items-center justify-center" onClick={() => shiftMonth(-1)} aria-label="Mes anterior"><Icon name="left" size={16} /></button>
+        <button className="w-9 h-9 rounded-full panel flex items-center justify-center" onClick={() => shiftMonth(-1)} aria-label={t('Mes anterior')}><Icon name="left" size={16} /></button>
         <span className="display font-bold first-letter:uppercase">{label}</span>
-        <button className="w-9 h-9 rounded-full panel flex items-center justify-center" onClick={() => shiftMonth(1)} aria-label="Mes siguiente"><Icon name="right" size={16} /></button>
+        <button className="w-9 h-9 rounded-full panel flex items-center justify-center" onClick={() => shiftMonth(1)} aria-label={t('Mes siguiente')}><Icon name="right" size={16} /></button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold muted mb-1">
         {[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d}>{S.weekdaysShort[d]}</span>)}

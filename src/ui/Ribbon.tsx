@@ -1,4 +1,5 @@
 import type { DayPlan, Member, ScheduledBlock } from '../core/model';
+import { t } from '../i18n';
 import { fmt } from '../core/time';
 import { Avatar } from './controls';
 
@@ -55,14 +56,14 @@ export function Ribbon({ day, members, nowMin, onOpen }: { day: DayPlan; members
                   />
                 ))}
                 {nowMin !== undefined && nowMin >= FROM && (
-                  <span className="absolute top-0 bottom-0 w-0.5 bg-red-500" style={{ left: pct(nowMin) }} aria-label="ahora" />
+                  <span className="absolute top-0 bottom-0 w-0.5 bg-red-500" style={{ left: pct(nowMin) }} aria-label={t('ahora')} />
                 )}
               </div>
             </div>
           );
         })}
       </div>
-      <p className="text-xs muted mt-3">Color lleno: lo suyo. Rayado y más claro: a quién acompaña.</p>
+      <p className="text-xs muted mt-3">{t('Color lleno: lo suyo. Rayado y más claro: a quién acompaña.')}</p>
     </div>
   );
 }

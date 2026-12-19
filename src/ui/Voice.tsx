@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { Icon } from './icons';
 
 type Rec = {
@@ -54,7 +55,7 @@ export function MicButton({ value, onText, onError }: { value: string; onText: (
       onText(`${base.current}${finalText}${interim}`.replace(/\s+/g, ' '));
     };
     r.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onError?.('No tengo permiso para el micrófono. Puedes usar el micrófono del teclado.');
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onError?.(t('No tengo permiso para el micrófono. Puedes usar el micrófono del teclado.'));
       if (rec.current === r) { rec.current = null; setOn(false); }
     };
     r.onend = () => { if (rec.current === r) { rec.current = null; setOn(false); } };
@@ -63,7 +64,7 @@ export function MicButton({ value, onText, onError }: { value: string; onText: (
   };
 
   return (
-    <button type="button" onClick={toggle} aria-pressed={on} aria-label={on ? 'Parar de dictar' : 'Dictar con la voz'}
+    <button type="button" onClick={toggle} aria-pressed={on} aria-label={on ? t('Parar de dictar') : t('Dictar con la voz')}
       className={`btn !px-3.5 shrink-0 ${on ? '' : 'btn-soft'}`} style={on ? { background: 'var(--conflict)', color: '#fff' } : undefined}>
       <Icon name={on ? 'stop' : 'mic'} size={20} />
     </button>

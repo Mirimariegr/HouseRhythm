@@ -1,4 +1,5 @@
 import type { ActivityLog, HouseData, ScheduledBlock } from './model';
+import { t as tx } from '../i18n';
 import { addDays, fmt, toMin } from './time';
 
 export const logId = (sourceId: string, occurrence: string) => `log-${sourceId}-${occurrence}`;
@@ -96,18 +97,18 @@ export function computeInsights(data: HouseData, today: string, days = 28): Insi
 
   const highlights: string[] = [];
   for (const a of activities) {
-    if (a.skipped >= 2 && a.skipped / a.total >= 0.4) highlights.push(`«${a.title}» de las ${a.plannedStart} no se hizo ${a.skipped} de ${a.total} veces.`);
+    if (a.skipped >= 2 && a.skipped / a.total >= 0.4) highlights.push(tx('«{title}» de las {plannedStart} no se hizo {skipped} de {total} veces.', { title: a.title, plannedStart: a.plannedStart, skipped: a.skipped, total: a.total }));
     else if (a.avgShift !== undefined && Math.abs(a.avgShift) >= 30 && a.done + a.otherTime >= 2) {
-      highlights.push(`«${a.title}» lo soléis hacer ${hm(a.avgShift)} ${a.avgShift > 0 ? 'más tarde' : 'antes'} (hacia las ${a.avgActual}, no a las ${a.plannedStart}).`);
+      highlights.push(a.avgShift > 0 ? tx('«{title}» lo soléis hacer {shift} más tarde (hacia las {actual}, no a las {planned}).', { title: a.title, shift: hm(a.avgShift), actual: a.avgActual, planned: a.plannedStart }) : tx('«{title}» lo soléis hacer {shift} antes (hacia las {actual}, no a las {planned}).', { title: a.title, shift: hm(a.avgShift), actual: a.avgActual, planned: a.plannedStart }));
     }
   }
-  for (const m of movedList) if (m.count >= 2) highlights.push(`«${m.title}» se ha cambiado o quitado ${m.count} veces.`);
+  for (const m of movedList) if (m.count >= 2) highlights.push(tx('«{title}» se ha cambiado o quitado {count} veces.', { title: m.title, count: m.count }));
   const care = people.filter((p) => p.careMinutes > 0);
   const totalCare = care.reduce((t, p) => t + p.careMinutes, 0);
   if (care.length >= 1 && totalCare >= 180) {
     const top = [...people].sort((a, b) => b.careMinutes - a.careMinutes)[0];
     const share = Math.round((top.careMinutes / totalCare) * 100);
-    if (share >= 65 && people.length > 1) highlights.push(`${top.name} hace el ${share} % de los acompañamientos registrados.`);
+    if (share >= 65 && people.length > 1) highlights.push(tx('{name} hace el {share} % de los acompañamientos registrados.', { name: top.name, share }));
   }
   return { from, to: today, logged: logs.length, people, activities, moved: movedList, highlights: highlights.slice(0, 8) };
 }

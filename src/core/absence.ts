@@ -1,6 +1,10 @@
 import type { DateStr, HouseData, ScheduledBlock } from './model';
 import { buildWeek } from './planner/buildWeek';
 import { addDays, startOfWeek } from './time';
+import { t } from '../i18n';
+
+/** Prefijo del aviso «Pausa en «…»» en el idioma actual (lo pone placeRoutines). */
+const PAUSE = t('Pausa en «{pauseIn}»', { pauseIn: '' }).split('«')[0];
 
 export interface Coverage {
   /** Bloques que necesitan compañía y se han quedado sin nadie. */
@@ -23,7 +27,7 @@ export function coverageBetween(data: HouseData, from: DateStr, to: DateStr, tod
       if (d.date < start || d.date > to) continue;
       for (const b of d.blocks) {
         if (b.needsCare && !b.caregiverId && b.level !== 'travel') out.uncovered.push(b);
-        else if (b.warning?.startsWith('Pausa en')) out.pauses.push(b);
+        else if (b.warning?.startsWith(PAUSE)) out.pauses.push(b);
       }
     }
     for (const u of plan.unplacedTasks) if (!u.date || (u.date >= start && u.date <= to)) out.unplaced.push({ title: u.task.title, date: u.date });

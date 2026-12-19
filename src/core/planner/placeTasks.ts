@@ -1,4 +1,5 @@
 import { isAway, isUnassigned, type DateStr, type Household, type Member, type ScheduledBlock, type Task, type UnplacedTask } from '../model';
+import { t as tx } from '../../i18n';
 import { toMin, weekday } from '../time';
 import { ceilTo, freeGaps } from '../intervals';
 import { defaultIcon } from '../library';
@@ -137,7 +138,7 @@ function placeOn(day: DayCtx, plan: PlanCtx, household: Household, task: Task, m
   const pinned = task.accepted && !task.splittable && to - from === task.durationMin;
   if (left > 0 && pinned && doers.length) {
     const b = put(day, plan, task, owner, doers[0], from, from + left, done);
-    markWarning(b, 'A esa hora ya hay otra cosa');
+    markWarning(b, tx('A esa hora ya hay otra cosa'));
     left = 0;
   }
   return left;

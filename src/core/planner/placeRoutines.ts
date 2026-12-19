@@ -1,4 +1,5 @@
 import { isAway, type DateStr, type Routine, type RoutineException, type ScheduledBlock } from '../model';
+import { t } from '../../i18n';
 import { DAY_MIN, toMin, weekday } from '../time';
 import { firstOverlap } from '../intervals';
 import { defaultIcon } from '../library';
@@ -61,7 +62,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       occurrence,
     };
     const clash = firstOverlap(busyOf(day, r.memberId), block);
-    if (clash) markWarning(block, `Choca con «${clash.label ?? 'otra cosa'}»`);
+    if (clash) markWarning(block, t('Choca con «{v0}»', { v0: clash.label ?? 'otra cosa' }));
     occupy(day, plan, r.memberId, start, end, r.title);
 
     // Si la rutina coincide con una cita de ese miembro que ya tiene acompañante
@@ -72,7 +73,7 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
     if (during) {
       block.caregiverId = during.caregiverId;
       block.severity = 'warning';
-      block.warning = `Coincide con «${during.title}»`;
+      block.warning = t('Coincide con «{title}»', { title: during.title });
     } else if (r.needsCare) {
       const res = assignCaregiver(day, plan, {
         memberId: r.memberId,
@@ -85,8 +86,8 @@ export function placeRoutines(day: DayCtx, plan: PlanCtx, routines: Routine[], e
       });
       if ('caregiverId' in res) {
         block.caregiverId = res.caregiverId;
-        if (res.pauseIn) markWarning(block, `Pausa en «${res.pauseIn}»`);
-        if (res.despite) markWarning(block, `${memberName(plan, res.caregiverId)} lo hace aunque coincide con «${res.despite}»`);
+        if (res.pauseIn) markWarning(block, t('Pausa en «{pauseIn}»', { pauseIn: res.pauseIn }));
+        if (res.despite) markWarning(block, t('{v0} lo hace aunque coincide con «{despite}»', { v0: memberName(plan, res.caregiverId), despite: res.despite }));
       } else markConflict(block, res.conflict);
     }
     day.blocks.push(block);

@@ -1,4 +1,5 @@
 import type { Id, ScheduledBlock } from '../model';
+import { t } from '../../i18n';
 import { firstOverlap } from '../intervals';
 import { busyOf, carersOn, memberName, occupy, type DayCtx, type PlanCtx } from './context';
 import { isAway } from '../model';
@@ -38,22 +39,22 @@ export function isFree(day: DayCtx, id: Id, start: number, end: number, allowSof
 export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): CareResult {
   const { memberId, start, end } = req;
   const candidates = carersOn(plan, day.date).filter((p) => p.id !== memberId);
-  const verb = plan.members.get(memberId)?.kind === 'pet' ? 'estar con' : 'ir con';
+  const verb = plan.members.get(memberId)?.kind === 'pet' ? t('estar con') : 'ir con';
   const free = (id: Id) => candidates.some((c) => c.id === id) && isFree(day, id, start, end);
 
   let chosen: Id | undefined;
   if (req.forcedId) {
     if (isAway(plan.members.get(req.forcedId), day.date)) {
-      return { conflict: `${memberName(plan, req.forcedId)} está fuera ese día` };
+      return { conflict: t('{v0} está fuera ese día', { v0: memberName(plan, req.forcedId) }) };
     }
     if (!free(req.forcedId)) {
       const canPause = end - start <= MAX_PAUSE_MIN && isFree(day, req.forcedId, start, end, true);
       if (!canPause && req.insist) {
         const clash = firstOverlap(busyOf(day, req.forcedId), { start, end });
         occupy(day, plan, req.forcedId, start, end, req.label);
-        return { caregiverId: req.forcedId, despite: clash?.label ?? 'otra cosa' };
+        return { caregiverId: req.forcedId, despite: clash?.label ?? t('otra cosa') };
       }
-      if (!canPause) return { conflict: `${memberName(plan, req.forcedId)} no está libre para ${verb} ${memberName(plan, memberId)}` };
+      if (!canPause) return { conflict: t('{v0} no está libre para {verb} {v2}', { v0: memberName(plan, req.forcedId), verb, v2: memberName(plan, memberId) }) };
     }
     chosen = req.forcedId;
   }
@@ -77,7 +78,7 @@ export function assignCaregiver(day: DayCtx, plan: PlanCtx, req: CareRequest): C
     chosen = soft[0]?.id;
   }
   if (chosen) pauseIn = busyOf(day, chosen).find((b) => b.soft && b.start < end && start < b.end)?.label;
-  if (!chosen) return { conflict: `Nadie está libre para ${verb} ${memberName(plan, memberId)}` };
+  if (!chosen) return { conflict: t('Nadie está libre para {verb} {v1}', { verb, v1: memberName(plan, memberId) }) };
 
   occupy(day, plan, chosen, start, end, req.label);
   return pauseIn ? { caregiverId: chosen, pauseIn } : { caregiverId: chosen };

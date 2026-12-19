@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { t, t as tx } from '../i18n';
 import type { HouseData, ScheduledBlock } from '../core/model';
 import { progressFor } from '../core/checklist';
 import { sourceOf } from './blockInfo';
@@ -100,10 +101,10 @@ export function FocusOverlay({ data, plan }: { data: HouseData; plan: { days: { 
     const left = s.endAt - now;
     if (left <= WARN_MS && left > 0 && !s.warned) {
       write({ ...s, warned: true });
-      notify(`Quedan 5 minutos de «${s.title}». Ve cerrando.`);
+      notify(tx('Quedan 5 minutos de «{title}». Ve cerrando.', { title: s.title }));
       setSmall(false);
     }
-    if (left <= 0 && !ended.current) { ended.current = true; notify(`Se acabó el tiempo de «${s.title}».`); setSmall(false); }
+    if (left <= 0 && !ended.current) { ended.current = true; notify(tx('Se acabó el tiempo de «{title}».', { title: s.title })); setSmall(false); }
   }, [now, s]);
   if (!s) return null;
 
@@ -136,11 +137,11 @@ export function FocusOverlay({ data, plan }: { data: HouseData; plan: { days: { 
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center" role="dialog" aria-modal="true" aria-label={`Foco: ${s.title}`}
       style={{ background: warn ? 'var(--sun-soft)' : 'linear-gradient(180deg, var(--sage-soft) 0%, var(--bg) 75%)' }}>
       <div className="w-full max-w-sm flex flex-col items-center gap-4">
-        <div className="text-sm font-bold" style={{ color: warn ? 'var(--warn)' : 'var(--sage)' }}>{over ? 'Se acabó el tiempo' : warn ? 'Quedan 5 minutos: ve cerrando' : 'Solo esto, ahora.'}</div>
+        <div className="text-sm font-bold" style={{ color: warn ? 'var(--warn)' : 'var(--sage)' }}>{over ? tx('Se acabó el tiempo') : warn ? tx('Quedan 5 minutos: ve cerrando') : tx('Solo esto, ahora.')}</div>
         <h2 className="display text-3xl font-black leading-tight">{s.title}</h2>
         {s.firstStep && !warn && (
           <div className="rounded-2xl p-3 text-sm w-full" style={{ background: 'var(--card)' }}>
-            <div className="eyebrow mb-0.5">Primer paso</div>{s.firstStep}
+            <div className="eyebrow mb-0.5">{t('Primer paso')}</div>{s.firstStep}
           </div>
         )}
         <div className="relative w-64 h-64 my-2">
@@ -156,13 +157,13 @@ export function FocusOverlay({ data, plan }: { data: HouseData; plan: { days: { 
           </div>
         </div>
         <div className="flex flex-col gap-2 w-full">
-          <button className="btn" style={{ background: 'var(--sage)', color: 'var(--card)' }} onClick={finish}>{s.sourceType === 'task' ? 'Ya está' : 'Terminar'}</button>
-          {(warn || over) && <button className="btn btn-ghost" onClick={() => add(10)}>10 minutos más</button>}
+          <button className="btn" style={{ background: 'var(--sage)', color: 'var(--card)' }} onClick={finish}>{s.sourceType === 'task' ? tx('Ya está') : tx('Terminar')}</button>
+          {(warn || over) && <button className="btn btn-ghost" onClick={() => add(10)}>{t('10 minutos más')}</button>}
           <div className="grid grid-cols-2 gap-2">
-            {block && <button className="btn btn-ghost" onClick={() => { setSmall(true); ui.openBlock(block); }}>{check ? 'Checklist' : 'Detalles'}</button>}
-            <button className={`btn btn-ghost ${block ? '' : 'col-span-2'}`} onClick={() => setSmall(true)}>Minimizar</button>
+            {block && <button className="btn btn-ghost" onClick={() => { setSmall(true); ui.openBlock(block); }}>{check ? tx('Checklist') : tx('Detalles')}</button>}
+            <button className={`btn btn-ghost ${block ? '' : 'col-span-2'}`} onClick={() => setSmall(true)}>{t('Minimizar')}</button>
           </div>
-          <button className="text-sm underline muted mt-1" onClick={stopFocus}>Salir sin terminar</button>
+          <button className="text-sm underline muted mt-1" onClick={stopFocus}>{t('Salir sin terminar')}</button>
         </div>
       </div>
     </div>
@@ -179,7 +180,7 @@ export function StartButton({ data, block, nowMin, className = '' }: { data: Hou
   return (
     <button className={`btn btn-primary ${className}`} disabled={running}
       onClick={() => startFocus(data, block, minutes)}>
-      {running ? 'En marcha' : '¡Vamos!'}
+      {running ? tx('En marcha') : tx('¡Vamos!')}
     </button>
   );
 }

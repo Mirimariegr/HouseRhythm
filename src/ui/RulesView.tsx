@@ -3,17 +3,23 @@ import type { HouseData, Template } from '../core/model';
 import { uid } from '../core/ids';
 import { ACTIVITY_ICONS, CATEGORIES, defaultIcon } from '../core/library';
 import { isValidTime } from '../core/time';
-import { S, shortDate } from '../i18n';
+import { S, shortDate, t as tx } from '../i18n';
 import { upsert, removeMany } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, MemberPicker, Segmented, Sheet, Toggle } from './controls';
 import { Icon } from './icons';
 import { useMembers, useUi } from './ctx';
 import { NumberInput } from './NumberInput';
+import { SemanaTipo } from './SemanaTipo';
 
 type Tab = 'fixed' | 'task';
 
 /** Planes (biblioteca y horario fijo). Con only="task", la lista de todas las tareas (se usa dentro de Tareas). */
 export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
+  if (only !== 'task') return <SemanaTipo data={data} />;
+  return <PlanList data={data} only={only} />;
+}
+
+function PlanList({ data, only }: { data: HouseData; only?: Tab }) {
   const ui = useUi();
   const { sorted, byId } = useMembers(data);
   const tab: Tab = only ?? 'fixed';
@@ -29,7 +35,7 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
     setSel(new Map());
     setSelecting(false);
   };
-  const dayNames = (w: number[]) => (w.length === 0 || w.length === 7 ? 'Todos los días' : [1, 2, 3, 4, 5, 6, 0].filter((d) => w.includes(d)).map((d) => S.weekdaysShort[d]).join(' '));
+  const dayNames = (w: number[]) => (w.length === 0 || w.length === 7 ? tx('Todos los días') : [1, 2, 3, 4, 5, 6, 0].filter((d) => w.includes(d)).map((d) => S.weekdaysShort[d]).join(' '));
 
   return (
     <div>
@@ -39,20 +45,20 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
             <div className="flex items-center justify-between gap-2 -mb-1">
               {selecting ? (
                 <>
-                  <button className="text-sm underline" onClick={() => setSel(sel.size === allIds.length ? new Map() : new Map(allIds))}>{sel.size === allIds.length ? 'Quitar todos' : 'Seleccionar todos'}</button>
-                  <button className="text-sm font-semibold" onClick={() => { setSelecting(false); setSel(new Map()); }}>Cancelar</button>
+                  <button className="text-sm underline" onClick={() => setSel(sel.size === allIds.length ? new Map() : new Map(allIds))}>{sel.size === allIds.length ? tx('Quitar todos') : tx('Seleccionar todos')}</button>
+                  <button className="text-sm font-semibold" onClick={() => { setSelecting(false); setSel(new Map()); }}>{tx('Cancelar')}</button>
                 </>
               ) : (
-                <button className="text-sm underline ml-auto" onClick={() => setSelecting(true)}>Seleccionar varios</button>
+                <button className="text-sm underline ml-auto" onClick={() => setSelecting(true)}>{tx('Seleccionar varios')}</button>
               )}
             </div>
           )}
           {[...sorted, undefined].map((m) => {
-            const routineItems = data.routines.filter((r) => r.memberId === m?.id).map((r) => ({ id: r.id, kind: 'routine' as const, sortKey: r.start, icon: r.icon, title: r.title, sub: `${r.start}–${r.end} · ${dayNames(r.weekdays)}${r.needsCare ? ` · con ${r.preferredCaregiverId ? byId.get(r.preferredCaregiverId)?.name : 'quien esté libre'}` : ''}` }));
+            const routineItems = data.routines.filter((r) => r.memberId === m?.id).map((r) => ({ id: r.id, kind: 'routine' as const, sortKey: r.start, icon: r.icon, title: r.title, sub: `${r.start}–${r.end} · ${dayNames(r.weekdays)}${r.needsCare ? ` · con ${r.preferredCaregiverId ? byId.get(r.preferredCaregiverId)?.name : tx('quien esté libre')}` : ''}` }));
             const commitmentItems = data.commitments.filter((c) => c.memberId === m?.id).map((c) => ({ id: c.id, kind: 'commitment' as const, sortKey: c.start, icon: c.icon, title: c.title, sub: `${c.repeatWeekly ? (c.weekdays?.length ? dayNames(c.weekdays) : `Cada ${S.weekdaysLong[new Date(c.date).getUTCDay()]}`) + ` desde ${shortDate(c.date)}` : shortDate(c.date)} · ${c.start}–${c.end}` }));
             const items =
               tab === 'fixed' ? [...commitmentItems, ...routineItems].sort((a, b) => a.sortKey.localeCompare(b.sortKey))
-              : data.tasks.filter((t) => t.memberId === m?.id && !t.tripId).map((t) => ({ id: t.id, kind: 'task' as const, sortKey: '', icon: t.icon, title: t.title, sub: `${t.durationMin} min · ${t.repeatWeekdays?.length ? dayNames(t.repeatWeekdays) : t.date ? shortDate(t.date) : 'esta semana'}${t.done ? ' · ✓ hecha' : !t.memberId ? (t.assigneeId ? ` · ${byId.get(t.assigneeId)?.name}` : t.autoAssign ? ' · quien esté libre' : ' · sin asignar') : ''}` }));
+              : data.tasks.filter((t) => t.memberId === m?.id && !t.tripId).map((t) => ({ id: t.id, kind: 'task' as const, sortKey: '', icon: t.icon, title: t.title, sub: `${t.durationMin} min · ${t.repeatWeekdays?.length ? dayNames(t.repeatWeekdays) : t.date ? shortDate(t.date) : tx('esta semana')}${t.done ? ' · ' + tx('✓ hecha') : !t.memberId ? (t.assigneeId ? ` · ${byId.get(t.assigneeId)?.name}` : ' · ' + (t.autoAssign ? tx('quien esté libre') : tx('sin asignar'))) : ''}` }));
             if (!items.length) return null;
             return (
               <section key={m?.id ?? 'house'}>
@@ -79,12 +85,12 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
           })}
           {selecting ? (
             <div className="sticky bottom-24 z-10">
-              <ConfirmButton className="btn btn-danger w-full" confirmLabel={`¿Borrar ${sel.size}? Podrás deshacerlo`} onConfirm={deleteSelected}>
-                <Icon name="trash" size={18} /> Borrar {sel.size} {sel.size === 1 ? 'seleccionado' : 'seleccionados'}
+              <ConfirmButton className="btn btn-danger w-full" confirmLabel={tx('¿Borrar {size}? Podrás deshacerlo', { size: sel.size })} onConfirm={deleteSelected}>
+                <Icon name="trash" size={18} /> {tx('Borrar ')}{sel.size} {sel.size === 1 ? 'seleccionado' : 'seleccionados'}
               </ConfirmButton>
             </div>
           ) : (
-            <button className="btn btn-primary" onClick={() => ui.openAdd({ kind: tab === 'task' ? 'task' : 'commitment' })}>+ {tab === 'task' ? 'Añadir tarea' : 'Añadir horario fijo'}</button>
+            <button className="btn btn-primary" onClick={() => ui.openAdd({ kind: tab === 'task' ? 'task' : 'commitment' })}>+ {tab === 'task' ? tx('Añadir tarea') : tx('Añadir horario fijo')}</button>
           )}
         </div>
       )}
@@ -94,7 +100,7 @@ export function RulesView({ data, only }: { data: HouseData; only?: Tab }) {
 
 export function TemplateSheet({ template, open, data, onClose }: { template?: Template; open: boolean; data: HouseData; onClose: () => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title={template && data.templates.some((x) => x.id === template.id) ? template.name : 'Nueva actividad'}>
+    <Sheet open={open} onClose={onClose} title={template && data.templates.some((x) => x.id === template.id) ? template.name : tx('Nueva actividad')}>
       {open && <TemplateForm key={template?.id ?? 'new'} template={template} data={data} onClose={onClose} />}
     </Sheet>
   );
@@ -111,8 +117,8 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
   const set = (p: Partial<Template>) => setT((x) => ({ ...x, ...p }));
 
   const save = () => {
-    if (!t.name.trim()) return setError('Ponle un nombre.');
-    if (fixedTime && (!isValidTime(t.start ?? '') || !isValidTime(t.end ?? ''))) return setError('Revisa las horas.');
+    if (!t.name.trim()) return setError(tx('Ponle un nombre.'));
+    if (fixedTime && (!isValidTime(t.start ?? '') || !isValidTime(t.end ?? ''))) return setError(tx('Revisa las horas.'));
     upsert<Template>('templates', {
       ...t, name: t.name.trim(), displayTitle: (t.displayTitle || t.name).trim(),
       start: fixedTime ? t.start : undefined, end: fixedTime ? t.end : undefined,
@@ -123,43 +129,43 @@ function TemplateForm({ template, data, onClose }: { template?: Template; data: 
   return (
     <div>
       <Segmented value={t.kind === 'task' ? 'task' : 'fixed'} onChange={(k) => set({ kind: k === 'task' ? 'task' : t.kind === 'routine' ? 'routine' : 'commitment' })}
-        options={[{ value: 'fixed', label: 'Horario fijo' }, { value: 'task', label: 'Tarea' }]} />
-      <Field label="Categoría">
+        options={[{ value: 'fixed', label: tx('Horario fijo') }, { value: 'task', label: tx('Tarea') }]} />
+      <Field label={tx('Categoría')}>
         <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((c) => (
             <button type="button" key={c.id} className="chip text-sm" aria-pressed={(t.category ?? 'otros') === c.id} onClick={() => set({ category: c.id })}>{c.icon} {c.label}</button>
           ))}
         </div>
       </Field>
-      <Field label="Nombre en la biblioteca"><input className="field" value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Hospital mañana" /></Field>
-      <Field label="Cómo se ve en la agenda"><input className="field" value={t.displayTitle} onChange={(e) => set({ displayTitle: e.target.value })} placeholder="Trabajo" /></Field>
-      <Field label="Icono"><IconPicker value={t.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></Field>
-      <Toggle checked={fixedTime} onChange={setFixedTime} label="Tiene horario fijo" hint="Por ejemplo, un turno de 06:00 a 16:00." />
+      <Field label={tx('Nombre en la biblioteca')}><input className="field" value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder={tx('Hospital mañana')} /></Field>
+      <Field label={tx('Cómo se ve en la agenda')}><input className="field" value={t.displayTitle} onChange={(e) => set({ displayTitle: e.target.value })} placeholder={tx('Trabajo')} /></Field>
+      <Field label={tx('Icono')}><IconPicker value={t.icon} options={ACTIVITY_ICONS} onChange={(icon) => set({ icon })} /></Field>
+      <Toggle checked={fixedTime} onChange={setFixedTime} label={tx('Tiene horario fijo')} hint={tx('Por ejemplo, un turno de 06:00 a 16:00.')} />
       {fixedTime ? (
         <div className="grid grid-cols-2 gap-2 mt-2">
-          <Field label="Empieza"><input type="time" className="field" value={t.start ?? ''} onChange={(e) => set({ start: e.target.value })} /></Field>
-          <Field label="Termina"><input type="time" className="field" value={t.end ?? ''} onChange={(e) => set({ end: e.target.value })} /></Field>
+          <Field label={tx('Empieza')}><input type="time" className="field" value={t.start ?? ''} onChange={(e) => set({ start: e.target.value })} /></Field>
+          <Field label={tx('Termina')}><input type="time" className="field" value={t.end ?? ''} onChange={(e) => set({ end: e.target.value })} /></Field>
         </div>
       ) : (
-        <Field label="Duración (min)"><NumberInput className="field" value={t.durationMin ?? 30} fallback={30} onValue={(durationMin) => set({ durationMin })} /></Field>
+        <Field label={tx('Duración (min)')}><NumberInput className="field" value={t.durationMin ?? 30} fallback={30} onValue={(durationMin) => set({ durationMin })} /></Field>
       )}
-      <Field label="Solo para" hint="Si no eliges, sirve para cualquiera.">
-        <MemberPicker members={sorted} value={t.memberId} allowNone noneLabel="Cualquiera" onChange={(memberId) => set({ memberId })} />
+      <Field label={tx('Solo para')} hint={tx('Si no eliges, sirve para cualquiera.')}>
+        <MemberPicker members={sorted} value={t.memberId} allowNone noneLabel={tx('Cualquiera')} onChange={(memberId) => set({ memberId })} />
       </Field>
-      <Toggle checked={t.needsCare} onChange={(needsCare) => set({ needsCare })} label="Necesita a alguien" />
+      <Toggle checked={t.needsCare} onChange={(needsCare) => set({ needsCare })} label={tx('Necesita a alguien')} />
       {t.kind === 'commitment' && (
         <div className="grid grid-cols-2 gap-2 mt-2">
-          <Field label="Ir (min)"><NumberInput className="field" value={t.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
-          <Field label="Volver (min)"><NumberInput className="field" value={t.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
+          <Field label={tx('Ir (min)')}><NumberInput className="field" value={t.travelBefore} onValue={(travelBefore) => set({ travelBefore })} /></Field>
+          <Field label={tx('Volver (min)')}><NumberInput className="field" value={t.travelAfter} onValue={(travelAfter) => set({ travelAfter })} /></Field>
         </div>
       )}
-      <Field label="Otras formas de decirlo" hint="Separadas por comas. Servirán para escribir «Cristian de mañana el martes».">
+      <Field label={tx('Otras formas de decirlo')} hint={tx('Separadas por comas. Servirán para escribir «Cristian de mañana el martes».')}>
         <input className="field" value={t.aliases.join(', ')} onChange={(e) => set({ aliases: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
       </Field>
       {error && <p className="conflict font-semibold text-sm my-2">{error}</p>}
       <div className="flex gap-2 mt-4">
-        {template && data.templates.some((x) => x.id === template.id) && <ConfirmButton onConfirm={() => { removeMany([{ coll: 'templates', id: t.id }], `«${t.name}» quitada de la biblioteca`); onClose(); }} confirmLabel="¿Borrar?"><Icon name="trash" size={18} /></ConfirmButton>}
-        <button className="btn btn-primary flex-1" onClick={save}>Guardar</button>
+        {template && data.templates.some((x) => x.id === template.id) && <ConfirmButton onConfirm={() => { removeMany([{ coll: 'templates', id: t.id }], tx('«{name}» quitada de la biblioteca', { name: t.name })); onClose(); }} confirmLabel={tx('¿Borrar?')}><Icon name="trash" size={18} /></ConfirmButton>}
+        <button className="btn btn-primary flex-1" onClick={save}>{tx('Guardar')}</button>
       </div>
     </div>
   );

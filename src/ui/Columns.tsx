@@ -1,4 +1,5 @@
 import { canMove } from '../core/moveBlock';
+import { t } from '../i18n';
 import { awayLabel, isAway, type DayPlan, type HouseData, type Member, type ScheduledBlock } from '../core/model';
 import { Avatar } from './controls';
 import { memberHeader, TimeGrid, type ExternalTask, type GridColumn } from './TimeGrid';
@@ -37,5 +38,5 @@ export function Columns({ day, members, byId, data, nowMin, onOpen, onDrop, onRe
       }),
   }));
   return <TimeGrid columns={columns} nowLine={nowMin !== undefined ? { date: day.date, min: nowMin } : undefined} onOpen={onOpen} onDrop={(b, date, start, toKey) => onDrop(b, date, start, undefined, toKey)} onResize={onResize} onExternalDrop={onExternalDrop} onCreate={onCreate && ((c, s) => onCreate(c.date, s, c.key))} tall={tall} minColWidth={tall ? 140 : 98}
-    hint="Una columna por persona; rayado: a quién acompaña. Mantén pulsado un bloque para cambiarlo de hora o pasárselo a otra persona. Toca dos veces un hueco para añadir." />;
+    hint={t('Una columna por persona; rayado: a quién acompaña. Mantén pulsado un bloque para cambiarlo de hora o pasárselo a otra persona. Toca dos veces un hueco para añadir.')} />;
 }

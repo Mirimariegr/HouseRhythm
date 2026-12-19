@@ -3,7 +3,7 @@ import { handOverProblem, isRepeating, moveBlock, type Scope } from './core/move
 import { addDays, fmt } from './core/time';
 import { remindersFor } from './core/reminders';
 import { syncReminders } from './data/push';
-import { dayLabel } from './i18n';
+import { dayLabel, t as tx } from './i18n';
 import type { HouseData, Member, ScheduledBlock, Template } from './core/model';
 import { S } from './i18n';
 import { dismiss, dismissedFor, hideToast, setMe, showToast, upsert, useApp } from './store';
@@ -26,7 +26,9 @@ import { AuthView, ClaimView, Onboarding, SetPasswordView } from './ui/Onboardin
 import { RulesView, TemplateSheet } from './ui/RulesView';
 import { SettingsView } from './ui/SettingsView';
 import { ShopView } from './ui/ShopView';
-import { ChoresView } from './ui/ChoresView';
+import { ChoreSheet, ChoresView } from './ui/ChoresView';
+import { PlanWeekSheet } from './ui/PlanWeek';
+import { t } from './i18n';
 import { Celebration } from './ui/Celebrate';
 import { TasksView } from './ui/TasksView';
 import { InsightsView } from './ui/InsightsView';
@@ -34,8 +36,8 @@ import { TripSheet } from './ui/TripSheet';
 
 export function App() {
   const app = useApp();
-  if (app.status === 'loading') return <Center>Cargando…</Center>;
-  if (app.status === 'error') return <Center><p className="conflict font-semibold">{app.error}</p><button className="btn btn-ghost mt-4" onClick={() => location.reload()}>Reintentar</button></Center>;
+  if (app.status === 'loading') return <Center>{t('Cargando…')}</Center>;
+  if (app.status === 'error') return <Center><p className="conflict font-semibold">{app.error}</p><button className="btn btn-ghost mt-4" onClick={() => location.reload()}>{t('Reintentar')}</button></Center>;
   if (app.status === 'auth') return <AuthView />;
   if (app.status === 'setPassword') return <SetPasswordView email={app.userEmail} recovering={app.recovering} />;
   if (app.status === 'claim' && app.data) return <ClaimView data={app.data} />;
@@ -51,19 +53,19 @@ type More = 'menu' | 'insights' | 'plans' | 'family' | 'settings';
 const SIDE: { id: Tab; icon: string; label: string; more?: More; hint?: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
-  { id: 'casa', icon: 'home', label: 'Casa' },
-  { id: 'tasks', icon: 'tasks', label: 'Tareas con hora', hint: 'Lo puntual que va en la agenda: médico, papeleo, recados…' },
-  { id: 'more', icon: 'family', label: 'Familia', more: 'family', hint: 'Quién vive en casa, invitar, ausencias.' },
-  { id: 'more', icon: 'book', label: 'Horario fijo', more: 'plans', hint: 'Trabajo, cole, paseos: lo que se repite cada semana.' },
-  { id: 'more', icon: 'star', label: 'Cómo va', more: 'insights', hint: 'Lo que se ha hecho y cuánto tiempo lleva cada cosa.' },
-  { id: 'shop', icon: 'cart', label: 'Listas por tienda', hint: 'Compras con precios por tienda (avanzado).' },
-  { id: 'more', icon: 'settings', label: 'Ajustes', more: 'settings', hint: 'Avisos, funciones, tema y cuenta.' },
+  { id: 'casa', icon: 'home', label: tx('Casa') },
+  { id: 'tasks', icon: 'tasks', label: tx('Tareas con hora'), hint: tx('Lo puntual que va en la agenda: médico, papeleo, recados…') },
+  { id: 'more', icon: 'family', label: tx('Familia'), more: 'family', hint: tx('Quién vive en casa, invitar, ausencias.') },
+  { id: 'more', icon: 'book', label: tx('Semana tipo'), more: 'plans', hint: tx('Trabajo, cole, paseos: lo que se repite cada semana.') },
+  { id: 'more', icon: 'star', label: tx('Cómo va'), more: 'insights', hint: tx('Lo que se ha hecho y cuánto tiempo lleva cada cosa.') },
+  { id: 'shop', icon: 'cart', label: tx('Listas por tienda'), hint: tx('Compras con precios por tienda (avanzado).') },
+  { id: 'more', icon: 'settings', label: tx('Ajustes'), more: 'settings', hint: tx('Avisos, funciones, tema y cuenta.') },
 ];
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'now', icon: 'now', label: S.nav.now },
   { id: 'agenda', icon: 'calendar', label: S.nav.agenda },
-  { id: 'casa', icon: 'home', label: 'Casa' },
+  { id: 'casa', icon: 'home', label: tx('Casa') },
   { id: 'more', icon: 'menu', label: S.nav.more },
 ];
 const inMore = (t: Tab) => t === 'more' || t === 'tasks' || t === 'shop';
@@ -92,6 +94,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   const [orgLabel, setOrgLabel] = useState<string | undefined>();
   const [orgAdd, setOrgAdd] = useState(false);
   const [tripId, setTripId] = useState<string | null>(null);
+  const [planWeek, setPlanWeek] = useState(false);
+  const [choreNew, setChoreNew] = useState(false);
+  const [addAsk, setAddAsk] = useState(false);
   const [pendingMove, setPendingMove] = useState<{ b: ScheduledBlock; date: string; start: number; end?: number; toDoer?: string } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -162,6 +167,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       setTripId(id);
     },
     openSetup: () => setSetupOpen(true),
+    openPlanWeek: () => setPlanWeek(true),
+    openChore: () => setChoreNew(true),
     openAbsence: (id) => { setChooser(false); setAbsence({ open: true, memberId: id }); },
     openAdd: (req) => openAdd(req),
     openOrganizer: (message, ws, label) => {
@@ -192,11 +199,12 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
   // Desde el aviso del domingo: abrir el organizador con la semana que viene.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (!q.has('organizar')) return;
+    if (!q.has('organizar') && !q.has('casa')) return;
+    if (q.has('organizar')) setPlanWeek(true);
+    if (q.has('casa')) setTab('casa');
     q.delete('organizar');
+    q.delete('casa');
     window.history.replaceState(null, '', window.location.pathname + (q.toString() ? `?${q}` : '') + window.location.hash);
-    const next = addDays(startOf(clock.date), 7);
-    ui.openOrganizer(`Organicemos la semana que viene (del ${next}). Revisa conflictos y ausencias, reparte las tareas sin asignar y propón huecos para descansar. Pregúntame lo que necesites saber.`, next, 'Organicemos la semana que viene');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -210,9 +218,9 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <Logo size={32} />
           <span className="font-bold truncate">{data.household.name}</span>
         </div>
-        <button className="btn btn-primary mb-2" onClick={() => openAdd()}><Icon name="plus" size={18} /> Añadir</button>
-        <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> Organizador</button>
-        {SIDE.filter((t) => features.shop || t.id !== 'shop').map((t) => {
+        <button className="btn btn-primary mb-2" onClick={() => setAddAsk(true)}><Icon name="plus" size={18} /> {S.add}</button>
+        <button className="btn btn-soft mb-4" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}><Icon name="chat" size={18} /> {t('Organizador')}</button>
+        {SIDE.filter((x) => (features.shop || x.id !== 'shop') && (features.insights || x.more !== 'insights')).map((t) => {
           const on = t.more ? tab === 'more' && more === t.more : tab === t.id;
           return (
             <button key={t.label} data-tour={t.more ? undefined : `nav-${t.id}`} aria-current={on ? 'page' : undefined}
@@ -236,14 +244,14 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <h1 className="text-lg font-bold truncate lg:hidden">{data.household.name}</h1>
           <h1 className="hidden lg:block text-xl font-bold truncate">{SIDE.find((t) => (t.more ? tab === 'more' && more === t.more : tab === t.id))?.label}</h1>
           <span className="ml-auto flex items-center gap-2">
-            {saving && <span className="text-xs muted">Guardando…</span>}
+            {saving && <span className="text-xs muted">{t('Guardando…')}</span>}
             {mode === 'local' && people.length > 1 && (
-              <button className="h-10 pl-1 pr-2 rounded-full panel flex items-center gap-1" aria-label="Ver la app como otra persona" onClick={() => setSwitchOpen(true)}>
+              <button className="h-10 pl-1 pr-2 rounded-full panel flex items-center gap-1" aria-label={t('Ver la app como otra persona')} onClick={() => setSwitchOpen(true)}>
                 <Avatar member={people.find((p) => p.id === meId)} size={30} /><Icon name="down" size={14} />
               </button>
             )}
-            <button data-tour="organizer" className="lg:hidden h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label="Organizador" onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}>
-              <Icon name="chat" size={18} /> <span className="hidden min-[360px]:inline">Organizar</span>
+            <button data-tour="organizer" className="lg:hidden h-10 pl-2.5 pr-3 rounded-full flex items-center gap-1.5 text-sm font-semibold" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }} aria-label={t('Organizador')} onClick={() => { setOrgInitial(undefined); setOrgOpen(true); }}>
+              <Icon name="chat" size={18} /> <span className="hidden min-[360px]:inline">{t('Organizar')}</span>
             </button>
             {meId && (
               <button data-tour="bell" className="relative w-10 h-10 rounded-full panel flex items-center justify-center" aria-label={`Novedades: ${news.length}`} onClick={() => setNewsOpen(true)}>
@@ -264,23 +272,23 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           {tab === 'casa' && <ChoresView data={data} today={clock.date} meId={meId} />}
           {(tab === 'shop' || tab === 'tasks' || (tab === 'more' && more !== 'menu')) && (
             <button className="lg:hidden flex items-center gap-1 text-sm font-bold mb-3 -ml-1" style={{ color: 'var(--brand)' }} onClick={() => { setTab('more'); setMore('menu'); }}>
-              <Icon name="left" size={18} /> Más
+              <Icon name="left" size={18} /> {t('Más')}
             </button>
           )}
           {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
           {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (more === 'menu'
-            ? <MoreMenu shop={features.shop} onPick={(t) => { setTab(t.id); if (t.more) setMore(t.more); }} />
+            ? <MoreMenu features={features} onPick={(t) => { setTab(t.id); if (t.more) setMore(t.more); }} />
             : more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />)}
         </main>
 
-        {(tab === 'now' || tab === 'agenda' || tab === 'tasks') && (
+        {(tab === 'now' || tab === 'agenda' || tab === 'tasks' || tab === 'casa') && (
           <button
             data-tour="fab"
             className="lg:hidden fixed z-30 w-[3.75rem] h-[3.75rem] rounded-[1.3rem] flex items-center justify-center"
             style={{ right: 'max(16px, env(safe-area-inset-right))', bottom: 'calc(5.6rem + env(safe-area-inset-bottom))', background: 'var(--brand)', color: 'var(--on-brand)', boxShadow: '0 8px 24px color-mix(in srgb, var(--brand) 40%, transparent)' }}
             aria-label={S.add}
-            onClick={() => openAdd()}
+            onClick={() => (tab === 'agenda' || tab === 'tasks' ? openAdd() : tab === 'casa' ? setChoreNew(true) : setAddAsk(true))}
           >
             <Icon name="plus" size={28} strokeWidth={2.2} />
           </button>
@@ -290,8 +298,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           <div className="fixed z-40 inset-x-0 flex justify-center pointer-events-none" style={{ bottom: wide ? '1.5rem' : 'calc(5.2rem + env(safe-area-inset-bottom))' }} role="status">
             <div className="pointer-events-auto sheet-in mx-4 max-w-md w-full flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'var(--ink)', color: 'var(--bg)', boxShadow: '0 10px 30px rgba(0,0,0,.25)' }}>
               <span className="flex-1 text-sm">{toast.text}</span>
-              {toast.undo && <button className="font-bold text-sm" style={{ color: 'var(--sun)' }} onClick={toast.undo}>Deshacer</button>}
-              <button className="opacity-70" aria-label="Cerrar aviso" onClick={hideToast}><Icon name="x" size={16} /></button>
+              {toast.undo && <button className="font-bold text-sm" style={{ color: 'var(--sun)' }} onClick={toast.undo}>{t('Deshacer')}</button>}
+              <button className="opacity-70" aria-label={t('Cerrar aviso')} onClick={hideToast}><Icon name="x" size={16} /></button>
             </div>
           </div>
         )}
@@ -319,46 +327,66 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <EntrySheet req={entry} data={data} defaultDate={date} onClose={() => setEntry(null)} />
       <FocusOverlay data={data} plan={todayPlan} />
       <Celebration />
+      <PlanWeekSheet open={planWeek} onClose={() => setPlanWeek(false)} data={data} today={clock.date} />
+      <ChoreSheet open={choreNew} data={data} today={clock.date} meId={meId} onClose={() => setChoreNew(false)} />
+      <Sheet open={addAsk} onClose={() => setAddAsk(false)} title={t('¿Qué quieres añadir?')}>
+        <div className="flex flex-col gap-3">
+          <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setAddAsk(false); openAdd(); }}>
+            <span className="blob w-12 h-12 text-2xl" style={{ background: 'var(--brand-soft)' }}>📅</span>
+            <span className="min-w-0">
+              <span className="block font-extrabold text-[17px]">{t('Algo con hora')}</span>
+              <span className="block text-sm muted mt-0.5">{t('Va a la Agenda: médico, trabajo, una cita, recoger a alguien…')}</span>
+            </span>
+          </button>
+          <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setAddAsk(false); setChoreNew(true); }}>
+            <span className="blob w-12 h-12 text-2xl" style={{ background: 'var(--sage-soft)' }}>🏠</span>
+            <span className="min-w-0">
+              <span className="block font-extrabold text-[17px]">{t('Una tarea de casa')}</span>
+              <span className="block text-sm muted mt-0.5">{t('Va a Casa, sin hora: lavadora, basura, la compra… Da ⭐.')}</span>
+            </span>
+          </button>
+        </div>
+      </Sheet>
       <BlockSheet block={liveBlock} data={data} meId={meId} onClose={() => setBlock(null)} />
       <MemberSheet open={memberSheet.open} member={memberSheet.member} data={data} onClose={() => setMemberSheet({ open: false })} />
       <TemplateSheet open={templateSheet.open} template={templateSheet.template} data={data} onClose={() => setTemplateSheet({ open: false })} />
       {(meId || people.length === 0) && <Tour goto={setTab} />}
-      <Sheet open={chooser} onClose={() => setChooser(false)} title="Añadir a la agenda">
+      <Sheet open={chooser} onClose={() => setChooser(false)} title={t('Añadir a la agenda')}>
         <div className="flex flex-col gap-3">
           <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setChooser(false); setOrgOpen(true); }}>
             <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name="chat" size={22} /></span>
             <span className="min-w-0">
-              <span className="block font-bold text-[17px]">Pedírselo al organizador</span>
-              <span className="block text-sm muted mt-0.5">Escríbelo como lo dirías: «el jueves tengo médico a las 10 y va Cristian». Te propone bloques y tú eliges cuáles añadir.</span>
+              <span className="block font-bold text-[17px]">{t('Pedírselo al organizador')}</span>
+              <span className="block text-sm muted mt-0.5">{t('Escríbelo como lo dirías: «el jueves tengo médico a las 10 y va Cristian». Te propone bloques y tú eliges cuáles añadir.')}</span>
             </span>
           </button>
           <button className="card p-4 text-left flex items-start gap-3" onClick={() => { setChooser(false); setAbsence({ open: true }); }}>
             <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-xl" style={{ background: 'var(--sun-soft)' }}>✈️</span>
             <span className="min-w-0">
-              <span className="block font-bold text-[17px]">Marcar una ausencia</span>
-              <span className="block text-sm muted mt-0.5">Viaje, residencia, enfermedad… Te digo qué queda sin cubrir y lo repartimos.</span>
+              <span className="block font-bold text-[17px]">{t('Marcar una ausencia')}</span>
+              <span className="block text-sm muted mt-0.5">{t('Viaje, residencia, enfermedad… Te digo qué queda sin cubrir y lo repartimos.')}</span>
             </span>
           </button>
           <button className="card p-4 text-left flex items-start gap-3" onClick={openManual}>
             <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-deep)' }}><Icon name="edit" size={22} /></span>
             <span className="min-w-0">
-              <span className="block font-bold text-[17px]">Añadirlo yo</span>
-              <span className="block text-sm muted mt-0.5">{data.members.length === 0 ? 'Primero añade a alguien de la familia.' : 'Elige de la biblioteca (trabajo, paseo, cocinar…) o rellénalo a mano.'}</span>
+              <span className="block font-bold text-[17px]">{t('Añadirlo yo')}</span>
+              <span className="block text-sm muted mt-0.5">{data.members.length === 0 ? tx('Primero añade a alguien de la familia.') : tx('Elige de la biblioteca (trabajo, paseo, cocinar…) o rellénalo a mano.')}</span>
             </span>
           </button>
         </div>
       </Sheet>
-      <Sheet open={!!pendingMove} onClose={() => setPendingMove(null)} title="¿Cambiar solo este día?">
+      <Sheet open={!!pendingMove} onClose={() => setPendingMove(null)} title={t('¿Cambiar solo este día?')}>
         {pendingMove && (
           <div className="flex flex-col gap-3">
             <p className="text-[15px]">
-              <b>{pendingMove.b.icon} {pendingMove.b.title}</b> se repite.{' '}
-              {(pendingMove.date !== pendingMove.b.date || pendingMove.start !== pendingMove.b.start) && <>Lo pasas de <b className="first-letter:uppercase">{dayLabel(pendingMove.b.date)} {fmt(pendingMove.b.start)}</b> a <b>{dayLabel(pendingMove.date)} {fmt(pendingMove.start)}</b>. </>}
-              {pendingMove.toDoer && <>Lo hará <b>{data.members.find((m) => m.id === pendingMove.toDoer)?.name}</b>.</>}
+              <b>{pendingMove.b.icon} {pendingMove.b.title}</b> {t('se repite.')}{' '}
+              {(pendingMove.date !== pendingMove.b.date || pendingMove.start !== pendingMove.b.start) && <>{t('Lo pasas de')} <b className="first-letter:uppercase">{dayLabel(pendingMove.b.date)} {fmt(pendingMove.b.start)}</b> a <b>{dayLabel(pendingMove.date)} {fmt(pendingMove.start)}</b>. </>}
+              {pendingMove.toDoer && <>{t('Lo hará')} <b>{data.members.find((m) => m.id === pendingMove.toDoer)?.name}</b>.</>}
             </p>
-            <button className="btn btn-primary" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'one', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>Solo este día</button>
-            <button className="btn btn-ghost" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'all', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>{pendingMove.toDoer ? 'Todos los días' : 'Todos los días (cambiar el horario fijo)'}</button>
-            <button className="text-sm underline muted" onClick={() => setPendingMove(null)}>Cancelar</button>
+            <button className="btn btn-primary" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'one', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>{t('Solo este día')}</button>
+            <button className="btn btn-ghost" onClick={() => { applyMove(pendingMove.b, pendingMove.date, pendingMove.start, 'all', pendingMove.end, pendingMove.toDoer); setPendingMove(null); }}>{pendingMove.toDoer ? tx('Todos los días') : tx('Todos los días (cambiar el horario fijo)')}</button>
+            <button className="text-sm underline muted" onClick={() => setPendingMove(null)}>{t('Cancelar')}</button>
           </div>
         )}
       </Sheet>
@@ -366,8 +394,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
       <SetupGuide open={setupOpen} onClose={() => setSetupOpen(false)} data={data} plan={todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
       <AbsenceSheet open={absence.open} memberId={absence.memberId} onClose={() => setAbsence({ open: false })} data={data} today={clock.date} />
       <OrganizerSheet open={orgOpen} initial={orgInitial} initialLabel={orgLabel} onManual={orgAdd ? openManual : undefined} onClose={() => { setOrgOpen(false); setOrgAdd(false); setOrgInitial(undefined); setOrgWeek(undefined); }} data={data} plan={orgWeek ? orgPlan : tab === 'agenda' ? plan : todayPlan} today={clock.date} nowMin={clock.min} meId={meId} />
-      <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Ver la app como…">
-        <p className="text-sm muted mb-3">Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.</p>
+      <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)} title={t('Ver la app como…')}>
+        <p className="text-sm muted mb-3">{t('Solo en la versión de prueba: así ves lo que verá cada persona en su móvil, sus avisos 🔔 incluidos.')}</p>
         <div className="flex flex-col gap-2">
           {people.map((p) => (
             <button key={p.id} className="btn btn-ghost flex items-center gap-3 !justify-start" aria-pressed={p.id === meId}
@@ -383,8 +411,8 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 }
 
 /** «Más»: un menú corto, cada cosa con una línea que dice para qué sirve. */
-function MoreMenu({ shop, onPick }: { shop: boolean; onPick: (t: (typeof SIDE)[number]) => void }) {
-  const items = SIDE.filter((t) => t.hint && (shop || t.id !== 'shop'));
+function MoreMenu({ features, onPick }: { features: { shop: boolean; insights: boolean }; onPick: (t: (typeof SIDE)[number]) => void }) {
+  const items = SIDE.filter((x) => x.hint && (features.shop || x.id !== 'shop') && (features.insights || x.more !== 'insights'));
   return (
     <ul className="card divide-y line">
       {items.map((t) => (

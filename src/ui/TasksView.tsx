@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { addDays, fmt, startOfWeek, weekday } from '../core/time';
-import { dayLabel, S, shortDate } from '../i18n';
+import { dayLabel, S, shortDate, t as tx } from '../i18n';
 import { defaultIcon } from '../core/library';
 import { Avatar } from './controls';
 import { useMembers, useUi, useWeekPlan } from './ctx';
@@ -59,17 +59,17 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
     <div className="flex flex-col gap-4 lg:sticky lg:top-16">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="eyebrow">{isThisWeek ? 'Esta semana' : 'Semana'}</div>
+          <div className="eyebrow">{isThisWeek ? tx('Esta semana') : tx('Semana')}</div>
           <h2 className="text-2xl font-bold leading-tight">{shortDate(weekStart)} – {shortDate(addDays(weekStart, 6))}</h2>
         </div>
         <div className="flex gap-1.5">
-          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Semana anterior"><Icon name="left" size={18} /></button>
-          {!isThisWeek && <button className="h-10 px-3 rounded-full panel text-sm font-semibold" onClick={() => setWeekStart(startOfWeek(today))}>Hoy</button>}
-          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Semana siguiente"><Icon name="right" size={18} /></button>
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label={tx('Semana anterior')}><Icon name="left" size={18} /></button>
+          {!isThisWeek && <button className="h-10 px-3 rounded-full panel text-sm font-semibold" onClick={() => setWeekStart(startOfWeek(today))}>{tx('Hoy')}</button>}
+          <button className="w-10 h-10 rounded-full flex items-center justify-center panel" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label={tx('Semana siguiente')}><Icon name="right" size={18} /></button>
         </div>
       </div>
       <button className="btn btn-primary w-full" onClick={() => ui.openAdd({ kind: 'task', date: isThisWeek ? undefined : weekStart, weekOnly: true })}>
-        <Icon name="plus" size={18} /> Añadir tarea
+        <Icon name="plus" size={18} /> {tx('Añadir tarea')}
       </button>
 
       {features.goals && <GoalsCard data={data} weekStart={weekStart} today={today} meId={meId} />}
@@ -79,7 +79,7 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
       {plan.pendingTasks.length > 0 && (
         <section>
           <div className="flex items-baseline justify-between mb-2">
-            <h3 className="text-lg font-bold">Sin asignar</h3>
+            <h3 className="text-lg font-bold">{tx('Sin asignar')}</h3>
             <span className="text-sm muted">{plan.pendingTasks.length}</span>
           </div>
           <ul className="card divide-y line">
@@ -87,42 +87,42 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
               <li key={t.id} className="flex items-center gap-2 p-3 line">
                 <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
                   <span className="font-medium">{t.icon} {t.title}</span>
-                  <span className="block text-xs muted">{t.durationMin} min{t.date ? ` · ${shortDate(t.date)}` : ' · esta semana'}</span>
+                  <span className="block text-xs muted">{t.durationMin}{tx(' min')}{t.date ? ` · ${shortDate(t.date)}` : tx(' · esta semana')}</span>
                 </button>
-                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>Asignar</button>
+                <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setAssign(t.id)}>{tx('Asignar')}</button>
               </li>
             ))}
           </ul>
-          <button className="btn btn-primary w-full mt-2" onClick={() => ui.openOrganizer('Toca asignar las tareas pendientes')}><Icon name="chat" size={18} /> Que el organizador las reparta</button>
+          <button className="btn btn-primary w-full mt-2" onClick={() => ui.openOrganizer(tx('Toca asignar las tareas pendientes'))}><Icon name="chat" size={18} /> {tx('Que el organizador las reparta')}</button>
         </section>
       )}
 
       <section>
-        <h3 className="text-lg font-bold mb-2">{isThisWeek ? 'Por hacer esta semana' : 'Por hacer esa semana'}</h3>
+        <h3 className="text-lg font-bold mb-2">{isThisWeek ? tx('Por hacer esta semana') : tx('Por hacer esa semana')}</h3>
         {byDay.length === 0 ? (
-          <div className="panel p-5 text-center muted">{isThisWeek ? 'No hay tareas pendientes a partir de hoy.' : 'No hay tareas esa semana todavía.'}</div>
+          <div className="panel p-5 text-center muted">{isThisWeek ? tx('No hay tareas pendientes a partir de hoy.') : tx('No hay tareas esa semana todavía.')}</div>
         ) : (
           <div className="flex flex-col gap-3">
             {byDay.map((d) => (
               <div key={d.date}>
-                <div className="eyebrow mb-1 first-letter:uppercase">{d.date === today ? 'Hoy' : dayLabel(d.date)}</div>
+                <div className="eyebrow mb-1 first-letter:uppercase">{d.date === today ? tx('Hoy') : dayLabel(d.date)}</div>
                 <ul className="card divide-y line">
                   {d.blocks.map((b) => {
                     const m = who(b);
                     return (
                       <li key={b.id} className="flex items-center gap-3 p-3 line">
-                        <button onClick={() => toggleTaskDone(data, b)} aria-label="Marcar como hecha"
+                        <button onClick={() => toggleTaskDone(data, b)} aria-label={tx('Marcar como hecha')}
                           className="w-7 h-7 rounded-full border-2 shrink-0" style={{ borderColor: 'var(--line)' }} />
                         <button className="flex-1 min-w-0 text-left" onClick={() => ui.openBlock(b)}>
                           <span className="font-medium">{b.icon} {b.title}</span>
                           <span className="block text-xs muted">
-                            {b.suggested && <span className="font-bold" style={{ color: 'var(--brand)' }}>Sugerencia · </span>}
+                            {b.suggested && <span className="font-bold" style={{ color: 'var(--brand)' }}>{tx('Sugerencia ·')} </span>}
                             <span className="mono">{fmt(b.start)}–{fmt(b.end)}</span>{m ? ` · ${m.name}` : ''}
                             {pendingLabel(data, b.sourceId) && <span className="font-semibold" style={{ color: 'var(--warn)' }}> · {pendingLabel(data, b.sourceId)}</span>}
                           </span>
                         </button>
                         {b.suggested && (
-                          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs" onClick={() => acceptBlock(data, b)}>Aceptar</button>
+                          <button className="btn btn-soft !min-h-8 !px-2.5 text-xs" onClick={() => acceptBlock(data, b)}>{tx('Aceptar')}</button>
                         )}
                         {m && <Avatar member={m} size={28} />}
                       </li>
@@ -140,7 +140,7 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
       {later.length > 0 && (
         <section>
           <div className="flex items-baseline justify-between mb-2">
-            <h3 className="text-lg font-bold">Más adelante</h3>
+            <h3 className="text-lg font-bold">{tx('Más adelante')}</h3>
             <span className="text-sm muted">{later.length}</span>
           </div>
           <ul className="card divide-y line">
@@ -151,10 +151,10 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
                   <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
                     <span className="font-medium">{t.icon ?? defaultIcon(t.title, 'task')} {t.title}</span>
                     <span className="block text-xs muted first-letter:uppercase">
-                      {t.date ? dayLabel(t.date) : `Semana del ${shortDate(key)}`} · {t.durationMin} min{m ? ` · ${m.name}` : t.autoAssign ? ' · quien esté libre' : ' · sin asignar'}
+                      {t.date ? dayLabel(t.date) : tx('Semana del {v0}', { v0: shortDate(key) })} · {t.durationMin}{tx(' min')}{m ? ` · ${m.name}` : t.autoAssign ? tx(' · quien esté libre') : tx(' · sin asignar')}
                     </span>
                   </button>
-                  <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setWeekStart(startOfWeek(key))}>Ver</button>
+                  <button className="btn btn-ghost !min-h-9 text-sm" onClick={() => setWeekStart(startOfWeek(key))}>{tx('Ver')}</button>
                   {m && <Avatar member={m} size={28} />}
                 </li>
               );
@@ -166,16 +166,16 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
       {undated.length > 0 && (
         <section>
           <div className="flex items-baseline justify-between mb-1">
-            <h3 className="text-lg font-bold">Sin fecha</h3>
+            <h3 className="text-lg font-bold">{tx('Sin fecha')}</h3>
             <span className="text-sm muted">{undated.length}</span>
           </div>
-          <p className="text-sm muted mb-2">Se colocan solas en la semana actual cuando hay hueco.</p>
+          <p className="text-sm muted mb-2">{tx('Se colocan solas en la semana actual cuando hay hueco.')}</p>
           <ul className="card divide-y line">
             {undated.map((t) => (
               <li key={t.id} className="flex items-center gap-3 p-3 line">
                 <button className="flex-1 min-w-0 text-left" onClick={() => ui.openEntry({ kind: 'task', editId: t.id })}>
                   <span className="font-medium">{t.icon ?? defaultIcon(t.title, 'task')} {t.title}</span>
-                  <span className="block text-xs muted">{t.durationMin} min</span>
+                  <span className="block text-xs muted">{t.durationMin}{tx(' min')}</span>
                 </button>
               </li>
             ))}
@@ -190,8 +190,8 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
           <ul className="flex flex-col gap-1.5">
             {plan.unplacedTasks.map((u, i) => (
               <li key={`${u.task.id}-${i}`} className="flex items-center justify-between gap-2">
-                <span className="text-sm">{u.task.icon} <b>{u.task.title}</b> <span className="muted">· faltan {u.remainingMin} min</span></span>
-                <button className="btn btn-soft !min-h-8 text-sm" onClick={() => ui.openEntry({ kind: 'task', editId: u.task.id })}>Recolocar</button>
+                <span className="text-sm">{u.task.icon} <b>{u.task.title}</b> <span className="muted">{tx('· faltan ')}{u.remainingMin}{tx(' min')}</span></span>
+                <button className="btn btn-soft !min-h-8 text-sm" onClick={() => ui.openEntry({ kind: 'task', editId: u.task.id })}>{tx('Recolocar')}</button>
               </li>
             ))}
           </ul>
@@ -200,19 +200,19 @@ export function TasksView({ data, today, meId }: { data: HouseData; plan?: WeekP
 
       {doneBlocks.length > 0 && (
         <details className="panel p-3">
-          <summary className="font-semibold cursor-pointer">Hechas {isThisWeek ? 'esta' : 'esa'} semana ({doneBlocks.length})</summary>
+          <summary className="font-semibold cursor-pointer">{tx('Hechas ')}{isThisWeek ? 'esta' : 'esa'} semana ({doneBlocks.length})</summary>
           <ul className="flex flex-col gap-1.5 mt-2">
             {doneBlocks.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="line-through muted">{b.icon} {b.title} · {S.weekdaysShort[weekday(b.date)]}</span>
-                <button className="underline text-xs" onClick={() => toggleTaskDone(data, b)}>Deshacer</button>
+                <button className="underline text-xs" onClick={() => toggleTaskDone(data, b)}>{tx('Deshacer')}</button>
               </li>
             ))}
           </ul>
         </details>
       )}
       <details className="panel p-3">
-        <summary className="font-semibold cursor-pointer">Todas las tareas · editar o borrar varias</summary>
+        <summary className="font-semibold cursor-pointer">{tx('Todas las tareas · editar o borrar varias')}</summary>
         <div className="mt-3"><RulesView data={data} only="task" /></div>
       </details>
     </div>
