@@ -97,6 +97,13 @@ La app está en español, inglés y noruego (bokmål). El idioma se elige al emp
 - Las traducciones están en `src/i18n/en.ts` y `src/i18n/nb.ts`, con el texto en español como clave.
 - `tests/i18n.test.ts` falla si un texto con `t()` no está traducido a los dos idiomas.
 
+## Borrar la cuenta
+
+Ajustes → Cuenta → «Borrar mi cuenta». Necesita ejecutar una vez `supabase/migrations/0009_borrar_cuenta.sql` en el SQL Editor de Supabase. La función `delete_my_account()` solo puede borrar la cuenta de quien la llama, así que la app no necesita ninguna clave secreta.
+
+- Si en la casa quedan otras personas con cuenta, la casa sigue: la ficha de quien se va se queda sin cuenta.
+- Si era la última, se borra la casa entera con todos sus datos.
+
 ## Publicar en GitHub Pages
 
 El workflow `.github/workflows/deploy.yml` publica al hacer push a `main` (o a mano desde *Actions*). En *Settings → Pages* elige *Source: GitHub Actions*. La versión publicada lee la conexión a Supabase de `.env.production` (la clave *anon/publishable* es pública por diseño; la seguridad la pone RLS). Nunca pongas ahí la clave *service_role* ni la *secret*.

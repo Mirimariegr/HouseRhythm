@@ -312,6 +312,32 @@ export async function signOut() {
   await supabase?.auth.signOut();
 }
 
+/** El SQL que crea la función para borrar la cuenta aún no se ha ejecutado en Supabase. */
+export class MissingDeleteFunction extends Error {}
+
+/**
+ * Borra la cuenta de quien ha entrado (solo la suya). Si era la última persona de la casa, se borra la casa entera.
+ * Después limpia este dispositivo: avisos, datos guardados y sesión. El idioma se conserva.
+ */
+export async function deleteMyAccount(): Promise<void> {
+  if (!supabase) throw new Error('Sin conexión con el servidor');
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) { await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  } catch { /* sin avisos en este móvil */ }
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) {
+    if (error.code === 'PGRST202' || /delete_my_account/.test(error.message)) throw new MissingDeleteFunction(error.message);
+    throw new Error(error.message);
+  }
+  await supabase.auth.signOut().catch(() => undefined);
+  try {
+    for (const k of Object.keys(localStorage)) if ((k.startsWith('houserhythm:') && k !== 'houserhythm:lang') || k.startsWith('sb-')) localStorage.removeItem(k);
+  } catch { /* sin almacenamiento */ }
+  location.replace(location.pathname);
+}
+
 /** Última vez que este miembro miró sus novedades (en este dispositivo). */
 export function lastSeen(meId: string): string {
   return safeGet(`houserhythm:seen:${meId}`) ?? '1970-01-01T00:00:00.000Z';

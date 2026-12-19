@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DeleteAccount } from './DeleteAccount';
 import { SetupTile } from './SetupTile';
 import type { HouseData } from '../core/model';
 import { builtinProducts, builtinTemplates } from '../core/library';
@@ -110,6 +111,7 @@ export function SettingsView({ data }: { data: HouseData }) {
             <div className="pt-3"><SetPasswordView email={app.userEmail} inline /></div>
           </details>
           <button className="btn btn-ghost w-full mt-3" onClick={() => void signOut()}>{t('Cerrar sesión')}</button>
+          <DeleteAccount data={data} userId={app.userId} email={app.userEmail} />
         </section>
       ) : (
         <section className="card p-4">
@@ -123,7 +125,7 @@ export function SettingsView({ data }: { data: HouseData }) {
         <button className="btn btn-ghost" onClick={replayTour}>{t('Ver el tour de bienvenida otra vez')}</button>
         <button className="btn btn-ghost" onClick={exportJson}>{tx('Descargar copia (JSON)')}</button>
         <label className="btn btn-ghost text-center cursor-pointer">
-          Importar copia (sustituye los datos)
+          {t('Importar copia (sustituye los datos)')}
           <input type="file" accept="application/json" className="hidden" onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
         </label>
         <ConfirmButton className="btn btn-ghost" confirmLabel={t('Sustituye tus datos. ¿Seguro?')} onConfirm={() => void loadExample().catch((e) => alert(e.message))}>{t('Cargar escenario de ejemplo')}</ConfirmButton>
