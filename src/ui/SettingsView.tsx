@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SetupTile } from './SetupTile';
 import type { HouseData } from '../core/model';
 import { builtinProducts, builtinTemplates } from '../core/library';
 import { getState, replaceAll, resetLocal, saveHousehold, setMe, signOut, upsert, useApp } from '../store';
@@ -57,10 +58,7 @@ export function SettingsView({ data }: { data: HouseData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <button className="rounded-[1.4rem] p-4 text-left flex items-center gap-3" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
-        <span className="text-2xl">🧭</span>
-        <span className="flex-1"><span className="block font-bold">{t('Puesta en marcha guiada')}</span><span className="block text-sm">{t('Tareas de casa, semana tipo y cuándo organizáis la semana. 3 pasos, a toques.')}</span></span>
-      </button>
+      <SetupTile onClick={() => ui.openSetup()} />
       <section className="card p-4">
         <h2 className="text-lg font-bold mb-2">🌐 {t('Idioma')}</h2>
         <LangPicker />

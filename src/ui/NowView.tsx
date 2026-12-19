@@ -1,4 +1,5 @@
 import { HomeTodayCard, QuickShop } from './ChoresView';
+import { setupUnfinished } from './SetupGuide';
 import type { HouseData, ScheduledBlock, Task, WeekPlan } from '../core/model';
 import { addDays, fmt } from '../core/time';
 import { PendingForMe } from './Pending';
@@ -91,12 +92,12 @@ export function NowView({ data, plan, today, nowMin, meId, news = [], onDismiss 
         </div>
       </header>
 
-      {data.commitments.length + data.routines.length + data.tasks.length === 0 && (
+      {(setupUnfinished() || data.commitments.length + data.routines.length + data.tasks.length + (data.chores?.length ?? 0) === 0) && (
         <button className="rounded-[1.4rem] p-5 text-left" style={{ background: 'var(--brand-soft)' }} onClick={() => ui.openSetup()}>
           <span className="text-3xl">🧭</span>
           <span className="block display text-xl font-bold mt-1">{t('Montemos vuestra semana')}</span>
-          <span className="block text-sm mt-1">{t('Te pregunto por tu rutina, las tareas de casa y los peques. Puedes contestar hablando o escribiendo.')}</span>
-          <span className="btn btn-primary mt-3">{t('Empezar')}</span>
+          <span className="block text-sm mt-1">{t('Tareas de casa, semana tipo y cuándo organizáis la semana. 3 pasos, a toques.')}</span>
+          <span className="btn btn-primary mt-3">{setupUnfinished() ? t('Seguir configurando') : t('Empezar')}</span>
         </button>
       )}
 

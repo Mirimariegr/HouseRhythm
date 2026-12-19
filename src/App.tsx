@@ -16,6 +16,7 @@ import { Icon, Logo } from './ui/icons';
 import { Tour } from './ui/Tour';
 import { OrganizerSheet } from './ui/Organizer';
 import { SetupGuide, setupPending } from './ui/SetupGuide';
+import { SetupTile } from './ui/SetupTile';
 import { AbsenceSheet } from './ui/Absence';
 import { UiContext, useClock, useWeekPlan, useWide, type EntryRequest, type Tab, type Ui } from './ui/ctx';
 import { EntrySheet } from './ui/EntryForm';
@@ -278,7 +279,7 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
           {tab === 'shop' && <ShopView data={data} listId={listId} setListId={setListId} meId={meId} today={clock.date} />}
           {tab === 'tasks' && <TasksView data={data} today={clock.date} meId={meId} />}
           {tab === 'more' && (more === 'menu'
-            ? <MoreMenu features={features} onPick={(t) => { setTab(t.id); if (t.more) setMore(t.more); }} />
+            ? <MoreMenu features={features} onSetup={() => setSetupOpen(true)} onPick={(t) => { setTab(t.id); if (t.more) setMore(t.more); }} />
             : more === 'insights' ? <InsightsView data={data} today={clock.date} /> : more === 'plans' ? <RulesView data={data} /> : more === 'family' ? <FamilyView data={data} meId={meId} /> : <SettingsView data={data} />)}
         </main>
 
@@ -411,9 +412,11 @@ function Main({ data, meId, saving }: { data: HouseData; meId: string | null; sa
 }
 
 /** «Más»: un menú corto, cada cosa con una línea que dice para qué sirve. */
-function MoreMenu({ features, onPick }: { features: { shop: boolean; insights: boolean }; onPick: (t: (typeof SIDE)[number]) => void }) {
+function MoreMenu({ features, onPick, onSetup }: { features: { shop: boolean; insights: boolean }; onPick: (t: (typeof SIDE)[number]) => void; onSetup: () => void }) {
   const items = SIDE.filter((x) => x.hint && (features.shop || x.id !== 'shop') && (features.insights || x.more !== 'insights'));
   return (
+    <div className="flex flex-col gap-4">
+    <SetupTile onClick={onSetup} />
     <ul className="card divide-y line">
       {items.map((t) => (
         <li key={t.label}>
@@ -428,5 +431,6 @@ function MoreMenu({ features, onPick }: { features: { shop: boolean; insights: b
         </li>
       ))}
     </ul>
+    </div>
   );
 }
