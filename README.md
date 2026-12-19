@@ -81,6 +81,8 @@ Pestaña «Casa»: cada tarea dice cada cuánto toca (cada N días, unos días c
 
 La antigua sección Comida se ha quitado (sus tablas se pueden dejar o borrar; la app ya no las usa).
 
+
+Para añadir una tarea basta con escribirla (o dictarla) de corrido en «Añadir una tarea de casa»: «basura cada 2 días, Cristian», «baño los sábados por turnos». `src/core/choreParse.ts` entiende cada cuánto, quién y por turnos en español, inglés y noruego, y lo que no se dice se rellena con lo típico de esa tarea. Las ideas sugeridas se añaden con un toque.
 ## Organizar la semana
 
 Una vez a la semana (por defecto el domingo a las 17:00; cada persona lo cambia en Ajustes → Avisos) llega el aviso «🗓️ Toca organizar la semana». Abre un repaso guiado en 3 pasos: cómo fue la semana, el reparto de tareas de casa y los avisos de la agenda (choques, tareas sin asignar, ausencias).

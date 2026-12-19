@@ -1219,4 +1219,12 @@ export const EN: Record<string, string> = {
   'Editar la rutina (todos los días)': 'Edit the routine (every day)',
   'Los datos se guardan solo en este navegador. Para compartir la casa entre móviles hay que conectar Supabase (ver README).': 'Data is only saved in this browser. To share the household between phones you need to connect Supabase (see README).',
   'Descargar copia (JSON)': 'Download a copy (JSON)',
+  '+{n} ideas': '+{n} ideas',
+  'Ajustar': 'Adjust',
+  'Añadir una tarea de casa': 'Add a household chore',
+  'Ej.: basura cada 2 días': 'E.g.: trash every 2 days',
+  'Escríbela como la dirías: qué, cada cuánto y quién («basura cada 2 días, {name}»). Lo que no digas, lo pongo yo y luego se puede cambiar.': 'Write it the way you\'d say it: what, how often and who (“trash every 2 days, {name}”). Anything you leave out, I\'ll fill in, and you can change it later.',
+  'O toca una idea y ya está': 'Or tap an idea and you\'re done',
+  'Puedes decirlo todo de una vez: «basura cada 2 días, {name}».': 'You can say it all at once: “trash every 2 days, {name}”.',
+  'con lista': 'with list',
 };

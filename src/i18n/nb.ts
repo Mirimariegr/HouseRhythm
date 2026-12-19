@@ -1219,4 +1219,12 @@ export const NB: Record<string, string> = {
   'Editar la rutina (todos los días)': 'Rediger rutinen (alle dager)',
   'Los datos se guardan solo en este navegador. Para compartir la casa entre móviles hay que conectar Supabase (ver README).': 'Dataene lagres bare i denne nettleseren. For å dele husstanden mellom mobiler må Supabase kobles til (se README).',
   'Descargar copia (JSON)': 'Last ned kopi (JSON)',
+  '+{n} ideas': '+{n} ideer',
+  'Ajustar': 'Juster',
+  'Añadir una tarea de casa': 'Legg til en husoppgave',
+  'Ej.: basura cada 2 días': 'F.eks.: søppel hver 2. dag',
+  'Escríbela como la dirías: qué, cada cuánto y quién («basura cada 2 días, {name}»). Lo que no digas, lo pongo yo y luego se puede cambiar.': 'Skriv det slik du ville sagt det: hva, hvor ofte og hvem («søppel hver 2. dag, {name}»). Det du ikke sier, fyller jeg inn, og det kan endres senere.',
+  'O toca una idea y ya está': 'Eller trykk på en idé, så er det gjort',
+  'Puedes decirlo todo de una vez: «basura cada 2 días, {name}».': 'Du kan si alt på én gang: «søppel hver 2. dag, {name}».',
+  'con lista': 'med liste',
 };

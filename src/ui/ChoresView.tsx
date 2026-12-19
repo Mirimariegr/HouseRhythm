@@ -11,6 +11,7 @@ import { remove, showToast, upsert } from '../store';
 import { Avatar, ConfirmButton, Field, IconPicker, Segmented, Sheet, Toggle, WeekdayPicker } from './controls';
 import { Casi, Icon } from './icons';
 import { MicButton } from './Voice';
+import { parseChore, type ParsedChore } from '../core/choreParse';
 import { celebrate } from './Celebrate';
 import casaSql from '../../supabase/migrations/0008_casa.sql?raw';
 
@@ -104,12 +105,12 @@ export function ChoresView({ data, today, meId }: { data: HouseData; today: stri
             <Icon name="right" size={18} />
           </button>
         )}
-        <button className="btn btn-primary w-full" disabled={missing} onClick={() => setEdit({ open: true })}><Icon name="plus" size={18} /> {t('Nueva tarea de casa')}</button>
+        {chores.length > 0 && <QuickChore data={data} today={today} meId={meId} disabled={missing} onMore={(idea) => setEdit({ open: true, idea })} />}
       </div>
 
       <div className="flex flex-col gap-4 min-w-0">
         {chores.length === 0 ? (
-          <Ideas onPick={(idea) => setEdit({ open: true, idea })} disabled={missing} />
+          <Ideas data={data} today={today} meId={meId} disabled={missing} onMore={(idea) => setEdit({ open: true, idea })} />
         ) : (
           <>
             {fam.length > 1 && meId && (
@@ -291,22 +292,101 @@ function FamilyWeek({ data, today }: { data: HouseData; today: string }) {
   );
 }
 
-function Ideas({ onPick, disabled }: { onPick: (idea?: Partial<Chore>) => void; disabled?: boolean }) {
+function Ideas({ data, today, meId, disabled, onMore }: { data: HouseData; today: string; meId: string | null; disabled?: boolean; onMore: (idea: Partial<Chore>) => void }) {
   return (
     <section className="card p-5">
-      <div className="flex items-center gap-3 mb-3">
+      <div className="flex items-center gap-3 mb-4">
         <Casi size={56} />
         <div>
           <h3 className="text-xl font-extrabold leading-tight">{t('Las tareas de casa, sin discutir')}</h3>
           <p className="text-sm muted">{t('Cada tarea dice cada cuánto toca y quién la hace. Al hacerla ganas ⭐ para canjear premios.')}</p>
         </div>
       </div>
-      <div className="eyebrow mb-2">{t('Empieza con alguna (toca para ajustarla)')}</div>
-      <div className="flex flex-wrap gap-2">
-        {CHORE_IDEAS.map((i) => (
-          <button key={i.title} className="chip" disabled={disabled} onClick={() => onPick(i)}>{i.icon} {i.title}</button>
-        ))}
+      <QuickChore data={data} today={today} meId={meId} disabled={disabled} onMore={onMore} bare allIdeas />
+    </section>
+  );
+}
+
+/** Quién la hace si no se dice: en casa de uno, tú; si sois más, por turnos entre todos. */
+function defaultOwner(data: HouseData, meId: string | null): Pick<Chore, 'owner' | 'assigneeId'> {
+  const fam = people(data);
+  if (fam.length <= 1) return { owner: 'fixed', assigneeId: fam[0]?.id ?? meId ?? undefined };
+  return { owner: 'rotate', assigneeId: (fam.find((m) => m.id === meId) ?? fam[0]).id };
+}
+
+/** Tarea lista para guardar a partir de lo entendido (y lo típico para lo que no se ha dicho). */
+export function choreFromParsed(p: ParsedChore, data: HouseData, today: string, meId: string | null): Chore {
+  const who = p.owner ? { owner: p.owner, assigneeId: p.assigneeId ?? p.candidates?.[0], candidates: p.candidates } : defaultOwner(data, meId);
+  return {
+    id: uid('ch'), householdId: data.household.id, title: p.title, icon: p.icon, freq: p.freq, effort: p.effort,
+    startDate: today, history: [], ...who, ...(p.shopping ? { shopping: true, items: [] } : {}),
+  };
+}
+
+/** Un nombre de la familia para los ejemplos (mejor alguien que no seas tú). */
+const exampleName = (data: HouseData, meId: string | null) => { const fam = people(data); return (fam.find((m) => m.id !== meId) ?? fam[0])?.name ?? 'Alex'; };
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Escribir (o dictar) una tarea de corrido y tenerla al momento. Debajo, ideas que se añaden de un toque. */
+function QuickChore({ data, today, meId, disabled, onMore, bare, allIdeas }: { data: HouseData; today: string; meId: string | null; disabled?: boolean; onMore: (idea: Partial<Chore>) => void; bare?: boolean; allIdeas?: boolean }) {
+  const fam = people(data);
+  const byId = new Map(data.members.map((m) => [m.id, m]));
+  const [text, setText] = useState('');
+  const [moreIdeas, setMoreIdeas] = useState(false);
+  const p = text.trim().length > 1 ? parseChore(text, fam) : null;
+  const preview = p ? choreFromParsed(p, data, today, meId) : null;
+  const add = (c: Chore | null) => {
+    if (!c || disabled) return;
+    upsert<Chore>('chores', c);
+    showToast(t('«{title}» añadida', { title: c.title }), () => remove('chores', c.id));
+  };
+  const existing = (data.chores ?? []).filter((c) => !c.archived);
+  const ideas = CHORE_IDEAS.filter((i) => !existing.some((c) => sameTitle(c.title, i.title)));
+  const visible = allIdeas || moreIdeas ? ideas : ideas.slice(0, 4);
+  const whoLabel = (c: Chore) => c.owner === 'rotate'
+    ? `${t('Por turnos')}${c.candidates?.length ? ` · ${c.candidates.map((id) => byId.get(id)?.name).join(', ')}` : ''}`
+    : c.owner === 'sunday' ? t('El domingo') : c.assigneeId ? byId.get(c.assigneeId)?.name ?? t('Cualquiera') : t('Cualquiera');
+
+  return (
+    <section className={bare ? '' : 'card p-4'}>
+      <label htmlFor="quick-chore" className="eyebrow block mb-2">{t('Añadir una tarea de casa')}</label>
+      <div className="flex gap-2">
+        <input id="quick-chore" className="field flex-1 min-w-0" value={text} disabled={disabled} enterKeyHint="done"
+          placeholder={t('Ej.: basura cada 2 días')}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(preview); setText(''); } }} />
+        <MicButton value={text} onText={setText} />
+        <button className="btn btn-primary !px-3 shrink-0" disabled={!preview || disabled} aria-label={t('Añadir')} onClick={() => { add(preview); setText(''); }}><Icon name="plus" size={20} /></button>
       </div>
+      {preview ? (
+        <div className="mt-2 rounded-xl px-3 py-2 text-sm flex items-center gap-2" style={{ background: 'var(--brand-soft)' }}>
+          <span className="text-lg">{preview.icon}</span>
+          <span className="flex-1 min-w-0">
+            <b>{preview.title}</b>
+            <span className="block text-xs muted">{freqLabel(preview.freq)} · {whoLabel(preview)}{preview.shopping ? ` · 🛒 ${t('con lista')}` : ''}</span>
+          </span>
+          <button className="text-xs font-bold underline shrink-0" onClick={() => { onMore(preview); setText(''); }}>{t('Ajustar')}</button>
+        </div>
+      ) : (
+        <p className="text-xs muted mt-2">{t('Escríbela como la dirías: qué, cada cuánto y quién («basura cada 2 días, {name}»). Lo que no digas, lo pongo yo y luego se puede cambiar.', { name: exampleName(data, meId) })}</p>
+      )}
+      {ideas.length > 0 && (
+        <>
+          <div className="eyebrow mt-4 mb-2">{t('O toca una idea y ya está')}</div>
+          <div className="flex flex-wrap gap-2">
+            {visible.map((i) => (
+              <button key={i.title} className="chip" disabled={disabled}
+                onClick={() => add(choreFromParsed({ ...i, said: { freq: true, who: false } }, data, today, meId))}>
+                {i.icon} {i.title} <span className="muted text-xs">· {freqLabel(i.freq)}</span>
+              </button>
+            ))}
+            {!allIdeas && !moreIdeas && ideas.length > visible.length && (
+              <button className="chip" onClick={() => setMoreIdeas(true)}>{t('+{n} ideas', { n: ideas.length - visible.length })}</button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -420,25 +500,45 @@ export function ChoreSheet({ open, chore, idea, data, today, meId, onClose }: { 
   const [unit, setUnit] = useState<'days' | 'weeks' | 'months'>('days');
   const [n, setN] = useState(3);
   const [lastKey, setLastKey] = useState<string | null>(null);
+  // Lo que la persona ha tocado a mano: eso ya no lo cambia lo que se escriba en el nombre.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const touch = (k: string) => setTouched((x) => new Set(x).add(k));
+  const applyFreq = (f: ChoreFreq) => {
+    setPreset(presetOf(f));
+    if (f.type === 'months') { setUnit('months'); setN(f.n); }
+    else if (f.type === 'days') { if (f.n % 7 === 0) { setUnit('weeks'); setN(f.n / 7); } else { setUnit('days'); setN(f.n); } }
+  };
   const key = open ? (chore?.id ?? `new:${idea?.title ?? ''}`) : null;
   if (key !== lastKey) {
     setLastKey(key);
     if (open) {
       const x = chore ?? blank();
       setD(x);
-      setPreset(presetOf(x.freq));
-      if (x.freq.type === 'months') { setUnit('months'); setN(x.freq.n); }
-      else if (x.freq.type === 'days') { if (x.freq.n % 7 === 0) { setUnit('weeks'); setN(x.freq.n / 7); } else { setUnit('days'); setN(x.freq.n); } }
+      applyFreq(x.freq);
+      setTouched(new Set(chore || idea ? ['icon', 'effort', 'shopping', 'freq', 'who'] : []));
     }
   }
   const set = (p: Partial<Chore>) => setD((x) => ({ ...x, ...p }));
+  /** Al escribir el nombre de una tarea nueva: «basura cada 2 días Cristian» rellena sola la frecuencia, quién y el icono. */
+  const onTitle = (title: string) => {
+    if (chore) { set({ title }); return; }
+    const p = parseChore(title, fam);
+    const next: Partial<Chore> = { title };
+    if (!touched.has('icon')) next.icon = p.icon;
+    if (!touched.has('effort')) next.effort = p.effort;
+    if (!touched.has('shopping')) { next.shopping = p.shopping; next.items = p.shopping ? d.items ?? [] : undefined; }
+    if (p.said.freq || !touched.has('freq')) { next.freq = p.freq; applyFreq(p.freq); }
+    if (p.said.who && p.owner) { next.owner = p.owner; next.assigneeId = p.assigneeId; next.candidates = p.candidates; }
+    set(next);
+  };
   const freq: ChoreFreq = preset === 'custom'
     ? (unit === 'months' ? { type: 'months', n: Math.max(1, n) } : { type: 'days', n: Math.max(1, n) * (unit === 'weeks' ? 7 : 1) })
     : preset === 'days' ? { type: 'weekdays', days: d.freq.type === 'weekdays' ? d.freq.days : [weekday(today)] }
     : PRESETS.find((p) => p.v === preset)!.f!;
   const valid = d.title.trim().length > 0 && (freq.type !== 'weekdays' || freq.days.length > 0);
   const save = () => {
-    const next: Chore = { ...d, title: d.title.trim(), freq, items: d.shopping ? d.items ?? [] : undefined };
+    const title = chore ? d.title.trim() : parseChore(d.title, fam).title;
+    const next: Chore = { ...d, title, freq, items: d.shopping ? d.items ?? [] : undefined };
     if (next.owner === 'rotate' && !next.assigneeId) next.assigneeId = (next.candidates?.length ? next.candidates : fam.map((p) => p.id))[0];
     upsert<Chore>('chores', next);
     showToast(chore ? t('Guardado') : t('«{title}» añadida', { title: next.title }));
@@ -453,18 +553,18 @@ export function ChoreSheet({ open, chore, idea, data, today, meId, onClose }: { 
 
   return (
     <Sheet open={open} onClose={onClose} title={chore ? t('Tarea de casa') : t('Nueva tarea de casa')}>
-      <Field label={t('¿Qué hay que hacer?')}>
+      <Field label={t('¿Qué hay que hacer?')} hint={chore ? undefined : t('Puedes decirlo todo de una vez: «basura cada 2 días, {name}».', { name: exampleName(data, meId) })}>
         <div className="flex gap-2">
           <input className="field !min-h-12 text-[17px] font-semibold flex-1" value={d.title} placeholder={t('Poner la lavadora')} autoFocus={!chore && !idea}
-            onChange={(e) => set({ title: e.target.value })} />
-          <MicButton value={d.title} onText={(x) => set({ title: x })} />
+            onChange={(e) => onTitle(e.target.value)} />
+          <MicButton value={d.title} onText={onTitle} />
         </div>
       </Field>
-      <div className="mb-3"><IconPicker value={d.icon} options={ICONS} onChange={(icon) => set({ icon })} /></div>
+      <div className="mb-3"><IconPicker value={d.icon} options={ICONS} onChange={(icon) => { touch('icon'); set({ icon }); }} /></div>
 
       <Field label={t('¿Cada cuánto?')}>
         <div className="flex flex-wrap gap-2">
-          {PRESETS.map((p) => <button type="button" key={p.v} className="chip" aria-pressed={preset === p.v} onClick={() => setPreset(p.v)}>{p.label}</button>)}
+          {PRESETS.map((p) => <button type="button" key={p.v} className="chip" aria-pressed={preset === p.v} onClick={() => { touch('freq'); setPreset(p.v); }}>{p.label}</button>)}
         </div>
       </Field>
       {preset === 'days' && (
@@ -483,7 +583,7 @@ export function ChoreSheet({ open, chore, idea, data, today, meId, onClose }: { 
       )}
 
       <Field label={t('¿Quién se encarga?')}>
-        <Segmented value={d.owner} onChange={(owner) => set({ owner })} options={(Object.keys(OWNER_INFO) as ChoreOwner[]).map((k) => ({ value: k, label: OWNER_INFO[k].label }))} />
+        <Segmented value={d.owner} onChange={(owner) => { touch('who'); set({ owner }); }} options={(Object.keys(OWNER_INFO) as ChoreOwner[]).map((k) => ({ value: k, label: OWNER_INFO[k].label }))} />
         <span className="block text-xs muted -mt-1 mb-2">{OWNER_INFO[d.owner].hint}</span>
         {d.owner === 'fixed' ? (
           <div className="flex flex-wrap gap-2">
@@ -508,22 +608,28 @@ export function ChoreSheet({ open, chore, idea, data, today, meId, onClose }: { 
         )}
       </Field>
 
-      <Field label={t('¿Cuánto cuesta?')} hint={t('Lo más pesado da más estrellas. Hacerla el día que toca (o antes) suma +5.')}>
-        <div className="flex gap-2">
-          {([1, 2, 3] as const).map((e) => (
-            <button type="button" key={e} className="chip flex-1 justify-center" aria-pressed={d.effort === e} onClick={() => set({ effort: e })}>
-              {EFFORT_LABEL[e]} · +{e * 10}
-            </button>
-          ))}
-        </div>
-      </Field>
+      <details className="mb-2 group" open={!!chore}>
+        <summary className="cursor-pointer list-none font-semibold text-sm py-2 flex items-center gap-1">
+          <Icon name="down" size={16} className="group-open:rotate-180 transition-transform" /> {t('Más opciones')}
+          <span className="muted font-normal">· {EFFORT_LABEL[d.effort]}{d.shopping ? ' · 🛒' : ''}</span>
+        </summary>
+        <Field label={t('¿Cuánto cuesta?')} hint={t('Lo más pesado da más estrellas. Hacerla el día que toca (o antes) suma +5.')}>
+          <div className="flex gap-2">
+            {([1, 2, 3] as const).map((e) => (
+              <button type="button" key={e} className="chip flex-1 justify-center" aria-pressed={d.effort === e} onClick={() => { touch('effort'); set({ effort: e }); }}>
+                {EFFORT_LABEL[e]} · +{e * 10}
+              </button>
+            ))}
+          </div>
+        </Field>
 
-      <Toggle checked={!!d.shopping} onChange={(shopping) => set({ shopping, items: shopping ? d.items ?? [] : d.items })} label={t('🛒 Es una compra')} hint={t('Lleva su propia lista: apuntáis lo que falta y al ir a comprar lo vais tachando.')} />
+        <Toggle checked={!!d.shopping} onChange={(shopping) => { touch('shopping'); set({ shopping, items: shopping ? d.items ?? [] : d.items }); }} label={t('🛒 Es una compra')} hint={t('Lleva su propia lista: apuntáis lo que falta y al ir a comprar lo vais tachando.')} />
 
-      <Field label={d.lastDone ? t('Última vez') : t('Primera vez')}>
-        <input type="date" className="field" value={d.lastDone ?? d.startDate} max={d.lastDone ? today : undefined}
-          onChange={(e) => e.target.value && set(d.lastDone ? { lastDone: e.target.value } : { startDate: e.target.value })} />
-      </Field>
+        <Field label={d.lastDone ? t('Última vez') : t('Primera vez')}>
+          <input type="date" className="field" value={d.lastDone ?? d.startDate} max={d.lastDone ? today : undefined}
+            onChange={(e) => e.target.value && set(d.lastDone ? { lastDone: e.target.value } : { startDate: e.target.value })} />
+        </Field>
+      </details>
 
       <button className="btn btn-primary w-full mt-2" disabled={!valid} onClick={save}>{chore ? t('Guardar') : t('Añadir')}</button>
 
